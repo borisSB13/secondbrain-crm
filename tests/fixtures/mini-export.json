@@ -1,0 +1,46 @@
+{
+  "app": "SecondBrain CRM", "format": "sbcrm-export", "version": 2, "exportedAt": "2026-12-01T10:00:00.000Z", "exportedBy": "Test",
+  "counts": { "accounts": 2, "contacts": 4, "interactions": 3, "notionLinks": 2, "granolaMeetings": 1, "eventDocs": 2, "events": 2 },
+  "users": [{ "code": "BL", "name": "Boris" }, { "code": "PM", "name": "Paul" }],
+  "dictionary": { "accounts": {}, "contacts": {}, "interactions": {} },
+  "constants": { "interactionTypes": ["Call", "RDV"] },
+  "settings": {
+    "ct": [{ "id": "Pas adressé", "c": "s-grey", "sys": 1 }, { "id": "Not interested", "c": "s-red", "sys": 1 }],
+    "acc": [{ "id": "0. Unknown", "sys": 1 }, { "id": "5. Customer", "l": "4. Customer", "sys": 1 }],
+    "jc": [{ "id": "IT" }, { "id": "Sales ops", "l": "Commercial Excellence" }, { "id": "CMO", "l": "Marketing" }],
+    "ap": [{ "id": "Email", "c": "s-amber", "sys": 1 }],
+    "ev": [{ "id": "Salon A 2026", "d": "2026-03-10", "f": "2026-03-12", "c": "s-navy" }, { "id": "Salon B – Contacts", "l": "Salon B", "d": "2026-05-01" }],
+    "alias": { "ct": { "Dead": "Not interested" }, "jc": { "CRM": "IT" }, "ap": {}, "acc": {}, "ev": { "Old Salon A": "Salon A 2026", "Salon supprimé": "" } },
+    "imports": [{ "id": "imp-1", "at": 1764583200000, "by": "BL", "file": "x.xlsx", "nA": 1, "nC": 2, "nM": 0, "merged": {} }],
+    "call": { "slot": "08:00" }
+  },
+  "events": [{ "id": "Salon A 2026", "d": "2026-03-10", "f": "2026-03-12", "c": "s-navy" }, { "id": "Salon B – Contacts", "l": "Salon B", "d": "2026-05-01" }],
+  "accounts": [
+    { "id": "acme", "n": "Acme Pharma", "r": "France", "co": "France", "o": "BL", "t": 1, "d": 0, "em": 1200, "sa": "50 en France", "rx": "Rx", "st": "5. Customer", "ind": "Pharma", "crm": "Veeva", "nba": "", "rfp": "", "vr": "", "mk": "", "stub": "", "np": [{ "t": "Acme", "u": "https://app.notion.com/p/0a02faf6f9404c4c94273324631919da" }], "evs": { "__KEY_SALON_A__": { "at": 1764583200000, "by": "PM", "v": 1 }, "__KEY_OLD_SALON_A__": { "add": true } }, "sug": { "by": "BL", "t": 1764583200000, "items": [{ "f": "nba", "v": "Nothing", "ev": "x", "src": "y" }] }, "sugx": ["nba|nothing"], "ais": { "by": "BL", "t": 1764583200000, "n": 2, "sec": [{ "title": "Org", "bullets": ["a"] }] }, "cu": "u_old", "ts": 1764583200000, "customField": 42 },
+    { "id": "beta", "n": "Beta Labs", "r": "DACH", "co": "Germany", "o": "PM", "t": 0, "d": 1, "em": "", "sa": "", "rx": "", "st": "0. Unknown", "ind": "", "crm": "", "nba": "", "rfp": "", "vr": "", "mk": "", "stub": 1 },
+    { "id": "deleted", "n": "Gone", "del": 1, "r": "", "co": "", "o": "", "t": 0, "d": 0, "em": "", "sa": "", "rx": "", "st": "", "ind": "", "crm": "", "nba": "", "rfp": "", "vr": "", "mk": "", "stub": "" }
+  ],
+  "contacts": [
+    { "id": "c1", "a": "acme", "fn": "Élodie", "ln": "Durand", "ti": "DSI", "em": "elodie@acme.test", "te": "+33 6 00 00 00 01", "t2": "", "li": "", "st": "Dead", "ap": "Email", "q": "BL", "jc": "CRM", "kp": 1, "ev": "Salon A 2026", "evl": ["Salon A 2026", "Old Salon A", "Salon supprimé"], "evm": { "__KEY_SALON_A__": { "at": 1764583200000, "by": "BL", "nt": "vue sur le stand", "oc": "rdv" }, "__KEY_OLD_SALON_A__": { "at": 1, "by": "PM", "nt": "ancienne clé", "oc": "int" }, "__KEY_DELETED__": { "at": 1, "by": "PM", "nt": "x", "oc": "no" } }, "evf": { "__KEY_SALON_A__": { "at": 1764583200000, "by": "BL" } }, "cp": "", "lo": "France", "nt": "", "cl": { "BL": { "d": "2026-12-10", "t": "rappeler", "ts": 1764583200000 }, "PM": null }, "gml": { "BL_abc": { "by": "BL", "dir": "out", "dt": "2026-11-30", "n": 2 } }, "tbad": ["+33 6 00 00 00 09"], "ebad": ["old@acme.test"], "ais": { "by": "BL", "t": 1764583200000, "sec": [] }, "ts": 1764583200000 },
+    { "id": "c2", "a": "acme", "fn": "Marc", "ln": "Petit", "ti": "CMO", "em": "", "te": "", "t2": "", "li": "", "st": "Pas adressé", "ap": "", "q": "", "jc": "CMO", "ev": "", "evl": [], "cp": "Campagne X", "lo": "France", "nt": "", "mgr": "c1" },
+    { "id": "c3", "a": "beta", "fn": "Anna", "ln": "Schmidt", "ti": "Head of Sales Ops", "em": "anna@beta.test", "te": "", "t2": "", "li": "", "st": "Pas adressé", "ap": "", "q": "", "jc": "Sales ops", "ev": "", "evl": ["Salon B – Contacts"], "cp": "", "lo": "Germany", "nt": "", "cl": { "PM": { "d": "", "t": "", "ts": 1764583200000 } } },
+    { "id": "c4", "a": "beta", "fn": "Jonas", "ln": "Weber", "ti": "IT", "em": "", "te": "", "t2": "", "li": "", "st": "Pas adressé", "ap": "", "q": "", "jc": "IT", "ev": "", "evl": [], "cp": "", "lo": "Germany", "nt": "" },
+    { "id": "c5", "a": "deleted", "fn": "X", "ln": "Y", "ti": "", "em": "", "te": "", "t2": "", "li": "", "st": "", "ap": "", "q": "", "jc": "", "ev": "", "evl": [], "cp": "", "lo": "", "nt": "", "del": 1 }
+  ],
+  "interactions": [
+    { "id": "i1", "c": "c1", "dt": "2026-11-20", "ty": "Call", "tx": "Eu au tel", "by": "BL", "ap": 0, "oc": "int", "rdv2": { "at": 1764583200000, "by": "BL", "dt": "2026-11-25" }, "ts": 1764583200000, "cu": "u_old", "ed": 1764583200000, "eu": "u_old" },
+    { "id": "i2", "c": "c3", "cc": ["c4", "c3", "zz"], "dt": "2026-12-04", "ty": "RDV", "tx": "Demo", "by": "BL", "ap": 1, "nu": "https://app.notion.com/p/42c8e4bf166f81c8be58e939e88448b3", "src": "granola", "gid": "not_1" },
+    { "id": "i3", "c": "c2", "dt": "2025-09-31", "ty": "LinkedIn", "tx": "", "by": "PM", "ap": 0 },
+    { "id": "i4", "c": "c5", "dt": "2026-01-01", "ty": "Note", "tx": "deleted contact", "by": "PM", "ap": 0, "del": 1 }
+  ],
+  "notionLinks": [
+    { "accountId": "acme", "pageKey": "p0a02faf6f9404c4c94273324631919da", "contactIds": ["c1", "c2"] },
+    { "accountId": "ghost", "pageKey": "p00000000000000000000000000000000", "contactIds": [] }
+  ],
+  "granolaMeetings": [{ "id": "not_1", "st": "done", "aid": "beta", "cids": ["c3", "c4"], "nu": "https://app.notion.com/p/42c8e4bf166f81c8be58e939e88448b3", "why": "", "done": 1764583200000, "at": 1764583200000, "by": "BL", "dt": "2026-12-04", "ext": ["anna@beta.test"], "t": "Demo", "sum": "résumé", "cand": [] }],
+  "eventDocs": [
+    { "id": "c1", "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "ev": "Salon A 2026", "at": 1764583200000, "by": "BL", "src": "linkedin" },
+    { "id": "job-x", "job": true, "ev": "Salon A 2026", "BL": ["c1"], "PM": ["c2"] }
+  ],
+  "raw": { "seed": {}, "overlay": {} }
+}

@@ -1,0 +1,441 @@
+// SecondBrain CRM – schéma relationnel
+// Convention : tables et colonnes en anglais (snake_case), UI en français.
+// Chaque table « métier » porte : version (verrou optimiste), created_at, updated_at, deleted_at (suppression logique), extra (jsonb pour les champs libres de l'export).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Utilisateurs de l'app (Boris = BL, Paul = PM). Les tokens OAuth et clés Granola sont chiffrés (AES-GCM).
+model User {
+  id                     String    @id @default(cuid())
+  code                   String    @unique @db.VarChar(4)
+  name                   String
+  email                  String?   @unique
+  googleRefreshTokenEnc  String?   @map("google_refresh_token_enc")
+  granolaApiKeyEnc       String?   @map("granola_api_key_enc")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Account {
+  id             String    @id
+  name           String
+  region         String    @default("")
+  country        String    @default("")
+  ownerCode      String    @default("") @map("owner_code")
+  isTarget       Boolean   @default(false) @map("is_target")
+  isQualified    Boolean   @default(false) @map("is_qualified")
+  employees      Int?
+  fieldReps      Int?      @map("field_reps")
+  segment        String    @default("")
+  status         String    @default("0. Unknown")
+  industry       String    @default("")
+  crmInPlace     String    @default("") @map("crm_in_place")
+  nbaTool        String    @default("") @map("nba_tool")
+  rfpTool        String    @default("") @map("rfp_tool")
+  voiceReporting String    @default("") @map("voice_reporting")
+  marketingTool  String    @default("") @map("marketing_tool")
+  isStub         Boolean   @default(false) @map("is_stub")
+  notes          String    @default("")
+  /// Pages Notion liées : [{title, url}]
+  notionPages    Json      @default("[]") @map("notion_pages")
+  notionNone     Boolean   @default(false) @map("notion_none")
+  /// Cache des notes Notion du compte : {at, n:[{d,t,u}], nl}
+  notionNotesCache Json?   @map("notion_notes_cache")
+  /// Suggestions IA de champs en attente : {by, t, items:[{f, v, ev, src}]}
+  suggestions    Json?
+  /// Suggestions rejetées : ["field|value", …]
+  suggestionsDismissed String[] @default([]) @map("suggestions_dismissed")
+  importId       String?   @map("import_id")
+  extra          Json      @default("{}")
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  contacts       Contact[]
+  interactions   Interaction[]
+  eventTracking  AccountEventTracking[]
+  notionNoteLinks NotionNoteLink[]
+  granolaMeetings GranolaMeeting[]
+
+  @@index([ownerCode])
+  @@index([status])
+  @@index([country])
+  @@index([deletedAt])
+  @@map("accounts")
+}
+
+model Contact {
+  id              String    @id
+  accountId       String    @map("account_id")
+  firstName       String    @default("") @map("first_name")
+  lastName        String    @default("") @map("last_name")
+  title           String    @default("")
+  email           String    @default("")
+  phone           String    @default("")
+  phone2          String    @default("")
+  badPhones       String[]  @default([]) @map("bad_phones")
+  badEmails       String[]  @default([]) @map("bad_emails")
+  linkedinUrl     String    @default("") @map("linkedin_url")
+  status          String    @default("Pas adressé")
+  approachChannel String    @default("") @map("approach_channel")
+  approachedBy    String    @default("") @map("approached_by")
+  jobCategory     String    @default("") @map("job_category")
+  isKeyPeople     Boolean   @default(false) @map("is_key_people")
+  campaign        String    @default("")
+  country         String    @default("")
+  city            String    @default("")
+  cityCountry     String    @default("") @map("city_country")
+  managerId       String?   @map("manager_id")
+  notes           String    @default("")
+  /// Méta des fils Gmail : {"<code>_<threadId>": {by, dir, dt, n}}
+  gmailMeta       Json?     @map("gmail_meta")
+  /// État FullEnrich : {te:{…}, em:{…}}
+  enrichMeta      Json?     @map("enrich_meta")
+  /// {importId, importedAt}
+  importMeta      Json?     @map("import_meta")
+  /// Recherche : nom complet normalisé (sans accents, minuscules)
+  searchText      String    @default("") @map("search_text")
+  extra           Json      @default("{}")
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  account         Account   @relation(fields: [accountId], references: [id])
+  manager         Contact?  @relation("ContactManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports         Contact[] @relation("ContactManager")
+  participations  InteractionParticipant[]
+  contactEvents   ContactEvent[]
+  callListEntries CallListEntry[]
+  eventPhotos     EventPhoto[]
+
+  @@index([accountId])
+  @@index([status])
+  @@index([jobCategory])
+  @@index([country])
+  @@index([campaign])
+  @@index([city])
+  @@index([email])
+  @@index([deletedAt])
+  @@map("contacts")
+}
+
+/// Évènements (salons, congrès). id = libellé technique de l'export ; legacyKey = hash djb2 utilisé par l'ancienne app dans evm/evf/evs.
+model Event {
+  id         String    @id
+  label      String
+  legacyKey  String    @unique @map("legacy_key")
+  dateFrom   DateTime? @map("date_from") @db.Date
+  dateTo     DateTime? @map("date_to") @db.Date
+  color      String    @default("")
+  sort       Int       @default(0)
+  extra      Json      @default("{}")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  contactEvents    ContactEvent[]
+  accountTracking  AccountEventTracking[]
+  photos           EventPhoto[]
+  assignments      EventAssignment[]
+
+  @@map("events")
+}
+
+/// Inscription d'un contact à un évènement (evl) + rencontre sur place (evm) + suivi perso (evf).
+model ContactEvent {
+  contactId  String   @map("contact_id")
+  eventId    String   @map("event_id")
+  /// Rencontre : {at, by, nt, oc, ix, ed, edBy}
+  met        Json?
+  /// Suivi / à faire : {at, by, done, doneAt, doneBy, rdv}
+  followup   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, eventId])
+  @@index([eventId])
+  @@map("contact_events")
+}
+
+/// Liste de cold call personnelle : une ligne par (contact, utilisateur).
+model CallListEntry {
+  id           String    @id @default(cuid())
+  contactId    String    @map("contact_id")
+  ownerCode    String    @map("owner_code")
+  callbackDate DateTime? @map("callback_date") @db.Date
+  note         String    @default("")
+  addedAt      DateTime  @default(now()) @map("added_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  contact      Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, ownerCode])
+  @@index([ownerCode, callbackDate])
+  @@map("call_list_entries")
+}
+
+/// Suivi d'un compte sur un évènement (accounts.evs) : qui s'en occupe, ajouté manuellement, version.
+model AccountEventTracking {
+  accountId  String   @map("account_id")
+  eventId    String   @map("event_id")
+  who        String   @default("")
+  addedManually Boolean @default(false) @map("added_manually")
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, eventId])
+  @@map("account_event_tracking")
+}
+
+/// Une réunion = une interaction, N participants (interaction_participants).
+model Interaction {
+  id                String    @id
+  accountId         String    @map("account_id")
+  date              DateTime  @db.Date
+  type              String
+  text              String    @default("")
+  notionUrl         String    @default("") @map("notion_url")
+  authorCode        String    @default("") @map("author_code")
+  callOutcome       String?   @map("call_outcome")
+  /// RDV obtenu dans un 2e temps
+  secondMeetingDate DateTime? @map("second_meeting_date") @db.Date
+  approved          Boolean   @default(false)
+  source            String    @default("manual")
+  granolaId         String?   @map("granola_id")
+  editedAt          DateTime? @map("edited_at")
+  extra             Json      @default("{}")
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  account           Account   @relation(fields: [accountId], references: [id])
+  participants      InteractionParticipant[]
+
+  @@index([accountId, date])
+  @@index([date])
+  @@index([type])
+  @@index([granolaId])
+  @@index([deletedAt])
+  @@map("interactions")
+}
+
+model InteractionParticipant {
+  interactionId String      @map("interaction_id")
+  contactId     String      @map("contact_id")
+  isPrimary     Boolean     @default(false) @map("is_primary")
+
+  interaction   Interaction @relation(fields: [interactionId], references: [id], onDelete: Cascade)
+  contact       Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([interactionId, contactId])
+  @@index([contactId])
+  @@map("interaction_participants")
+}
+
+/// Rattachement d'une note Notion (pageKey) à un compte et à des contacts.
+model NotionNoteLink {
+  id         String   @id @default(cuid())
+  accountId  String   @map("account_id")
+  pageKey    String   @map("page_key")
+  contactIds String[] @default([]) @map("contact_ids")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, pageKey])
+  @@map("notion_note_links")
+}
+
+/// Réunions Granola vues par la synchro. status : done | pending | skipped.
+model GranolaMeeting {
+  id             String    @id
+  status         String    @default("pending")
+  accountId      String?   @map("account_id")
+  contactIds     String[]  @default([]) @map("contact_ids")
+  candidateAccountIds String[] @default([]) @map("candidate_account_ids")
+  title          String    @default("")
+  date           DateTime? @db.Date
+  summary        String    @default("")
+  externalEmails String[]  @default([]) @map("external_emails")
+  notionUrl      String    @default("") @map("notion_url")
+  reason         String    @default("")
+  ownerCode      String    @default("") @map("owner_code")
+  fetchedAt      DateTime? @map("fetched_at")
+  processedAt    DateTime? @map("processed_at")
+  extra          Json      @default("{}")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  account        Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("granola_meetings")
+}
+
+/// Photos des participants d'un évènement (Blob Storage), purgées après l'évènement.
+model EventPhoto {
+  id        String   @id @default(cuid())
+  contactId String   @map("contact_id")
+  eventId   String   @map("event_id")
+  blobUrl   String   @map("blob_url")
+  source    String   @default("")
+  by        String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime? @map("expires_at")
+
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, eventId])
+  @@index([expiresAt])
+  @@map("event_photos")
+}
+
+/// Répartition des profils d'un évènement entre Boris et Paul (docs job:true).
+model EventAssignment {
+  id         String   @id @default(cuid())
+  eventId    String   @map("event_id")
+  ownerCode  String   @map("owner_code")
+  contactIds String[] @default([]) @map("contact_ids")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, ownerCode])
+  @@map("event_assignments")
+}
+
+/// Listes de valeurs partagées. kind : ct (statut contact) | acc (statut compte) | jc (catégorie de poste) | ap (canal d'approche).
+/// Les évènements (kind ev de l'export) sont dans la table events.
+model ValueList {
+  id       String  @id @default(cuid())
+  kind     String
+  value    String
+  label    String  @default("")
+  color    String  @default("")
+  isSystem Boolean @default(false) @map("is_system")
+  sort     Int     @default(0)
+
+  @@unique([kind, value])
+  @@map("value_lists")
+}
+
+/// Alias : une ancienne valeur affichée/stockée comme la nouvelle. newValue vide = valeur retirée.
+model ValueAlias {
+  id       String @id @default(cuid())
+  kind     String
+  oldValue String @map("old_value")
+  newValue String @map("new_value")
+
+  @@unique([kind, oldValue])
+  @@map("value_aliases")
+}
+
+/// Réglages applicatifs (call, gsync, pipe, …) en JSON.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+/// Historique des imports de contacts (settings.imports).
+model ImportRun {
+  id            String   @id
+  file          String   @default("")
+  byCode        String   @default("") @map("by_code")
+  eventId       String   @default("") @map("event_id")
+  eventCreated  Boolean  @default(false) @map("event_created")
+  accountsAdded Int      @default(0) @map("accounts_added")
+  contactsAdded Int      @default(0) @map("contacts_added")
+  merged        Int      @default(0)
+  mergeDetails  Json     @default("{}") @map("merge_details")
+  ranAt         DateTime @map("ran_at")
+
+  @@map("import_runs")
+}
+
+/// Journal d'audit : sert à « Annuler la dernière action ».
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  userCode  String   @default("") @map("user_code")
+  entity    String
+  entityId  String   @map("entity_id")
+  action    String
+  before    Json?
+  after     Json?
+  batchId   String?  @map("batch_id")
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@index([entity, entityId])
+  @@index([batchId])
+  @@map("audit_log")
+}
+
+/// Synthèses IA. entity : account | contact ; kind : summary (ais) | event_brief (aie).
+model AiSummary {
+  id          String   @id @default(cuid())
+  entity      String
+  entityId    String   @map("entity_id")
+  kind        String
+  /// {sections:[{title, bullets[]}], meta:{n, nn, …}}
+  content     Json
+  generatedBy String   @default("") @map("generated_by")
+  generatedAt DateTime @default(now()) @map("generated_at")
+
+  @@unique([entity, entityId, kind])
+  @@map("ai_summaries")
+}
+
+/// Journal des appels IA (jamais le contenu des prompts en prod).
+model AiRun {
+  id           String   @id @default(cuid())
+  feature      String
+  provider     String
+  model        String
+  tier         String   @default("default")
+  inputTokens  Int?     @map("input_tokens")
+  outputTokens Int?     @map("output_tokens")
+  durationMs   Int?     @map("duration_ms")
+  status       String
+  error        String?
+  at           DateTime @default(now())
+
+  @@index([feature, at])
+  @@map("ai_runs")
+}
+
+/// Archive des exports JSON importés (fichier dans Blob Storage, rapport en base).
+model ImportArchive {
+  id         String   @id @default(cuid())
+  source     String
+  exportedAt DateTime? @map("exported_at")
+  blobUrl    String   @default("") @map("blob_url")
+  report     Json
+  importedAt DateTime @default(now()) @map("imported_at")
+
+  @@map("import_archives")
+}

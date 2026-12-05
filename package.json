@@ -1,0 +1,33 @@
+{
+  "name": "secondbrain-crm",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w packages/db && npm run build -w apps/web",
+    "lint": "npm run lint -w apps/web",
+    "test": "vitest run",
+    "db:migrate": "npm run migrate -w packages/db",
+    "db:generate": "npm run generate -w packages/db",
+    "import": "tsx scripts/import-export.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.0",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "@types/node": "^22",
+    "@types/pg": "^8.11.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zod": "^4.0.0",
+    "@azure/storage-blob": "^12.26.0",
+    "@azure/identity": "^4.5.0",
+    "pg": "^8.13.0"
+  }
+}

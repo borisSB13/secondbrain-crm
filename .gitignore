@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+app.zip
+data/
+coverage/
+*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,19 @@
+# Développement local : Postgres + Azurite (émulateur Blob Storage).
+#   docker compose up -d
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sbcrm
+      POSTGRES_PASSWORD: sbcrm
+      POSTGRES_DB: sbcrm
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+    ports: ["10000:10000"]
+    volumes: ["azurite:/data"]
+volumes:
+  pgdata: {}
+  azurite: {}
