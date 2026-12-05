@@ -40,6 +40,8 @@ export async function runImport(file: string, opts: { connectionString?: string;
   try {
     await client.query("BEGIN");
     details.users = await upsertRows(client, "users", P.users, ["id"], { noUpdate: ["email"] });
+    // l'email passé en option ne remplace jamais un email déjà renseigné dans l'app
+    for (const u of P.users) if (u.email) await client.query(`UPDATE users SET email = $2 WHERE id = $1 AND email IS NULL`, [u.id, u.email]);
     details.value_lists = await upsertRows(client, "value_lists", P.valueLists, ["kind", "value"]);
     details.value_aliases = await upsertRows(client, "value_aliases", P.valueAliases, ["kind", "old_value"]);
     details.events = await upsertRows(client, "events", P.events, ["id"]);
