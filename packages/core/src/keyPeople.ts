@@ -1,4 +1,4 @@
-import { norm } from "./text.js";
+import { norm } from "./text";
 
 /**
  * Catégories de poste considérées « key people » sur les évènements.

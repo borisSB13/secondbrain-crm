@@ -9,8 +9,8 @@ Interface en français ; code, tables et colonnes en anglais.
 
 | Étape | Contenu | État |
 |---|---|---|
-| (a) | Monorepo, schéma de base, script d'import, tests | **livré, à valider** |
-| (b) | Écrans Comptes / Contacts / Interactions | à faire |
+| (a) | Monorepo, schéma de base, script d'import, tests | livré |
+| (b) | Écrans Dashboard / Comptes / Contacts / Interactions | **livré, à valider** |
 | (c) | Cold call + Events | à faire |
 | (d) | Couche IA (`lib/ai/`) | à faire |
 | (e) | Intégrations (Google, Notion, Granola, FullEnrich) | à faire |
@@ -103,3 +103,22 @@ TEST_DATABASE_URL=… SBCRM_EXPORT_FILE=chemin/export.json npm test
 - `tests/import-real.test.ts` : sur l'export réel (ignoré si `SBCRM_EXPORT_FILE` est absent) : comptes par table, RDV MSD du 4/12/2026 avec 3 participants, participant secondaire, alias appliqués, listes de cold call BL et PM, rencontres rattachées au bon évènement.
 
 L'export réel contient des données personnelles : il n'est pas dans le dépôt.
+
+### Tests end-to-end (Playwright)
+
+```bash
+DATABASE_URL=… npm run build -w @sbcrm/web && DATABASE_URL=… npm run start -w @sbcrm/web -- -p 3100   # ou npm run dev
+npm run test:e2e                                  # E2E_BASE_URL par défaut : http://127.0.0.1:3100
+```
+
+Les tests lisent `/api/contacts/index` et `/api/accounts/index` pour choisir leurs données (il faut au moins un compte avec deux contacts) : navigation, sélecteur « moi = », recherche dans la liste, fiche compte, étoile key people, signalement d'un numéro faux, et le cycle complet d'une interaction à plusieurs participants (création, affichage chez chaque participant et sur le compte, modification, suppression logique). Ils nettoient ce qu'ils créent (suppression logique).
+
+## Écrans livrés à l'étape (b)
+
+- **Dashboard** : indicateurs (comptes, contacts, key people, RDV confirmés, interactions sur 30 jours) et les 12 dernières interactions.
+- **Contacts** : liste virtualisée des 13 000 contacts (chargée une fois via `/api/contacts/index`, rafraîchie toutes les 15 s), recherche plein texte, filtres statut / catégorie / évènement / pays / campagne / propriétaire du compte / key people / importés depuis X jours, mode déplacement (ville + compteurs), tri par dernier contact (CRM + Notion + Gmail comme dans crm.html), étoile key people optimiste, raccourcis ☎ et interactions.
+- **Fiche contact** : en-tête éditable (formulaire complet avec évènements, manager, canal), téléphone / email avec signalement « faux » (le bouton FullEnrich passe en rouge « Wrong email » comme dans l'app d'origine), historique fusionné (interactions CRM, notes Notion du cache, fils Gmail, rencontres salon) filtrable, ajout / modification / suppression d'interaction avec participants multiples, résumé IA (affiché si présent, génération à l'étape (d)).
+- **Comptes** : liste avec filtres et tris, fiche compte avec attributs (CRM, NBA, RFP, voice reporting, marketing), suggestions IA à accepter / rejeter, contacts du compte (key people en premier), interactions du compte, notes Notion, suivi salons.
+- **moi = Boris / Paul** : cookie `sb_me`, utilisé comme auteur des interactions et de l'audit en attendant Auth.js (étape (e)).
+
+Décisions techniques : Next.js 16 avec `cacheComponents: false` (toutes les pages sont dynamiques, lecture directe en base) ; `output: standalone` pour App Service ; actions serveur avec contrôle de version optimiste (`version`) et journal `audit_log` sur chaque écriture, pour l'« annuler » de l'Admin.

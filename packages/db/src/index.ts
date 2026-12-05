@@ -1,7 +1,8 @@
-import { PrismaClient } from "./generated/client.js";
+import { PrismaClient } from "./generated/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-export * from "./generated/client.js";
+export * from "./generated/client";
+export { Prisma } from "./generated/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -11,6 +12,8 @@ export function createPrisma(connectionString = process.env.DATABASE_URL): Prism
   return new PrismaClient({ adapter });
 }
 
-/** Client partagé (singleton en dev pour survivre au HMR de Next.js). */
-export const prisma: PrismaClient = globalForPrisma.prisma ?? createPrisma();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+/** Client partagé, créé à la première utilisation (singleton, survit au HMR de Next.js). */
+export function getDb(): PrismaClient {
+  if (!globalForPrisma.prisma) globalForPrisma.prisma = createPrisma();
+  return globalForPrisma.prisma;
+}

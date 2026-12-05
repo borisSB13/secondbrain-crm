@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "@sbcrm/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,7 +11,12 @@
   "dependencies": {
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@sbcrm/db": "*",
+    "@sbcrm/core": "*",
+    "swr": "^2.3.0",
+    "@tanstack/react-virtual": "^3.13.0",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

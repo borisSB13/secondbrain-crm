@@ -1,0 +1,105 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getDb } from "@/lib/db";
+import { audit, ConflictError } from "@/lib/audit";
+import { getMe } from "@/lib/me";
+import { norm } from "@sbcrm/core";
+import type { ActionResult } from "./contacts";
+
+const Input = z.object({
+  name: z.string().trim().min(1, "Nom requis").max(200),
+  region: z.string().trim().max(80).default(""), country: z.string().trim().max(80).default(""), ownerCode: z.string().trim().max(4).default(""),
+  isTarget: z.boolean().default(false), isQualified: z.boolean().default(false),
+  employees: z.string().trim().default(""), fieldReps: z.string().trim().default(""), segment: z.string().trim().max(40).default(""),
+  status: z.string().trim().max(60).default("0. Unknown"), industry: z.string().trim().max(80).default(""),
+  crmInPlace: z.string().trim().max(80).default(""), nbaTool: z.string().trim().max(80).default(""), rfpTool: z.string().trim().max(80).default(""),
+  voiceReporting: z.string().trim().max(80).default(""), marketingTool: z.string().trim().max(80).default(""), notes: z.string().max(20000).default(""),
+});
+
+function parse(fd: FormData) {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of fd.entries()) o[k] = v;
+  o.isTarget = fd.get("isTarget") === "on"; o.isQualified = fd.get("isQualified") === "on";
+  const p = Input.safeParse(o);
+  if (!p.success) return { ok: false as const, error: p.error.issues.map((i) => i.message).join(", ") };
+  const { employees, fieldReps, ...rest } = p.data;
+  const int = (s: string) => (/^\d+$/.test(s) ? parseInt(s, 10) : null);
+  return { ok: true as const, data: { ...rest, employees: int(employees), fieldReps: int(fieldReps) } };
+}
+
+function slug(name: string) { return norm(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "compte"; }
+
+export async function createAccount(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const me = await getMe(); const p = parse(fd);
+  if (!p.ok) return { ok: false, error: p.error };
+  const db = getDb();
+  let id = slug(p.data.name);
+  if (await db.account.findUnique({ where: { id } })) id = `${id}-${Date.now().toString(36)}`;
+  await db.$transaction(async (tx) => {
+    const a = await tx.account.create({ data: { id, ...p.data } });
+    await audit(tx, { userCode: me, entity: "account", entityId: id, action: "create", after: a });
+  });
+  revalidatePath("/comptes");
+  redirect(`/comptes/${id}`);
+}
+
+export async function updateAccount(id: string, version: number, _prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const me = await getMe(); const p = parse(fd);
+  if (!p.ok) return { ok: false, error: p.error };
+  try {
+    await getDb().$transaction(async (tx) => {
+      const before = await tx.account.findUnique({ where: { id } });
+      if (!before) throw new Error("Compte introuvable");
+      if (before.version !== version) throw new ConflictError();
+      const after = await tx.account.update({ where: { id }, data: { ...p.data, version: { increment: 1 } } });
+      await audit(tx, { userCode: me, entity: "account", entityId: id, action: "update", before, after });
+    });
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Erreur" }; }
+  revalidatePath("/comptes"); revalidatePath(`/comptes/${id}`);
+  return { ok: true, id };
+}
+
+export async function deleteAccount(id: string): Promise<ActionResult> {
+  const me = await getMe(); const db = getDb();
+  const n = await db.contact.count({ where: { accountId: id, deletedAt: null } });
+  if (n > 0) return { ok: false, error: `Ce compte a encore ${n} contact(s). Déplacez-les ou supprimez-les d'abord.` };
+  await db.$transaction(async (tx) => {
+    await tx.account.update({ where: { id }, data: { deletedAt: new Date() } });
+    await audit(tx, { userCode: me, entity: "account", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: new Date() } });
+  });
+  revalidatePath("/comptes");
+  redirect("/comptes");
+}
+
+export async function setAccountField(id: string, field: "status" | "ownerCode" | "isTarget" | "isQualified", value: string | boolean): Promise<ActionResult> {
+  const me = await getMe();
+  await getDb().$transaction(async (tx) => {
+    const before = await tx.account.findUnique({ where: { id }, select: { [field]: true } });
+    await tx.account.update({ where: { id }, data: { [field]: value, version: { increment: 1 } } });
+    await audit(tx, { userCode: me, entity: "account", entityId: id, action: "update", before, after: { [field]: value } });
+  });
+  revalidatePath("/comptes"); revalidatePath(`/comptes/${id}`);
+  return { ok: true, id };
+}
+
+/** Suggestions IA : accepter (applique la valeur) ou rejeter (mémorisé dans suggestions_dismissed). */
+export async function resolveSuggestion(id: string, field: string, value: string, accept: boolean): Promise<ActionResult> {
+  const me = await getMe();
+  const map: Record<string, string> = { sa: "fieldReps", crm: "crmInPlace", nba: "nbaTool", rfp: "rfpTool", vr: "voiceReporting", mk: "marketingTool" };
+  const col = map[field]; if (!col) return { ok: false, error: "Champ inconnu" };
+  await getDb().$transaction(async (tx) => {
+    const a = await tx.account.findUnique({ where: { id }, select: { suggestions: true, suggestionsDismissed: true } });
+    if (!a) throw new Error("Compte introuvable");
+    const sug = a.suggestions as { items?: { f: string; v: string }[] } | null;
+    const items = (sug?.items ?? []).filter((it) => !(it.f === field && it.v === value));
+    const data: Record<string, unknown> = { suggestions: sug ? { ...sug, items } : null, version: { increment: 1 } };
+    if (accept) data[col] = col === "fieldReps" ? (/^\d+$/.test(value) ? parseInt(value, 10) : null) : value;
+    else data.suggestionsDismissed = [...new Set([...a.suggestionsDismissed, `${field}|${norm(value)}`])];
+    await tx.account.update({ where: { id }, data });
+    await audit(tx, { userCode: me, entity: "account", entityId: id, action: accept ? "suggestion_accept" : "suggestion_reject", after: { field, value } });
+  });
+  revalidatePath(`/comptes/${id}`);
+  return { ok: true, id };
+}

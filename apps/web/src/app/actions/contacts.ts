@@ -1,0 +1,130 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getDb } from "@/lib/db";
+import { audit, ConflictError } from "@/lib/audit";
+import { getMe } from "@/lib/me";
+import { norm } from "@sbcrm/core";
+
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
+
+const ContactInput = z.object({
+  accountId: z.string().min(1, "Compte requis"),
+  firstName: z.string().trim().max(120).default(""),
+  lastName: z.string().trim().max(120).default(""),
+  title: z.string().trim().max(200).default(""),
+  email: z.string().trim().max(200).default(""),
+  phone: z.string().trim().max(60).default(""),
+  phone2: z.string().trim().max(60).default(""),
+  linkedinUrl: z.string().trim().max(300).default(""),
+  status: z.string().trim().max(60).default("Pas adressé"),
+  approachChannel: z.string().trim().max(60).default(""),
+  approachedBy: z.string().trim().max(4).default(""),
+  jobCategory: z.string().trim().max(60).default(""),
+  isKeyPeople: z.coerce.boolean().default(false),
+  campaign: z.string().trim().max(120).default(""),
+  country: z.string().trim().max(80).default(""),
+  city: z.string().trim().max(80).default(""),
+  cityCountry: z.string().trim().max(80).default(""),
+  managerId: z.string().trim().max(60).default(""),
+  notes: z.string().max(20000).default(""),
+  events: z.array(z.string()).default([]),
+});
+
+function fromForm(fd: FormData) {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of fd.entries()) if (k !== "events") o[k] = v;
+  o.isKeyPeople = fd.get("isKeyPeople") === "on" || fd.get("isKeyPeople") === "true";
+  o.events = fd.getAll("events").map(String);
+  return o;
+}
+
+async function searchTextFor(c: { firstName: string; lastName: string; email: string; title: string; city: string }, accountId: string) {
+  const a = await getDb().account.findUnique({ where: { id: accountId }, select: { name: true } });
+  return norm([c.firstName, c.lastName, c.email, c.title, a?.name, c.city].filter(Boolean).join(" "));
+}
+
+export async function createContact(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const me = await getMe();
+  const parsed = ContactInput.safeParse(fromForm(fd));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
+  const { events, managerId, ...data } = parsed.data;
+  if (!data.firstName && !data.lastName) return { ok: false, error: "Nom ou prénom requis" };
+  const id = `n-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  await getDb().$transaction(async (tx) => {
+    const c = await tx.contact.create({ data: { id, ...data, managerId: managerId || null, searchText: await searchTextFor(data, data.accountId), contactEvents: { create: events.map((eventId) => ({ eventId })) } } });
+    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "create", after: c });
+  });
+  revalidatePath("/contacts"); revalidatePath(`/comptes/${data.accountId}`);
+  redirect(`/contacts/${id}`);
+}
+
+export async function updateContact(id: string, version: number, _prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const me = await getMe();
+  const parsed = ContactInput.safeParse(fromForm(fd));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
+  const { events, managerId, ...data } = parsed.data;
+  try {
+    await getDb().$transaction(async (tx) => {
+      const before = await tx.contact.findUnique({ where: { id }, include: { contactEvents: { select: { eventId: true } } } });
+      if (!before) throw new Error("Contact introuvable");
+      if (before.version !== version) throw new ConflictError();
+      const after = await tx.contact.update({ where: { id }, data: { ...data, managerId: managerId && managerId !== id ? managerId : null, searchText: await searchTextFor(data, data.accountId), version: { increment: 1 } } });
+      const had = new Set(before.contactEvents.map((e) => e.eventId)); const want = new Set(events);
+      const toDel = [...had].filter((e) => !want.has(e)); const toAdd = [...want].filter((e) => !had.has(e));
+      if (toDel.length) await tx.contactEvent.deleteMany({ where: { contactId: id, eventId: { in: toDel } } });
+      if (toAdd.length) await tx.contactEvent.createMany({ data: toAdd.map((eventId) => ({ contactId: id, eventId })) });
+      await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before, after: { ...after, events } });
+    });
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Erreur" }; }
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`); revalidatePath(`/comptes/${data.accountId}`);
+  return { ok: true, id };
+}
+
+export async function toggleKeyPeople(id: string): Promise<ActionResult> {
+  const me = await getMe();
+  await getDb().$transaction(async (tx) => {
+    const c = await tx.contact.findUnique({ where: { id }, select: { isKeyPeople: true, accountId: true } });
+    if (!c) throw new Error("Contact introuvable");
+    await tx.contact.update({ where: { id }, data: { isKeyPeople: !c.isKeyPeople, version: { increment: 1 } } });
+    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { isKeyPeople: c.isKeyPeople }, after: { isKeyPeople: !c.isKeyPeople } });
+  });
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`);
+  return { ok: true, id };
+}
+
+/** Signale un numéro ou un email comme faux (ou annule le signalement). */
+export async function flagBad(id: string, kind: "phone" | "email", value: string, flagged: boolean): Promise<ActionResult> {
+  const me = await getMe();
+  await getDb().$transaction(async (tx) => {
+    const c = await tx.contact.findUnique({ where: { id }, select: { badPhones: true, badEmails: true } });
+    if (!c) throw new Error("Contact introuvable");
+    const list = kind === "phone" ? c.badPhones : c.badEmails;
+    const next = flagged ? [...new Set([...list, value])] : list.filter((x) => x !== value);
+    await tx.contact.update({ where: { id }, data: kind === "phone" ? { badPhones: next } : { badEmails: next } });
+    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { [kind]: list }, after: { [kind]: next } });
+  });
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`);
+  return { ok: true, id };
+}
+
+export async function deleteContact(id: string): Promise<ActionResult> {
+  const me = await getMe();
+  const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
+  await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
+  revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`);
+  redirect(`/comptes/${c.accountId}`);
+}
+
+/** Mise à jour inline d'un seul champ (statut, catégorie…). */
+export async function setContactField(id: string, field: "status" | "jobCategory" | "approachChannel" | "approachedBy" | "campaign", value: string): Promise<ActionResult> {
+  const me = await getMe();
+  await getDb().$transaction(async (tx) => {
+    const before = await tx.contact.findUnique({ where: { id }, select: { [field]: true } });
+    await tx.contact.update({ where: { id }, data: { [field]: value, version: { increment: 1 } } });
+    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before, after: { [field]: value } });
+  });
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`);
+  return { ok: true, id };
+}
