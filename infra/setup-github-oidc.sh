@@ -13,6 +13,9 @@ SUBSCRIPTION="${SUBSCRIPTION:-sb-sales-tooling}"   # nom ou id de l'abonnement
 RG="${RG:-rg-sb-webapp}"
 REPO="${REPO:-borisSB13/secondbrain-crm}"
 APP_NAME="${APP_NAME:-github-secondbrain-crm}"
+# Sujet OIDC présenté par GitHub Actions : le format inclut les ids numériques du propriétaire et du dépôt
+# (visibles dans l'erreur AADSTS700213 d'un premier run, ou via l'API GitHub : users/<owner> et repos/<owner>/<repo>).
+OIDC_SUBJECT="${OIDC_SUBJECT:-repo:borisSB13@365266065/secondbrain-crm@1485130296:ref:refs/heads/main}"
 
 az account set --subscription "$SUBSCRIPTION"
 SUB_ID=$(az account show --query id -o tsv)
@@ -30,17 +33,21 @@ fi
 az ad sp show --id "$APP_ID" -o none 2>/dev/null || az ad sp create --id "$APP_ID" -o none
 SP_OBJECT_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv)
 
-# 2. Identifiant fédéré GitHub (branche main)
-if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='github-main']" -o tsv | grep -q .; then
-  az ad app federated-credential create --id "$APP_ID" --parameters "{
-    \"name\": \"github-main\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:ref:refs/heads/main\",
-    \"audiences\": [\"api://AzureADTokenExchange\"],
-    \"description\": \"GitHub Actions, dépôt $REPO, branche main\"
-  }" -o none
-  echo "Identifiant fédéré créé (repo:$REPO:ref:refs/heads/main)"
-fi
+# 2. Identifiants fédérés GitHub (branche main) : ancien format et format avec ids
+add_fed() { # add_fed <nom> <sujet>
+  if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='$1']" -o tsv | grep -q .; then
+    az ad app federated-credential create --id "$APP_ID" --parameters "{
+      \"name\": \"$1\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$2\",
+      \"audiences\": [\"api://AzureADTokenExchange\"],
+      \"description\": \"GitHub Actions, dépôt $REPO, branche main\"
+    }" -o none
+    echo "Identifiant fédéré créé ($2)"
+  fi
+}
+add_fed github-main "repo:$REPO:ref:refs/heads/main"
+add_fed github-main-ids "$OIDC_SUBJECT"
 
 # 3. Rôle Contributor sur le groupe de ressources. (Owner serait nécessaire seulement avec la variable
 #    GitHub ASSIGN_ROLES=true, qui fait attribuer des rôles Azure à l'identité managée de la web app.)
