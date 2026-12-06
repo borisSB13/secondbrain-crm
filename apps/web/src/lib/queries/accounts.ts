@@ -40,7 +40,7 @@ export async function accountDetail(id: string) {
   const a = await db.account.findFirst({
     where: { id, deletedAt: null },
     include: {
-      contacts: { where: { deletedAt: null }, orderBy: [{ isKeyPeople: "desc" }, { lastName: "asc" }], select: { id: true, firstName: true, lastName: true, title: true, jobCategory: true, status: true, isKeyPeople: true, phone: true, email: true, linkedinUrl: true, badPhones: true, badEmails: true, managerId: true, gmailMeta: true, city: true } },
+      contacts: { where: { deletedAt: null }, orderBy: [{ isKeyPeople: "desc" }, { lastName: "asc" }], select: { callListEntries: { select: { ownerCode: true } }, id: true, firstName: true, lastName: true, title: true, jobCategory: true, status: true, isKeyPeople: true, phone: true, email: true, linkedinUrl: true, badPhones: true, badEmails: true, managerId: true, gmailMeta: true, city: true } },
       interactions: { where: { deletedAt: null }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 200, include: { participants: { include: { contact: { select: { id: true, firstName: true, lastName: true } } } } } },
       eventTracking: { include: { event: true } },
       notionNoteLinks: true,

@@ -10,8 +10,8 @@ Interface en français ; code, tables et colonnes en anglais.
 | Étape | Contenu | État |
 |---|---|---|
 | (a) | Monorepo, schéma de base, script d'import, tests | livré |
-| (b) | Écrans Dashboard / Comptes / Contacts / Interactions | **livré, à valider** |
-| (c) | Cold call + Events | à faire |
+| (b) | Écrans Dashboard / Comptes / Contacts / Interactions | livré |
+| (c) | Cold call + Events | **livré, à valider** |
 | (d) | Couche IA (`lib/ai/`) | à faire |
 | (e) | Intégrations (Google, Notion, Granola, FullEnrich) | à faire |
 | (f) | Infra Bicep + CI/CD GitHub Actions | à faire |
@@ -100,6 +100,7 @@ TEST_DATABASE_URL=… SBCRM_EXPORT_FILE=chemin/export.json npm test
 
 - `tests/core.test.ts` : hash `evKey` vérifié contre les clés réelles de l'export, alias et chaînes, dates, key people (Marketing exclu), dernier contact incluant Gmail et Notion.
 - `tests/import-mini.test.ts` : fixture synthétique couvrant alias, anciennes clés, suppression logique, participants multiples, orphelins, photos, rollback sur écart de comptes, idempotence.
+- `tests/coldcall-events.test.ts` : règles métier pures du cold call (effets de chaque résultat d'appel, délais, numéros) et des évènements (statut après rencontre, fenêtre des photos, évènement par défaut, répartition 50/50, « déjà rencontré en RDV »).
 - `tests/import-real.test.ts` : sur l'export réel (ignoré si `SBCRM_EXPORT_FILE` est absent) : comptes par table, RDV MSD du 4/12/2026 avec 3 participants, participant secondaire, alias appliqués, listes de cold call BL et PM, rencontres rattachées au bon évènement.
 
 L'export réel contient des données personnelles : il n'est pas dans le dépôt.
@@ -111,7 +112,7 @@ DATABASE_URL=… npm run build -w @sbcrm/web && DATABASE_URL=… npm run start -
 npm run test:e2e                                  # E2E_BASE_URL par défaut : http://127.0.0.1:3100
 ```
 
-Les tests lisent `/api/contacts/index` et `/api/accounts/index` pour choisir leurs données (il faut au moins un compte avec deux contacts) : navigation, sélecteur « moi = », recherche dans la liste, fiche compte, étoile key people, signalement d'un numéro faux, et le cycle complet d'une interaction à plusieurs participants (création, affichage chez chaque participant et sur le compte, modification, suppression logique). Ils nettoient ce qu'ils créent (suppression logique).
+Les tests lisent `/api/contacts/index` et `/api/accounts/index` pour choisir leurs données (il faut au moins un compte avec deux contacts et un évènement avec des inscrits) : navigation, sélecteur « moi = », recherche dans la liste, fiche compte, étoile key people, signalement d'un numéro faux, cycle complet d'une interaction à plusieurs participants, cold call (ajout depuis la liste, date de rappel, session avec résultat au clavier, export CSV) et events (rencontre en Live, résumé, modification, export CSV, retrait). Ils nettoient ce qu'ils créent (suppression logique) mais ne doivent pas tourner contre la production.
 
 ## Écrans livrés à l'étape (b)
 
@@ -120,5 +121,16 @@ Les tests lisent `/api/contacts/index` et `/api/accounts/index` pour choisir leu
 - **Fiche contact** : en-tête éditable (formulaire complet avec évènements, manager, canal), téléphone / email avec signalement « faux » (le bouton FullEnrich passe en rouge « Wrong email » comme dans l'app d'origine), historique fusionné (interactions CRM, notes Notion du cache, fils Gmail, rencontres salon) filtrable, ajout / modification / suppression d'interaction avec participants multiples, résumé IA (affiché si présent, génération à l'étape (d)).
 - **Comptes** : liste avec filtres et tris, fiche compte avec attributs (CRM, NBA, RFP, voice reporting, marketing), suggestions IA à accepter / rejeter, contacts du compte (key people en premier), interactions du compte, notes Notion, suivi salons.
 - **moi = Boris / Paul** : cookie `sb_me`, utilisé comme auteur des interactions et de l'audit en attendant Auth.js (étape (e)).
+
+## Écrans livrés à l'étape (c)
+
+- **Cold Call** : liste personnelle (Boris / Paul, bascule « Liste de »), groupes *En retard ou aujourd'hui* / *À appeler* / *Planifiés plus tard*, date de rappel modifiable, retrait, ☎ dans les listes et fiches pour ajouter / retirer, export CSV, statistiques d'appels (période 7 / 30 / 90 j / tout, joignabilité, RDV, résultats, 8 semaines), réglages des délais de rappel (`app_settings.call`).
+- **COLD CALL PARTY !!** : session plein écran sur les contacts en retard ou sans date, fiche (téléphone `tel:`, LinkedIn, email, 5 derniers échanges, notes Notion, notes), note d'appel, résultat au clavier (touches 1 à 7, Échap pour quitter). Les effets d'un résultat sont dans `packages/core/src/coldcall.ts` (`callOutcomeEffects`, testé) : statut, rappel automatique J+n, numéro faux avec bascule sur le n° secondaire, interaction « Call » (`source = cold-call`).
+- **Events** : sélecteur d'évènement (par défaut : le prochain daté, sinon le plus inscrit), dates modifiables, création d'évènement, barres « comptes vus » et « Key People vus » (Key People = Commercial excellence, Digital, IT, Sales ops ; Marketing exclu ; pas de case manuelle sur les comptes).
+  - *Live* : « Je viens de parler à… », filtres À voir / Vus / Tous / Mes comptes, Tous / ★ Key People / 📅 RDV (déjà rencontrés en RDV : RDV loggués, notes Notion, statut), comptes présents dépliables, rencontre en un clic (résultat, note, follow up), ajout d'une personne ou d'un compte présent, follow up → ma liste de cold call. Une rencontre crée l'interaction « Événement » liée (`met.ix`) et applique les règles de statut (`statusAfterEncounter`).
+  - *Résumé* : comptes touchés, Key People rencontrés, RDV pris (sur place + post-évènement), follow up, résultats avec détail, comptes présents non vus, tableau par société (meilleur résultat, follow up, prochaine étape, édition en ligne), fil du salon, export CSV des rencontres.
+  - *⚔ Duel* : Boris vs Paul sur 6 manches, par catégorie et par jour, sans notes détaillées.
+  - *📷 Photos* : vignettes 160 px (`event_photos`, data URL en local, Blob Storage avec `AZURE_STORAGE_ACCOUNT`), fenêtre J-7 → fin + 3 jours (14 jours sans date), purge automatique à l'expiration (à l'ouverture de l'écran ; job Azure Functions à l'étape (f)), répartition 50/50 Boris / Paul par compte (`event_assignments`), import d'un fichier `sbcrm-evph`, ajout photo à photo, suppression immédiate. Le script de récupération automatique des photos LinkedIn de l'ancienne app n'est pas repris (il contourne les conditions d'utilisation de LinkedIn) : l'import de fichier reste compatible.
+- Exports Google Sheets / Google Contacts (libellé « Prospection ») : boutons présents, actifs à l'étape (e) avec l'OAuth Google.
 
 Décisions techniques : Next.js 16 avec `cacheComponents: false` (toutes les pages sont dynamiques, lecture directe en base) ; `output: standalone` pour App Service ; actions serveur avec contrôle de version optimiste (`version`) et journal `audit_log` sur chaque écriture, pour l'« annuler » de l'Admin.

@@ -1,0 +1,65 @@
+import { test, expect, type Page, type Locator } from "@playwright/test";
+import { contactsIndex } from "./helpers";
+
+async function clickAction(page: Page, loc: Locator) {
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), loc.click()]);
+}
+
+test("cold call : ajout depuis la liste des contacts, date de rappel, session avec résultat, retrait", async ({ page, request }) => {
+  const rows = await contactsIndex(request);
+  // un contact avec numéro, hors de ma liste (BL), au statut « Pas adressé » si possible
+  const c = rows.find((r) => r.te && !r.cl.includes("BL") && !r.badTe && r.ln.length > 2) ?? rows.find((r) => r.te && !r.cl.includes("BL"))!;
+  const name = `${c.fn} ${c.ln}`;
+
+  // 1. ☎ dans la liste des contacts → ajouté à ma liste
+  await page.goto("/contacts");
+  await page.getByLabel("moi =").selectOption("BL");
+  await page.getByPlaceholder("Rechercher").fill(c.ln);
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) }).first();
+  const phone = row.getByRole("button", { name: "À appeler" }).first();
+  await expect(phone).toHaveAttribute("aria-pressed", "false");
+  await clickAction(page, phone);
+  await expect(phone).toHaveAttribute("aria-pressed", "true");
+
+  // 2. présent dans Cold Call, sans date → groupe « À appeler » ; on fixe une date passée → « En retard »
+  await page.goto("/cold-call?liste=BL");
+  const tr = page.locator("tr").filter({ has: page.getByRole("link", { name, exact: true }) });
+  await expect(tr).toBeVisible();
+  await expect(tr.getByText("Choisir une date")).toBeVisible();
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), tr.getByLabel("Date de rappel").fill("2026-01-05")]);
+  await expect(page.locator("tr").filter({ has: page.getByRole("link", { name, exact: true }) }).getByText("En retard · 05/01/2026")).toBeVisible();
+
+  // 3. COLD CALL PARTY : le contact est dans la session ; on logge « Messagerie / pas de réponse » via la touche 3
+  await page.getByRole("button", { name: /COLD CALL PARTY/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Cold call party" });
+  await expect(dlg).toBeVisible();
+  // on avance jusqu'à notre contact (bouton Passer) — il est dans les premiers car en retard
+  for (let i = 0; i < 100 && !(await dlg.getByText(name, { exact: true }).first().isVisible().catch(() => false)); i++) await dlg.getByRole("button", { name: "Passer ⏭" }).click();
+  await expect(dlg.getByText(name, { exact: true }).first()).toBeVisible();
+  await dlg.locator("#sess-note").fill("test e2e messagerie");
+  await dlg.locator("#sess-note").blur();
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), page.keyboard.press("3")]);
+  await expect(dlg.getByText(/1 appel/)).toBeVisible();
+  await dlg.getByRole("button", { name: "Terminer" }).click();
+
+  // 4. l'interaction Call est dans l'historique du contact, rappel J+1 (réglage par défaut)
+  await page.goto(`/contacts/${c.id}`);
+  await expect(page.getByText("Messagerie / pas de réponse · test e2e messagerie")).toBeVisible();
+  await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "true");
+
+  // 5. nettoyage : retrait de la liste + suppression de l'interaction de test
+  page.once("dialog", (d) => d.accept());
+  await clickAction(page, page.locator("li").filter({ hasText: "test e2e messagerie" }).first().getByRole("button", { name: "Supprimer" }));
+  await clickAction(page, page.getByRole("button", { name: "À appeler" }));
+  await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("cold call : export CSV et liste de l'autre utilisateur", async ({ page, request }) => {
+  const r = await request.get("/api/cold-call/export?liste=PM");
+  expect(r.ok()).toBe(true);
+  const txt = await r.text();
+  expect(txt.startsWith("﻿Prénom;Nom;Compte")).toBe(true);
+  await page.goto("/cold-call?liste=PM");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Liste de cold call de Paul");
+  await expect(page.getByRole("button", { name: /COLD CALL PARTY/ })).toBeDisabled();
+});

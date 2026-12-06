@@ -8,6 +8,7 @@ export interface ContactRow {
   id: string; fn: string; ln: string; ti: string; a: string; an: string; st: string; jc: string; ap: string; q: string;
   co: string; ci: string; cp: string; kp: boolean; ev: string[]; te: boolean; em: boolean; li: boolean;
   badTe: boolean; badEm: boolean; mgr: string | null; ao: string; imp: string | null;
+  /** codes des utilisateurs qui ont ce contact dans leur liste de cold call */ cl: string[];
   /** dernier contact (AAAA-MM-JJ) et source : CRM | Notion | Gmail */
   last: string; lastSrc: string; /** nb interactions (CRM + Gmail + Notion) */ nix: number;
   /** texte de recherche normalisé */ s: string;
@@ -35,7 +36,7 @@ async function notionByContact(linkedUrls: Set<string>): Promise<Map<string, str
 
 export async function contactsIndex(): Promise<ContactRow[]> {
   const db = getDb();
-  const [contacts, stats, events] = await Promise.all([
+  const [contacts, stats, events, callLists] = await Promise.all([
     db.contact.findMany({
       where: { deletedAt: null },
       select: { id: true, firstName: true, lastName: true, title: true, accountId: true, status: true, jobCategory: true, approachChannel: true, approachedBy: true, country: true, city: true, campaign: true, isKeyPeople: true, phone: true, phone2: true, email: true, linkedinUrl: true, badPhones: true, badEmails: true, managerId: true, importMeta: true, gmailMeta: true, searchText: true, account: { select: { name: true, ownerCode: true } } },
@@ -45,12 +46,15 @@ export async function contactsIndex(): Promise<ContactRow[]> {
       FROM interaction_participants p JOIN interactions i ON i.id = p.interaction_id AND i.deleted_at IS NULL
       GROUP BY p.contact_id`,
     db.contactEvent.findMany({ select: { contactId: true, eventId: true } }),
+    db.callListEntry.findMany({ select: { contactId: true, ownerCode: true } }),
   ]);
   const linkedUrls = new Set((await db.interaction.findMany({ where: { notionUrl: { not: "" }, deletedAt: null }, select: { notionUrl: true } })).map((i) => notionPageKey(i.notionUrl)));
   const notion = await notionByContact(linkedUrls);
   const statByC = new Map(stats.map((s) => [s.contact_id, s]));
   const evByC = new Map<string, string[]>();
   for (const e of events) (evByC.get(e.contactId) ?? evByC.set(e.contactId, []).get(e.contactId)!).push(e.eventId);
+  const clByC = new Map<string, string[]>();
+  for (const e of callLists) (clByC.get(e.contactId) ?? clByC.set(e.contactId, []).get(e.contactId)!).push(e.ownerCode);
   return contacts.map((c) => {
     const st = statByC.get(c.id); const nd = notion.get(c.id) ?? [];
     const last = lastContactOf({ crm: st?.last ? [st.last] : [], notion: nd, gmail: gmailDates(c.gmailMeta) });
@@ -58,7 +62,7 @@ export async function contactsIndex(): Promise<ContactRow[]> {
     return {
       id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, a: c.accountId, an: c.account.name, st: c.status, jc: c.jobCategory, ap: c.approachChannel, q: c.approachedBy,
       co: c.country, ci: c.city, cp: c.campaign, kp: c.isKeyPeople, ev: evByC.get(c.id) ?? [], te: !!(c.phone || c.phone2), em: !!c.email, li: !!c.linkedinUrl,
-      badTe: c.badPhones.length > 0, badEm: c.badEmails.length > 0, mgr: c.managerId, ao: c.account.ownerCode,
+      badTe: c.badPhones.length > 0, badEm: c.badEmails.length > 0, mgr: c.managerId, ao: c.account.ownerCode, cl: clByC.get(c.id) ?? [],
       imp: imp ? new Date(imp).toISOString().slice(0, 10) : null,
       last: last.date, lastSrc: last.source, nix: (st?.n ?? 0) + gmailThreadCount(c.gmailMeta) + nd.length,
       s: c.searchText || norm(`${c.firstName} ${c.lastName} ${c.email} ${c.title} ${c.account.name}`),

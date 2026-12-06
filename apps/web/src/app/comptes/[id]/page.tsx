@@ -8,13 +8,15 @@ import EditToggle from "@/components/EditToggle";
 import AiSummary from "@/components/AiSummary";
 import Suggestions, { type Suggestion } from "@/components/Suggestions";
 import DangerButton from "@/components/DangerButton";
+import CallListButton from "@/components/CallListButton";
+import { getMe } from "@/lib/me";
 import { deleteAccount } from "@/app/actions/accounts";
 import { fmtDate, relDate, ownerName } from "@/lib/format";
 import { gmailThreadCount } from "@sbcrm/core";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [a, cfg] = await Promise.all([accountDetail(id), getConfig()]);
+  const [a, cfg, me] = await Promise.all([accountDetail(id), getConfig(), getMe()]);
   if (!a) notFound();
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
   const sug = (a.suggestions as { items?: Suggestion[] } | null)?.items ?? [];
@@ -56,7 +58,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
                 <div className="min-w-0 flex-1"><Link className="font-medium hover:underline" href={`/contacts/${c.id}`}>{c.firstName} {c.lastName}</Link><span className="ml-2 text-zinc-500">{c.title}</span></div>
                 <Badge value={c.jobCategory} list={cfg.jc} /><Badge value={c.status} list={cfg.ct} />
                 <span className="w-14 text-right text-xs text-zinc-400" title="emails Gmail">{gmailThreadCount(c.gmailMeta) || ""}</span>
-                <a className={`btn-sm ${c.phone ? "" : "invisible"} ${c.badPhones.includes(c.phone) ? "border-red-300 text-red-600" : ""}`} href={`tel:${c.phone.replace(/\s+/g, "")}`}>☎</a>
+                <CallListButton contactId={c.id} on={c.callListEntries.some((e) => e.ownerCode === me)} bad={c.badPhones.includes(c.phone)} />
                 <Link className="btn-sm" href={`/contacts/${c.id}#nouvelle`} title="Interactions">{a.interactions.filter((i) => i.participants.some((p) => p.contactId === c.id)).length || "+"}</Link>
               </li>
             ))}

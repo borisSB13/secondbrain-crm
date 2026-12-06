@@ -10,13 +10,15 @@ import EditToggle from "@/components/EditToggle";
 import AiSummary from "@/components/AiSummary";
 import ContactFlags from "@/components/ContactFlags";
 import DangerButton from "@/components/DangerButton";
+import CallListButton from "@/components/CallListButton";
+import { getMe } from "@/lib/me";
 import KeyPeopleStar from "./KeyPeopleStar";
 import { deleteContact } from "@/app/actions/contacts";
 import { fmtDate, relDate, ownerName } from "@/lib/format";
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [c, cfg] = await Promise.all([contactDetail(id), getConfig()]);
+  const [c, cfg, me] = await Promise.all([contactDetail(id), getConfig(), getMe()]);
   if (!c) notFound();
   const [colleagues, accounts] = await Promise.all([accountColleagues(c.accountId), getDb().account.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } })]);
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
@@ -46,6 +48,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
                 <div className="mt-3 grid gap-3 md:grid-cols-3">
                   <ContactFlags id={c.id} phone={c.phone} phone2={c.phone2} email={c.email} badPhones={c.badPhones} badEmails={c.badEmails} />
                   <div className="text-sm">
+                    <div className="mb-1"><CallListButton contactId={c.id} on={c.callListEntries.some((e) => e.ownerCode === me)} bad={c.badPhones.includes(c.phone)} label /></div>
                     {c.linkedinUrl && <div><a className="link" href={c.linkedinUrl} target="_blank" rel="noreferrer">LinkedIn ↗</a></div>}
                     {c.manager && <div>Manager : <Link className="link" href={`/contacts/${c.manager.id}`}>{c.manager.firstName} {c.manager.lastName}</Link></div>}
                     {c.reports.length > 0 && <div>N-1 : {c.reports.map((r, k) => <span key={r.id}>{k > 0 && ", "}<Link className="link" href={`/contacts/${r.id}`}>{r.firstName} {r.lastName}</Link></span>)}</div>}

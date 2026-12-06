@@ -11,6 +11,7 @@ import VirtualTable, { type Column } from "@/components/VirtualTable";
 import { Badge, Star } from "@/components/Badge";
 import { fmtDate, relDate, ownerName, todayISO } from "@/lib/format";
 import { toggleKeyPeople } from "@/app/actions/contacts";
+import { toggleCallList } from "@/app/actions/coldcall";
 
 type Cfg = { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[] };
 const IMPORT_WINDOWS = [["", "Tous"], ["7", "7 derniers jours"], ["30", "30 derniers jours"], ["90", "90 derniers jours"]] as const;
@@ -48,6 +49,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
 
   const onStar = (r: ContactRow) => { mutate((d) => d && { ...d, rows: d.rows.map((x) => (x.id === r.id ? { ...x, kp: !x.kp } : x)) }, { revalidate: false }); start(() => { toggleKeyPeople(r.id).then(() => mutate()); }); };
 
+  const onCall = (r: ContactRow) => { const on = r.cl.includes(me); mutate((d) => d && { ...d, rows: d.rows.map((x) => (x.id === r.id ? { ...x, cl: on ? x.cl.filter((o) => o !== me) : [...x.cl, me] } : x)) }, { revalidate: false }); start(() => { toggleCallList(r.id).then(() => mutate()); }); };
   const columns: Column<ContactRow>[] = [
     { key: "kp", header: "", width: "28px", cell: (r) => <span onClick={(e) => e.stopPropagation()}><Star on={r.kp} onClick={() => onStar(r)} /></span> },
     { key: "name", header: "Contact", width: "minmax(180px,1.4fr)", cell: (r) => <div className="truncate"><Link href={`/contacts/${r.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{r.fn} {r.ln}</Link><div className="truncate text-xs text-zinc-500">{r.ti}</div></div> },
@@ -59,7 +61,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
     { key: "last", header: "Dernier contact", width: "120px", cell: (r) => r.last ? <span title={`${fmtDate(r.last)} · ${r.lastSrc}`}>{relDate(r.last)} <span className="text-xs text-zinc-400">{r.lastSrc}</span></span> : <span className="text-zinc-400">jamais</span> },
     { key: "act", header: "", width: "110px", className: "flex justify-end gap-1", cell: (r) => (
       <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-        <a className={`btn-sm ${!r.te ? "invisible" : r.badTe ? "border-red-300 text-red-600" : ""}`} href={`/contacts/${r.id}#tel`} title={r.badTe ? "Numéro signalé faux" : "Téléphone"}>☎</a>
+        <button type="button" className={`btn-sm ${r.cl.includes(me) ? "border-[var(--navy)] bg-[var(--navy)] text-white" : r.badTe ? "border-red-300 text-red-600" : ""}`} onClick={() => onCall(r)} aria-pressed={r.cl.includes(me)} aria-label="À appeler" title={r.cl.includes(me) ? "Dans ta liste d'appels · cliquer pour retirer" : r.badTe ? "Numéro signalé faux · ajouter à ta liste d'appels" : "Ajouter à ta liste d'appels"}>☎</button>
         <Link className="btn-sm" href={`/contacts/${r.id}#nouvelle`} title="Interactions · ajouter">{r.nix || "+"}</Link>
       </span>
     ) },

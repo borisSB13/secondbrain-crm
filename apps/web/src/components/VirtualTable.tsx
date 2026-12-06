@@ -19,7 +19,7 @@ export default function VirtualTable<T>({ rows, columns, rowKey, rowHeight = 40,
           {v.getVirtualItems().map((it) => {
             const r = rows[it.index];
             return (
-              <div key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}
+              <div key={rowKey(r)} role="row" onClick={onRowClick ? () => onRowClick(r) : undefined}
                 className={`absolute left-0 grid w-full items-center border-b border-zinc-100 px-2 text-sm hover:bg-blue-50/40 ${onRowClick ? "cursor-pointer" : ""}`}
                 style={{ transform: `translateY(${it.start}px)`, height: it.size, gridTemplateColumns: grid }}>
                 {columns.map((c) => <div key={c.key} className={`min-w-0 truncate px-1 ${c.className ?? ""}`}>{c.cell(r)}</div>)}
