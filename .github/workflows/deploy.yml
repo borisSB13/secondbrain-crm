@@ -23,6 +23,8 @@ jobs:
   build:
     name: Tests et paquet
     runs-on: ubuntu-latest
+    outputs:
+      azure: ${{ steps.azure.outputs.ready }}
     services:
       postgres:
         image: postgres:16
@@ -47,12 +49,16 @@ jobs:
       - run: scripts/package-standalone.sh "$GITHUB_WORKSPACE/app.zip"
       - uses: actions/upload-artifact@v4
         with: { name: app, path: app.zip, retention-days: 7 }
+      - name: Secrets Azure présents ?
+        id: azure
+        run: |
+          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::Déploiement ignoré : secrets AZURE_* absents (voir README › Déploiement Azure)"; fi
 
   infra:
     name: Infrastructure (Bicep)
     needs: build
+    if: needs.build.outputs.azure == 'true'
     runs-on: ubuntu-latest
-    environment: production
     outputs:
       keyVaultName: ${{ steps.deploy.outputs.keyVaultName }}
       postgresServer: ${{ steps.deploy.outputs.postgresServer }}
@@ -109,7 +115,6 @@ jobs:
     name: Migrations Prisma
     needs: infra
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -139,7 +144,6 @@ jobs:
     name: Déploiement web app
     needs: [migrate]
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - uses: actions/download-artifact@v4
         with: { name: app }
