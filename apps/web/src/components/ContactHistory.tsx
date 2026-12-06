@@ -8,7 +8,7 @@ import InteractionForm, { type Colleague, type IxValues } from "./InteractionFor
 export type HistoryIx = { id: string; version: number; date: string; type: string; text: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; isPrimary: boolean }[] };
 export type HistoryNote = { pageKey: string; date: string; title: string; url: string };
 export type HistoryMail = { key: string; date: string; dir: string; by: string; n: number };
-export type HistoryEvent = { eventId: string; label: string; met: { at?: number; by?: string; nt?: string; oc?: string } | null };
+export type HistoryEvent = { eventId: string; label: string; met: { at?: number; by?: string; nt?: string; oc?: string; ix?: string } | null };
 
 const OUTCOME_LABEL: Record<string, string> = { rdv: "RDV fixé", disc: "Discussion", int: "Intéressé", nr: "Pas de réponse", cb: "Rappeler", no: "Pas intéressé", bad: "Mauvais numéro" };
 const EV_OUTCOME: Record<string, string> = { rdv: "RDV pris", int: "Intéressé", chat: "Simple échange", no: "Pas intéressé" };
@@ -21,14 +21,26 @@ export default function ContactHistory({ contactId, interactions, notes, mails, 
   const [adding, setAdding] = useState(false);
   const [, start] = useTransition();
   type Item = { kind: "ix"; date: string; ix: HistoryIx } | { kind: "note"; date: string; note: HistoryNote } | { kind: "mail"; date: string; mail: HistoryMail } | { kind: "event"; date: string; ev: HistoryEvent };
+  // Une rencontre salon (contact_events.met) et l'interaction « Événement » créée au même moment
+  // (crm.html stockait le lien dans met.ix, sinon même date et texte commençant par le nom du salon)
+  // sont une seule et même chose : on n'affiche qu'une ligne, celle de l'interaction (modifiable).
+  const metDate = (ev: HistoryEvent) => (ev.met?.at ? new Date(ev.met.at).toISOString().slice(0, 10) : "");
+  const eventOfIx = new Map<string, HistoryEvent>();
+  for (const ev of events) {
+    if (!ev.met) continue;
+    const ix = interactions.find((i) => i.id === ev.met?.ix) ?? interactions.find((i) => i.type === "Événement" && i.date === metDate(ev) && i.text.toLowerCase().startsWith(ev.label.toLowerCase()));
+    if (ix) eventOfIx.set(ix.id, ev);
+  }
+  const merged = new Set(eventOfIx.values());
+  const standaloneEvents = events.filter((e) => e.met && !merged.has(e));
   const items: Item[] = [
     ...interactions.map((ix) => ({ kind: "ix" as const, date: ix.date, ix })),
     ...notes.map((note) => ({ kind: "note" as const, date: note.date, note })),
     ...mails.map((mail) => ({ kind: "mail" as const, date: mail.date, mail })),
-    ...events.filter((e) => e.met).map((ev) => ({ kind: "event" as const, date: ev.met?.at ? new Date(ev.met.at).toISOString().slice(0, 10) : "", ev })),
+    ...standaloneEvents.map((ev) => ({ kind: "event" as const, date: metDate(ev), ev })),
   ].filter((it) => filter === "all" ? true : filter === "gmail" ? it.kind === "mail" : filter === "notion" ? it.kind === "note" || (it.kind === "ix" && !!it.ix.notionUrl) : it.kind === "event" || (it.kind === "ix" && it.ix.type === "Événement"))
    .sort((a, b) => b.date.localeCompare(a.date));
-  const counts = { all: interactions.length + notes.length + mails.length + events.filter((e) => e.met).length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl).length, event: events.filter((e) => e.met).length + interactions.filter((i) => i.type === "Événement").length };
+  const counts = { all: interactions.length + notes.length + mails.length + standaloneEvents.length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl).length, event: standaloneEvents.length + interactions.filter((i) => i.type === "Événement").length };
   const toValues = (ix: HistoryIx): IxValues => ({ id: ix.id, version: ix.version, date: ix.date, type: ix.type, text: ix.text, notionUrl: ix.notionUrl, callOutcome: ix.callOutcome ?? "", secondMeetingDate: ix.secondMeetingDate ?? "", approved: ix.approved, participantIds: ix.participants.map((p) => p.id) });
   return (
     <section className="card" id="nouvelle">
@@ -51,6 +63,7 @@ export default function ContactHistory({ contactId, interactions, notes, mails, 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded px-1.5 py-0.5 text-xs font-medium text-white" style={{ background: typeColors[ix.type] ?? "#C3CCD8" }}>{ix.type}</span>
+                    {eventOfIx.get(ix.id) && <span className="rounded bg-orange-50 px-1.5 text-xs text-orange-800">{eventOfIx.get(ix.id)!.label}{eventOfIx.get(ix.id)!.met?.oc && ` · ${EV_OUTCOME[eventOfIx.get(ix.id)!.met!.oc!] ?? eventOfIx.get(ix.id)!.met!.oc}`}</span>}
                     {ix.callOutcome && <span className="rounded bg-zinc-100 px-1.5 text-xs">{OUTCOME_LABEL[ix.callOutcome] ?? ix.callOutcome}</span>}
                     {ix.secondMeetingDate && <span className="rounded bg-emerald-50 px-1.5 text-xs text-emerald-700">RDV en 2 temps · {fmtDate(ix.secondMeetingDate)}</span>}
                     {ix.source === "granola" && <span className="rounded bg-violet-50 px-1.5 text-xs text-violet-700">Granola</span>}
