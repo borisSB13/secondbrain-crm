@@ -118,6 +118,8 @@ resource opus 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-previ
     modelProviderData: { organizationName: modelProviderOrganization, countryCode: modelProviderCountryCode, industry: modelProviderIndustry }
     raiPolicyName: 'Microsoft.DefaultV2'
   }
+  // Une seule opération à la fois sur le compte Foundry : après le projet.
+  dependsOn: [foundryProject]
 }
 resource haiku 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = if (deployHaiku) {
   parent: foundry
