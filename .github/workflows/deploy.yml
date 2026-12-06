@@ -98,12 +98,21 @@ jobs:
           S[fullenrichApiKey]=$(pick fullenrich-api-key "$FULLENRICH_API_KEY" none)
           S[granolaWebhookSecret]=$(pick granola-webhook-secret "$GRANOLA_WEBHOOK_SECRET" none)
           for k in "${!S[@]}"; do [ -n "${S[$k]}" ] && echo "::add-mask::${S[$k]}"; echo "$k=${S[$k]}" >> "$GITHUB_OUTPUT"; done
-      - name: Fournisseurs de ressources (si l'identité y est autorisée)
+      - name: Fournisseurs de ressources (enregistrement si nécessaire, puis attente)
         run: |
-          for ns in Microsoft.CognitiveServices Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage Microsoft.Web Microsoft.Insights Microsoft.OperationalInsights; do
+          NS="Microsoft.CognitiveServices Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage Microsoft.Web Microsoft.Insights Microsoft.OperationalInsights"
+          for ns in $NS; do
             st=$(az provider show -n "$ns" --query registrationState -o tsv 2>/dev/null || echo "?")
-            [ "$st" = "Registered" ] || { echo "$ns : $st → enregistrement"; az provider register -n "$ns" -o none 2>/dev/null || echo "::warning::Impossible d'enregistrer $ns (droits insuffisants) : lancez infra/setup-github-oidc.sh ou az provider register -n $ns"; }
+            [ "$st" = "Registered" ] || { echo "$ns : $st → enregistrement"; az provider register -n "$ns" -o none || echo "::warning::Enregistrement de $ns refusé (droits insuffisants)"; }
           done
+          for i in $(seq 1 30); do
+            pending=""
+            for ns in $NS; do [ "$(az provider show -n "$ns" --query registrationState -o tsv 2>/dev/null)" = "Registered" ] || pending="$pending $ns"; done
+            [ -z "$pending" ] && { echo "Tous les fournisseurs sont enregistrés."; exit 0; }
+            echo "En attente :$pending"; sleep 20
+          done
+          echo "::error::Fournisseurs non enregistrés :$pending. Exécutez dans Azure Cloud Shell : for ns in$pending; do az provider register -n \$ns; done"
+          exit 1
       - name: az deployment group create
         id: deploy
         env:
