@@ -4,7 +4,7 @@
 # ou en collant le contenu du fichier. Il crée l'identité que GitHub Actions utilise pour déployer :
 #   - une inscription d'application Entra ID « github-secondbrain-crm » + son service principal ;
 #   - un identifiant fédéré pour le dépôt GitHub (branche main) : aucun mot de passe à stocker ;
-#   - le rôle Owner sur le groupe de ressources (le Bicep crée des attributions de rôles) ;
+#   - le rôle Contributor sur le groupe de ressources (suffisant : le Bicep n'attribue aucun rôle par défaut) ;
 #   - l'enregistrement des fournisseurs de ressources nécessaires.
 # Il affiche à la fin les trois valeurs à mettre dans les secrets GitHub.
 set -euo pipefail
@@ -42,11 +42,13 @@ if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='github
   echo "Identifiant fédéré créé (repo:$REPO:ref:refs/heads/main)"
 fi
 
-# 3. Rôle Owner sur le groupe de ressources (Contributor ne suffit pas : le Bicep attribue des rôles)
+# 3. Rôle Contributor sur le groupe de ressources. (Owner serait nécessaire seulement avec la variable
+#    GitHub ASSIGN_ROLES=true, qui fait attribuer des rôles Azure à l'identité managée de la web app.)
+ROLE="${ROLE:-Contributor}"
 az group show -n "$RG" -o none
 az role assignment create --assignee-object-id "$SP_OBJECT_ID" --assignee-principal-type ServicePrincipal \
-  --role Owner --scope "/subscriptions/$SUB_ID/resourceGroups/$RG" -o none
-echo "Rôle Owner attribué sur $RG"
+  --role "$ROLE" --scope "/subscriptions/$SUB_ID/resourceGroups/$RG" -o none
+echo "Rôle $ROLE attribué sur $RG"
 
 # 4. Fournisseurs de ressources utilisés par infra/main.bicep
 for ns in Microsoft.CognitiveServices Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage Microsoft.Web Microsoft.Insights Microsoft.OperationalInsights; do

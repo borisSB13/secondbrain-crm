@@ -30,11 +30,15 @@ param granolaWebhookSecret string = ''
 param claudeModelVersion string = '2'
 @description('Capacité des déploiements Claude (milliers de tokens par minute).')
 param claudeCapacity int = 50
+@description('Attribuer les rôles Azure à l’identité managée de la web app (exige Owner pour l’identité de déploiement). Sinon : clés de compte (stockage, Foundry) conservées dans le Key Vault.')
+param assignRoles bool = false
 @description('Déployer aussi claude-haiku-5-5 (palier « fast »). Hébergé sur Azure, Haiku n’est pas disponible partout : laisser à false si le déploiement échoue.')
 param deployHaiku bool = false
 param modelProviderOrganization string = 'SecondBrain'
 param modelProviderCountryCode string = 'FR'
 param modelProviderIndustry string = 'technology'
+@description('Utilisateurs autorisés tant que la table users est vide : BL=<email>,PM=<email> (variable GitHub SBCRM_USERS).')
+param sbcrmUsers string = ''
 
 var pgName = 'pg-${suffix}'
 var kvName = 'kv-${suffix}'
@@ -67,7 +71,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   location: location
   sku: { name: 'Standard_LRS' }
   kind: 'StorageV2'
-  properties: { allowBlobPublicAccess: false, allowSharedKeyAccess: false, minimumTlsVersion: 'TLS1_2', supportsHttpsTrafficOnly: true }
+  properties: { allowBlobPublicAccess: false, allowSharedKeyAccess: !assignRoles, minimumTlsVersion: 'TLS1_2', supportsHttpsTrafficOnly: true }
 }
 resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = { parent: storage, name: 'default' }
 resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = [for c in ['event-photos', 'exports', 'imports']: { parent: blobService, name: c }]
@@ -128,25 +132,6 @@ resource haiku 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-prev
   dependsOn: [opus]
 }
 
-// ---------- Key Vault ----------
-resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: kvName
-  location: location
-  properties: { tenantId: subscription().tenantId, sku: { family: 'A', name: 'standard' }, enableRbacAuthorization: true, enableSoftDelete: true, softDeleteRetentionInDays: 7 }
-}
-var secrets = {
-  'pg-admin-password': pgAdminPassword
-  'database-url': 'postgresql://${pgAdmin}:${uriComponent(pgAdminPassword)}@${pg.properties.fullyQualifiedDomainName}:5432/${pgDbName}?sslmode=require'
-  'auth-secret': authSecret
-  'token-encryption-key': tokenEncryptionKey
-  'auth-google-id': authGoogleId
-  'auth-google-secret': authGoogleSecret
-  'notion-token': empty(notionToken) ? '-' : notionToken
-  'fullenrich-api-key': empty(fullenrichApiKey) ? '-' : fullenrichApiKey
-  'granola-webhook-secret': empty(granolaWebhookSecret) ? '-' : granolaWebhookSecret
-}
-resource kvSecrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = [for s in items(secrets): { parent: kv, name: s.key, properties: { value: s.value } }]
-
 // ---------- App Service ----------
 resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: planName
@@ -171,53 +156,90 @@ resource web 'Microsoft.Web/sites@2023-12-01' = {
       minTlsVersion: '1.2'
       http20Enabled: true
       healthCheckPath: '/connexion'
-      appSettings: [
-        { name: 'NODE_ENV', value: 'production' }
-        { name: 'HOSTNAME', value: '0.0.0.0' }
-        { name: 'PORT', value: '8080' }
-        { name: 'WEBSITES_PORT', value: '8080' }
-        { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
-        { name: 'WEBSITE_RUN_FROM_PACKAGE', value: '1' }
-        { name: 'AUTH_URL', value: 'https://${webAppName}.azurewebsites.net' }
-        { name: 'AUTH_TRUST_HOST', value: 'true' }
-        { name: 'DATABASE_URL', value: '@Microsoft.KeyVault(SecretUri=${kvRef}database-url/)' }
-        { name: 'AUTH_SECRET', value: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-secret/)' }
-        { name: 'TOKEN_ENCRYPTION_KEY', value: '@Microsoft.KeyVault(SecretUri=${kvRef}token-encryption-key/)' }
-        { name: 'AUTH_GOOGLE_ID', value: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-google-id/)' }
-        { name: 'AUTH_GOOGLE_SECRET', value: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-google-secret/)' }
-        { name: 'NOTION_TOKEN', value: '@Microsoft.KeyVault(SecretUri=${kvRef}notion-token/)' }
-        { name: 'FULLENRICH_API_KEY', value: '@Microsoft.KeyVault(SecretUri=${kvRef}fullenrich-api-key/)' }
-        { name: 'GRANOLA_WEBHOOK_SECRET', value: '@Microsoft.KeyVault(SecretUri=${kvRef}granola-webhook-secret/)' }
-        { name: 'AI_PROVIDER', value: 'azure-foundry' }
-        { name: 'AZURE_FOUNDRY_ENDPOINT', value: 'https://${aiName}.services.ai.azure.com/anthropic' }
-        { name: 'AI_MODEL_FAST', value: deployHaiku ? 'claude-haiku-5-5' : 'claude-opus-5-5' }
-        { name: 'AI_MODEL_DEFAULT', value: 'claude-opus-5-5' }
-        { name: 'AI_MODEL_SMART', value: 'claude-opus-5-5' }
-        { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
-        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
-        { name: 'SBCRM_USERS', value: '' }
-      ]
     }
   }
 }
 
-// ---------- Droits de l’identité de la web app ----------
-resource raKv 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(kv.id, web.id, roleKvSecretsUser)
-  scope: kv
-  properties: { roleDefinitionId: roleKvSecretsUser, principalId: web.identity.principalId, principalType: 'ServicePrincipal' }
+// Réglages d’application (après le Key Vault : les références @Microsoft.KeyVault exigent la policy sur l’identité)
+resource webSettings 'Microsoft.Web/sites/config@2023-12-01' = {
+  parent: web
+  name: 'appsettings'
+  properties: {
+    NODE_ENV: 'production'
+    HOSTNAME: '0.0.0.0'
+    PORT: '8080'
+    WEBSITES_PORT: '8080'
+    SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
+    WEBSITE_RUN_FROM_PACKAGE: '1'
+    AUTH_URL: 'https://${webAppName}.azurewebsites.net'
+    AUTH_TRUST_HOST: 'true'
+    DATABASE_URL: '@Microsoft.KeyVault(SecretUri=${kvRef}database-url/)'
+    AUTH_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-secret/)'
+    TOKEN_ENCRYPTION_KEY: '@Microsoft.KeyVault(SecretUri=${kvRef}token-encryption-key/)'
+    AUTH_GOOGLE_ID: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-google-id/)'
+    AUTH_GOOGLE_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}auth-google-secret/)'
+    NOTION_TOKEN: '@Microsoft.KeyVault(SecretUri=${kvRef}notion-token/)'
+    FULLENRICH_API_KEY: '@Microsoft.KeyVault(SecretUri=${kvRef}fullenrich-api-key/)'
+    GRANOLA_WEBHOOK_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}granola-webhook-secret/)'
+    AI_PROVIDER: 'azure-foundry'
+    AZURE_FOUNDRY_ENDPOINT: 'https://${aiName}.services.ai.azure.com/anthropic'
+    AI_MODEL_FAST: deployHaiku ? 'claude-haiku-5-5' : 'claude-opus-5-5'
+    AI_MODEL_DEFAULT: 'claude-opus-5-5'
+    AI_MODEL_SMART: 'claude-opus-5-5'
+    AZURE_STORAGE_ACCOUNT: storage.name
+    AZURE_STORAGE_CONNECTION_STRING: assignRoles ? '' : '@Microsoft.KeyVault(SecretUri=${kvRef}storage-connection-string/)'
+    AZURE_FOUNDRY_API_KEY: assignRoles ? '' : '@Microsoft.KeyVault(SecretUri=${kvRef}foundry-api-key/)'
+    APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
+    SBCRM_USERS: sbcrmUsers
+  }
+  dependsOn: [kvSecrets]
 }
-resource raBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+
+// ---------- Key Vault ----------
+resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: kvName
+  location: location
+  properties: {
+    tenantId: subscription().tenantId
+    sku: { family: 'A', name: 'standard' }
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 7
+    // Access policies (et non RBAC) : aucune attribution de rôle nécessaire pour lire les secrets.
+    enableRbacAuthorization: false
+    accessPolicies: [
+      { tenantId: subscription().tenantId, objectId: deployer().objectId, permissions: { secrets: ['get', 'list', 'set'] } }
+      { tenantId: subscription().tenantId, objectId: web.identity.principalId, permissions: { secrets: ['get', 'list'] } }
+    ]
+  }
+}
+var secrets = {
+  'pg-admin-password': pgAdminPassword
+  'database-url': 'postgresql://${pgAdmin}:${uriComponent(pgAdminPassword)}@${pg.properties.fullyQualifiedDomainName}:5432/${pgDbName}?sslmode=require'
+  'auth-secret': authSecret
+  'token-encryption-key': tokenEncryptionKey
+  'auth-google-id': authGoogleId
+  'auth-google-secret': authGoogleSecret
+  'notion-token': empty(notionToken) ? '-' : notionToken
+  'fullenrich-api-key': empty(fullenrichApiKey) ? '-' : fullenrichApiKey
+  'granola-webhook-secret': empty(granolaWebhookSecret) ? '-' : granolaWebhookSecret
+  'storage-connection-string': assignRoles ? '-' : 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
+  'foundry-api-key': assignRoles ? '-' : foundry.listKeys().key1
+}
+resource kvSecrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = [for s in items(secrets): { parent: kv, name: s.key, properties: { value: s.value } }]
+
+// ---------- Droits de l’identité de la web app (assignRoles = true) ----------
+resource raBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (assignRoles) {
   name: guid(storage.id, web.id, roleBlobContributor)
   scope: storage
   properties: { roleDefinitionId: roleBlobContributor, principalId: web.identity.principalId, principalType: 'ServicePrincipal' }
 }
-resource raAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource raAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (assignRoles) {
   name: guid(foundry.id, web.id, roleCognitiveUser)
   scope: foundry
   properties: { roleDefinitionId: roleCognitiveUser, principalId: web.identity.principalId, principalType: 'ServicePrincipal' }
 }
 
+output webPrincipalId string = web.identity.principalId
 output webUrl string = 'https://${web.properties.defaultHostName}'
 output keyVaultName string = kv.name
 output postgresServer string = pg.name

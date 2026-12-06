@@ -59,9 +59,6 @@ jobs:
     needs: build
     if: needs.build.outputs.azure == 'true'
     runs-on: ubuntu-latest
-    outputs:
-      keyVaultName: ${{ steps.deploy.outputs.keyVaultName }}
-      postgresServer: ${{ steps.deploy.outputs.postgresServer }}
     steps:
       - uses: actions/checkout@v4
       - uses: azure/login@v2
@@ -102,47 +99,35 @@ jobs:
           set -euo pipefail
           OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
             -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
+               assignRoles="${{ vars.ASSIGN_ROLES || 'false' }}" sbcrmUsers='${{ vars.SBCRM_USERS }}' \
             -p pgAdminPassword='${{ steps.secrets.outputs.pgAdminPassword }}' authSecret='${{ steps.secrets.outputs.authSecret }}' \
                tokenEncryptionKey='${{ steps.secrets.outputs.tokenEncryptionKey }}' authGoogleId='${{ steps.secrets.outputs.authGoogleId }}' \
                authGoogleSecret='${{ steps.secrets.outputs.authGoogleSecret }}' notionToken='${{ steps.secrets.outputs.notionToken }}' \
                fullenrichApiKey='${{ steps.secrets.outputs.fullenrichApiKey }}' granolaWebhookSecret='${{ steps.secrets.outputs.granolaWebhookSecret }}' \
             --query properties.outputs -o json)
-          echo "keyVaultName=$(echo "$OUT" | jq -r .keyVaultName.value)" >> "$GITHUB_OUTPUT"
           echo "postgresServer=$(echo "$OUT" | jq -r .postgresServer.value)" >> "$GITHUB_OUTPUT"
+          echo "postgresHost=$(echo "$OUT" | jq -r .postgresHost.value)" >> "$GITHUB_OUTPUT"
           echo "URL : $(echo "$OUT" | jq -r .webUrl.value)"
-
-  migrate:
-    name: Migrations Prisma
-    needs: infra
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run db:generate
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Ouvrir le pare-feu PostgreSQL pour ce runner
         run: |
           IP=$(curl -s https://api.ipify.org)
-          echo "RUNNER_IP=$IP" >> "$GITHUB_ENV"
-          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -n "${{ needs.infra.outputs.postgresServer }}" -r gh-runner --start-ip-address "$IP" --end-ip-address "$IP" -o none
+          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -n "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner --start-ip-address "$IP" --end-ip-address "$IP" -o none
       - name: prisma migrate deploy
         run: |
-          DATABASE_URL=$(az keyvault secret show --vault-name "${{ needs.infra.outputs.keyVaultName }}" --name database-url --query value -o tsv)
+          DATABASE_URL="postgresql://sbcrm:$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' '${{ steps.secrets.outputs.pgAdminPassword }}')@${{ steps.deploy.outputs.postgresHost }}:5432/sbcrm?sslmode=require"
           echo "::add-mask::$DATABASE_URL"
           DATABASE_URL="$DATABASE_URL" npm run db:migrate
       - name: Refermer le pare-feu
         if: always()
-        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -n "${{ needs.infra.outputs.postgresServer }}" -r gh-runner -y -o none || true
+        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -n "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner -y -o none || true
 
   deploy:
     name: Déploiement web app
-    needs: [migrate]
+    needs: [infra]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

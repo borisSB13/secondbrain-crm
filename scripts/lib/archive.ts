@@ -1,18 +1,14 @@
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
+import { blobService } from "./blob";
 
 /**
- * Archive un fichier : Blob Storage si AZURE_STORAGE_ACCOUNT est défini (auth Entra ID / Managed Identity),
+ * Archive un fichier : Blob Storage si AZURE_STORAGE_CONNECTION_STRING ou AZURE_STORAGE_ACCOUNT est défini,
  * sinon ./data/<container>/ en local. Retourne l'URL ou le chemin.
  */
 export async function archiveFile(localPath: string, container: string, blobName: string): Promise<string> {
-  const account = process.env.AZURE_STORAGE_ACCOUNT;
-  if (account) {
-    const [{ BlobServiceClient }, { DefaultAzureCredential }] = await Promise.all([
-      import("@azure/storage-blob"),
-      import("@azure/identity"),
-    ]);
-    const svc = new BlobServiceClient(`https://${account}.blob.core.windows.net`, new DefaultAzureCredential());
+  const svc = await blobService();
+  if (svc) {
     const c = svc.getContainerClient(container);
     await c.createIfNotExists();
     const blob = c.getBlockBlobClient(blobName);
@@ -28,13 +24,8 @@ export async function archiveFile(localPath: string, container: string, blobName
 
 /** Téléverse un buffer (photo base64 de l'export). */
 export async function archiveBuffer(buf: Buffer, container: string, blobName: string, contentType: string): Promise<string> {
-  const account = process.env.AZURE_STORAGE_ACCOUNT;
-  if (account) {
-    const [{ BlobServiceClient }, { DefaultAzureCredential }] = await Promise.all([
-      import("@azure/storage-blob"),
-      import("@azure/identity"),
-    ]);
-    const svc = new BlobServiceClient(`https://${account}.blob.core.windows.net`, new DefaultAzureCredential());
+  const svc = await blobService();
+  if (svc) {
     const c = svc.getContainerClient(container);
     await c.createIfNotExists();
     const blob = c.getBlockBlobClient(blobName);
