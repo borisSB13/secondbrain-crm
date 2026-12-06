@@ -20,6 +20,10 @@ model User {
   name                   String
   email                  String?   @unique
   googleRefreshTokenEnc  String?   @map("google_refresh_token_enc")
+  /// Scopes Google accordés lors de la dernière connexion (séparés par des espaces)
+  googleScope            String    @default("") @map("google_scope")
+  googleConnectedAt      DateTime? @map("google_connected_at")
+  lastLoginAt            DateTime? @map("last_login_at")
   granolaApiKeyEnc       String?   @map("granola_api_key_enc")
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")

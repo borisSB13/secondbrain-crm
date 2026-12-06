@@ -1,0 +1,38 @@
+import NextAuth from "next-auth";
+import { authConfig, ALLOWED_DOMAIN } from "./auth.config";
+import { getDb } from "@sbcrm/db";
+import { encryptSecret } from "./lib/crypto";
+
+declare module "next-auth" {
+  interface Session { user: { code: string; name?: string | null; email?: string | null; image?: string | null } }
+}
+
+/**
+ * Authentification Google restreinte aux comptes @sbrain.io présents dans `users` (brief §8).
+ * À la connexion, le refresh token Google est chiffré et stocké pour les jobs (Gmail, Sheets, Contacts).
+ */
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async signIn({ account, profile }) {
+      const email = (profile?.email ?? "").toLowerCase();
+      if (!email || profile?.email_verified === false) return "/connexion?error=AccessDenied";
+      if (!email.endsWith("@" + ALLOWED_DOMAIN)) return "/connexion?error=Domain";
+      const db = getDb();
+      const user = await db.user.findFirst({ where: { email } });
+      if (!user) return "/connexion?error=Unknown";
+      const data: { lastLoginAt: Date; googleRefreshTokenEnc?: string; googleScope?: string; googleConnectedAt?: Date } = { lastLoginAt: new Date() };
+      if (account?.refresh_token) { data.googleRefreshTokenEnc = encryptSecret(account.refresh_token); data.googleScope = account.scope ?? ""; data.googleConnectedAt = new Date(); }
+      await db.user.update({ where: { id: user.id }, data });
+      return true;
+    },
+    async jwt({ token, profile, trigger }) {
+      if (trigger === "signIn" || !token.code) {
+        const email = (profile?.email ?? token.email ?? "").toLowerCase();
+        if (email) { const u = await getDb().user.findFirst({ where: { email }, select: { code: true } }); token.code = u?.code ?? ""; }
+      }
+      return token;
+    },
+  },
+});

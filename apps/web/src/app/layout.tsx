@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Nav from "@/components/Nav";
-import { getMe } from "@/lib/me";
+import { currentUser } from "@/lib/me";
 import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "SecondBrain CRM", description: "CRM de prospection SecondBrain" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [me, users] = await Promise.all([getMe(), getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } })]);
+  const [me, users] = await Promise.all([currentUser(), getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } })]);
   return (
     <html lang="fr">
       <body className="min-h-screen antialiased">
