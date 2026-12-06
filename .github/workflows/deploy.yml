@@ -79,20 +79,20 @@ jobs:
           KV="kv-$SUFFIX"
           kv_get() { az keyvault secret show --vault-name "$KV" --name "$1" --query value -o tsv 2>/dev/null || true; }
           pick() { # pick <nom-secret-kv> <valeur-github> <générateur>
-            local v="$2"; [ -n "$v" ] || v="$(kv_get "$1")"; [ "$v" = "-" ] && v=""; [ -n "$v" ] || v="$($3)"; [ -n "$v" ] && echo "::add-mask::$v"; printf '%s' "$v"; }
+            local v="$2"; [ -n "$v" ] || v="$(kv_get "$1")"; [ "$v" = "-" ] && v=""; [ -n "$v" ] || v="$($3)"; printf '%s' "$v"; }
           gen_pwd() { openssl rand -base64 36 | tr -d '/+=' | cut -c1-40; }
           gen_b64() { openssl rand -base64 32; }
           none() { :; }
-          {
-            echo "pgAdminPassword=$(pick pg-admin-password '' gen_pwd)"
-            echo "authSecret=$(pick auth-secret '' gen_b64)"
-            echo "tokenEncryptionKey=$(pick token-encryption-key '' gen_b64)"
-            echo "authGoogleId=$(pick auth-google-id "$AUTH_GOOGLE_ID" none)"
-            echo "authGoogleSecret=$(pick auth-google-secret "$AUTH_GOOGLE_SECRET" none)"
-            echo "notionToken=$(pick notion-token "$NOTION_TOKEN" none)"
-            echo "fullenrichApiKey=$(pick fullenrich-api-key "$FULLENRICH_API_KEY" none)"
-            echo "granolaWebhookSecret=$(pick granola-webhook-secret "$GRANOLA_WEBHOOK_SECRET" none)"
-          } >> "$GITHUB_OUTPUT"
+          declare -A S
+          S[pgAdminPassword]=$(pick pg-admin-password '' gen_pwd)
+          S[authSecret]=$(pick auth-secret '' gen_b64)
+          S[tokenEncryptionKey]=$(pick token-encryption-key '' gen_b64)
+          S[authGoogleId]=$(pick auth-google-id "$AUTH_GOOGLE_ID" none)
+          S[authGoogleSecret]=$(pick auth-google-secret "$AUTH_GOOGLE_SECRET" none)
+          S[notionToken]=$(pick notion-token "$NOTION_TOKEN" none)
+          S[fullenrichApiKey]=$(pick fullenrich-api-key "$FULLENRICH_API_KEY" none)
+          S[granolaWebhookSecret]=$(pick granola-webhook-secret "$GRANOLA_WEBHOOK_SECRET" none)
+          for k in "${!S[@]}"; do [ -n "${S[$k]}" ] && echo "::add-mask::${S[$k]}"; echo "$k=${S[$k]}" >> "$GITHUB_OUTPUT"; done
       - name: az deployment group create
         id: deploy
         run: |
