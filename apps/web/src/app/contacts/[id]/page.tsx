@@ -8,6 +8,8 @@ import ContactHistory from "@/components/ContactHistory";
 import ContactForm from "@/components/ContactForm";
 import EditToggle from "@/components/EditToggle";
 import AiSummary from "@/components/AiSummary";
+import { aiEnabled } from "@/lib/ai";
+import { summaryRecord, newSince } from "@/lib/ai/summary";
 import ContactFlags from "@/components/ContactFlags";
 import DangerButton from "@/components/DangerButton";
 import CallListButton from "@/components/CallListButton";
@@ -65,7 +67,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           </section>
         }
       />
-      <AiSummary title="Résumé IA" content={c.aiSummary?.content as { sections?: { title?: string; bullets?: string[] }[] } | null} generatedAt={c.aiSummary?.generatedAt} />
+      <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={summaryRecord(c.aiSummary)} newSince={newSince(c.aiSummary, c.interactions)} enabled={aiEnabled()} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion de ce contact." />
       <ContactHistory contactId={c.id} interactions={history} notes={c.notionNotes} mails={c.gmail} events={events} colleagues={colleagues} types={types} typeColors={typeColors} />
       <div className="flex justify-end"><DangerButton label="Supprimer ce contact" confirmText={`Supprimer ${c.firstName} ${c.lastName} ? (suppression logique, annulable dans Admin)`} action={deleteContact.bind(null, c.id)} /></div>
     </div>

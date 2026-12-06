@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "../db";
+import { aiEnabled } from "../ai";
 import { getConfig, labelOf, type EventItem, type AppConfig } from "../config";
 import { isKeyPeopleCategory, metInfo, photoWindow, defaultEventId, notionPageKey, type Met, type Followup } from "@sbcrm/core";
 import { todayISO } from "../format";
@@ -14,7 +15,7 @@ export type EvPerson = {
 };
 export type EvAccount = { id: string; n: string; o: string; who: string; added: boolean; people: EvPerson[]; others: EvPerson[]; brief: boolean };
 export type EventData = {
-  me: string; event: EventItem; events: EventItem[]; accounts: EvAccount[];
+  me: string; ai: boolean; event: EventItem; events: EventItem[]; accounts: EvAccount[];
   assignments: { BL: string[]; PM: string[] } | null;
   /** photos stockées pour l'évènement (même hors fenêtre) : contactId → oui */ photoIds: string[];
   window: { from: number; to: number } | null;
@@ -51,7 +52,7 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
     db.account.findMany({ where: { id: { in: [...accIds] }, deletedAt: null }, select: { id: true, name: true, ownerCode: true } }),
     db.contact.findMany({ where: { accountId: { in: [...accIds] }, deletedAt: null }, select: { id: true, firstName: true, lastName: true, title: true, jobCategory: true, isKeyPeople: true, country: true, status: true, linkedinUrl: true, accountId: true } }),
   ]);
-  const briefs = new Set((await db.aiSummary.findMany({ where: { entity: "account", kind: "event-brief", entityId: { in: [...accIds] } }, select: { entityId: true } })).map((b) => b.entityId));
+  const briefs = new Set((await db.aiSummary.findMany({ where: { entity: "account", kind: "event_brief", entityId: { in: [...accIds] } }, select: { entityId: true } })).map((b) => b.entityId));
   const cids = contacts.map((c) => c.id);
   // « déjà rencontré en RDV » : RDV loggués + notes Notion (interactions avec URL Notion et liens de notes)
   const [ixs, links] = await Promise.all([
@@ -89,5 +90,5 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
     return { id: a.id, n: a.name, o: a.ownerCode, who: t?.who ?? "", added: !!t?.addedManually, people: all.filter((p) => p.reg), others: all.filter((p) => !p.reg), brief: briefs.has(a.id) };
   }).sort((x, y) => full(x.n, y.n));
   const asg = assignments.length ? { BL: assignments.find((a) => a.ownerCode === "BL")?.contactIds ?? [], PM: assignments.find((a) => a.ownerCode === "PM")?.contactIds ?? [] } : null;
-  return { me, event, events: cfg.events, accounts: out, assignments: asg, photoIds: [...photoSet], window: win, jc: cfg.jc, ct: cfg.ct, registrations: regs };
+  return { me, ai: aiEnabled(), event, events: cfg.events, accounts: out, assignments: asg, photoIds: [...photoSet], window: win, jc: cfg.jc, ct: cfg.ct, registrations: regs };
 }

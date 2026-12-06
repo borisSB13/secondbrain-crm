@@ -6,6 +6,7 @@ export default defineConfig({
     alias: {
       "@sbcrm/core": path.resolve(__dirname, "packages/core/src/index.ts"),
       "@sbcrm/db": path.resolve(__dirname, "packages/db/src/index.ts"),
+      "@sbcrm/ai": path.resolve(__dirname, "packages/ai/src/index.ts"),
     },
   },
   test: {

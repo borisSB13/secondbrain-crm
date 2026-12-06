@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition, useDeferredValue } from "react";
+import EventBriefModal from "./EventBriefModal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -24,6 +25,7 @@ export default function EventLive({ data }: { data: EventData }) {
   const [q, setQ] = useState(""); const dq = useDeferredValue(q); const nq = norm(dq).trim(); const searching = nq.length >= 2;
   const [flt, setFlt] = useState<"todo" | "done" | "all" | "mine">("todo");
   const [kp, setKp] = useState(false); const [rdvOnly, setRdvOnly] = useState(false);
+  const [brief, setBrief] = useState<{ id: string; name: string; has: boolean } | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [sheet, setSheet] = useState<Sheet>(null); const [toast, setToast] = useState("");
   const [addAcc, setAddAcc] = useState(false); const [quick, setQuick] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export default function EventLive({ data }: { data: EventData }) {
             <div className="flex items-center gap-2">
               <span className={`inline-flex h-6 w-6 items-center justify-center rounded-md border-2 text-sm ${accSeen(a) ? "border-emerald-500 bg-emerald-500 text-white" : "border-zinc-200"}`} title={accSeen(a) ? "Vu : au moins une personne rencontrée" : "Pas encore vu"}>{accSeen(a) ? "✓" : ""}</span>
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => toggle(a.id)}><div className="font-medium">{a.n}</div><div className="muted text-xs">{ownerName(ownerOf(a))} · {a.people.length} inscrit{a.people.length > 1 ? "s" : ""}{seen ? ` · ${seen} rencontré${seen > 1 ? "s" : ""}` : ""}{who.length ? ` · vu par ${who.join(" et ")}` : ""}</div></button>
-              <Link className={`btn-sm ${a.brief ? "border-violet-300 text-violet-700" : "text-zinc-400"}`} href={`/comptes/${a.id}#brief`} title="Brief IA du compte : CRM, suggestions, voice assistant, sales team (génération à l'étape (d))">✦</Link>
+              <button type="button" className={`btn-sm ${a.brief ? "border-violet-300 text-violet-700" : "text-zinc-400"}`} onClick={() => setBrief({ id: a.id, name: a.n, has: a.brief })} title="Brief IA du compte : CRM, suggestions, voice assistant, sales team" aria-label={`Brief IA ${a.n}`}>✦</button>
               {nRdv > 0 && <Link className="btn-sm" href={`/comptes/${a.id}`} title={`Contacts de ${a.n} déjà rencontrés en RDV`}>📅 {nRdv}</Link>}
               <button type="button" className="px-1 text-zinc-400" onClick={() => toggle(a.id)} aria-label={isOpen ? "Replier" : "Déplier"}>{isOpen ? "▴" : "▾"}</button>
             </div>
@@ -121,6 +123,7 @@ export default function EventLive({ data }: { data: EventData }) {
       {sheet && <EncounterSheet person={sheet} eventId={E} onClose={() => setSheet(null)} onSaved={say} />}
       {addAcc && <AddAccount accounts={accIdx?.rows ?? []} present={present} onPick={(id) => start(async () => { await addAccountToEvent(id, E); setAddAcc(false); router.refresh(); })} onClose={() => setAddAcc(false)} />}
       {quick && <QuickPerson accountId={quick} accountName={data.accounts.find((a) => a.id === quick)?.n ?? ""} eventId={E} jc={data.jc} onClose={() => setQuick(null)} onCreated={(id, fn, ln, ti) => { setQuick(null); setSheet({ id, fn, ln, ti, an: data.accounts.find((a) => a.id === quick)?.n ?? "" }); }} />}
+      {brief && <EventBriefModal accountId={brief.id} name={brief.name} hasBrief={brief.has} aiEnabled={data.ai} onClose={() => setBrief(null)} />}
     </div>
   );
 }

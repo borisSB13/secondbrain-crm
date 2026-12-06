@@ -1,0 +1,15 @@
+{
+  "name": "@sbcrm/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@anthropic-ai/foundry-sdk": "^1.1.1",
+    "@azure/identity": "^4.14.0",
+    "openai": "^7.71.0",
+    "zod": "^4.0.0"
+  }
+}

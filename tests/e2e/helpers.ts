@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 
-export type IndexContact = { id: string; fn: string; ln: string; a: string; an: string; kp: boolean; te: string; em: string };
+export type IndexContact = { id: string; fn: string; ln: string; a: string; an: string; kp: boolean; te: string; em: string; cl: string[]; badTe: boolean };
 export type IndexAccount = { id: string; n: string; nc: number };
 
 /** Lit l'index contacts exposé par l'app (même source que l'écran Contacts). */

@@ -14,6 +14,7 @@
     "react-dom": "19.3.1",
     "@sbcrm/db": "*",
     "@sbcrm/core": "*",
+    "@sbcrm/ai": "*",
     "swr": "^2.3.0",
     "@tanstack/react-virtual": "^3.13.0",
     "zod": "^4.0.0"

@@ -6,7 +6,11 @@ import { Badge } from "@/components/Badge";
 import AccountForm from "@/components/AccountForm";
 import EditToggle from "@/components/EditToggle";
 import AiSummary from "@/components/AiSummary";
-import Suggestions, { type Suggestion } from "@/components/Suggestions";
+import { aiEnabled } from "@/lib/ai";
+import { summaryRecord, newSince } from "@/lib/ai/summary";
+import { pendingSuggestions, type SuggestionItem } from "@sbcrm/ai";
+import { currentSugValues } from "@/lib/ai/gather";
+import Suggestions from "@/components/Suggestions";
 import DangerButton from "@/components/DangerButton";
 import CallListButton from "@/components/CallListButton";
 import { getMe } from "@/lib/me";
@@ -19,7 +23,10 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const [a, cfg, me] = await Promise.all([accountDetail(id), getConfig(), getMe()]);
   if (!a) notFound();
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
-  const sug = (a.suggestions as { items?: Suggestion[] } | null)?.items ?? [];
+  const sugRaw = a.suggestions as { t?: number; by?: string; items?: SuggestionItem[] } | null;
+  const sugCurrent = currentSugValues(a);
+  const sug = pendingSuggestions(sugRaw?.items ?? [], sugCurrent, a.suggestionsDismissed);
+  const ai = aiEnabled();
   const pages = a.notionPages as { title: string; url: string }[];
   const Field = ({ l, v }: { l: string; v: React.ReactNode }) => <div><div className="text-xs text-zinc-500">{l}</div><div className="text-sm">{v || <span className="text-zinc-400">—</span>}</div></div>;
   return (
@@ -42,12 +49,12 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
               <Field l="Employés" v={a.employees?.toLocaleString("fr-FR")} /><Field l="Commerciaux terrain" v={a.fieldReps?.toLocaleString("fr-FR")} /><Field l="Segment" v={a.segment} />
               <Field l="CRM en place" v={a.crmInPlace} /><Field l="NBA" v={a.nbaTool} /><Field l="Outil RFP" v={a.rfpTool} /><Field l="Voice reporting" v={a.voiceReporting} /><Field l="Outil marketing" v={a.marketingTool} />
             </div>
-            {sug.length > 0 && <div className="mt-3"><Suggestions accountId={a.id} items={sug} /></div>}
+            <div className="mt-3"><Suggestions accountId={a.id} items={sug} current={sugCurrent} last={sugRaw?.t ? { t: sugRaw.t, by: sugRaw.by ?? "" } : null} enabled={ai} /></div>
             {a.notes && <div className="mt-3 whitespace-pre-wrap rounded bg-zinc-50 p-2 text-sm text-zinc-700">{a.notes}</div>}
           </section>
         }
       />
-      <AiSummary title="Synthèse IA du compte" content={a.summary?.content as never} generatedAt={a.summary?.generatedAt} />
+      <AiSummary kind="account_summary" entityId={a.id} title="Résumé IA du compte" record={summaryRecord(a.summary)} newSince={newSince(a.summary, a.interactions)} enabled={ai} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion du compte." />
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <section className="card">
           <div className="mb-2 flex items-center gap-2"><h2 className="font-semibold">Contacts <span className="text-sm font-normal text-zinc-500">{a.contacts.length}</span></h2><span className="flex-1" /><Link href={`/contacts/nouveau?compte=${a.id}`} className="btn-sm">+ Contact</Link></div>
@@ -84,7 +91,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
               <ul className="text-sm">{a.eventTracking.map((t) => { const d = t.data as { by?: string; at?: number }; return <li key={t.eventId} className="flex gap-2 py-0.5"><span className="flex-1">{t.event.label}</span><span className="text-zinc-500">{ownerName(t.who || d.by || a.ownerCode)}{d.at ? ` · ${fmtDate(new Date(d.at))}` : ""}{t.addedManually ? " · ajouté" : ""}</span></li>; })}</ul>
             </section>
           )}
-          <AiSummary title="Brief salon" content={a.eventBrief?.content as never} generatedAt={a.eventBrief?.generatedAt} />
+          <div id="brief"><AiSummary kind="event_brief" entityId={a.id} title="Brief salon" record={summaryRecord(a.eventBrief)} newSince={newSince(a.eventBrief, a.interactions)} enabled={ai} hint="Brief express à lire sur le stand : CRM, suggestions / NBA, voice assistant, sales team, où on en est avec nous." /></div>
         </div>
       </div>
       <section className="card">

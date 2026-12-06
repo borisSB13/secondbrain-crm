@@ -10,7 +10,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["node"],
-    "paths": { "@sbcrm/db": ["./packages/db/src/index.ts"], "@sbcrm/core": ["./packages/core/src/index.ts"] }
+    "paths": { "@sbcrm/db": ["./packages/db/src/index.ts"], "@sbcrm/core": ["./packages/core/src/index.ts"], "@sbcrm/ai": ["./packages/ai/src/index.ts"] }
   },
   "include": ["scripts/**/*.ts", "packages/*/src/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
 }
