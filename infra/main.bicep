@@ -16,9 +16,9 @@ param authSecret string
 @secure()
 param tokenEncryptionKey string
 @secure()
-param authGoogleId string
+param authGoogleId string = ''
 @secure()
-param authGoogleSecret string
+param authGoogleSecret string = ''
 @secure()
 param notionToken string = ''
 @secure()
@@ -217,8 +217,8 @@ var secrets = {
   'database-url': 'postgresql://${pgAdmin}:${uriComponent(pgAdminPassword)}@${pg.properties.fullyQualifiedDomainName}:5432/${pgDbName}?sslmode=require'
   'auth-secret': authSecret
   'token-encryption-key': tokenEncryptionKey
-  'auth-google-id': authGoogleId
-  'auth-google-secret': authGoogleSecret
+  'auth-google-id': empty(authGoogleId) ? '-' : authGoogleId
+  'auth-google-secret': empty(authGoogleSecret) ? '-' : authGoogleSecret
   'notion-token': empty(notionToken) ? '-' : notionToken
   'fullenrich-api-key': empty(fullenrichApiKey) ? '-' : fullenrichApiKey
   'granola-webhook-secret': empty(granolaWebhookSecret) ? '-' : granolaWebhookSecret
