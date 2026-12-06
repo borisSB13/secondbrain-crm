@@ -1,0 +1,159 @@
+name: Déploiement Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deployHaiku:
+        description: "Déployer aussi claude-haiku-5-5 (palier fast)"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: rg-sb-webapp
+  WEBAPP_NAME: sb-sales-webapp
+  SUFFIX: sbcrm
+
+jobs:
+  build:
+    name: Tests et paquet
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sbcrm, POSTGRES_PASSWORD: sbcrm, POSTGRES_DB: sbcrm_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://sbcrm:sbcrm@localhost:5432/sbcrm_test
+      TEST_DATABASE_URL: postgresql://sbcrm:sbcrm@localhost:5432/sbcrm_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+        working-directory: apps/web
+      - run: npx next build
+        working-directory: apps/web
+      - run: scripts/package-standalone.sh "$GITHUB_WORKSPACE/app.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.zip, retention-days: 7 }
+
+  infra:
+    name: Infrastructure (Bicep)
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      keyVaultName: ${{ steps.deploy.outputs.keyVaultName }}
+      postgresServer: ${{ steps.deploy.outputs.postgresServer }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Secrets (GitHub → sinon Key Vault existant → sinon générés)
+        id: secrets
+        env:
+          AUTH_GOOGLE_ID: ${{ secrets.AUTH_GOOGLE_ID }}
+          AUTH_GOOGLE_SECRET: ${{ secrets.AUTH_GOOGLE_SECRET }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          FULLENRICH_API_KEY: ${{ secrets.FULLENRICH_API_KEY }}
+          GRANOLA_WEBHOOK_SECRET: ${{ secrets.GRANOLA_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          KV="kv-$SUFFIX"
+          kv_get() { az keyvault secret show --vault-name "$KV" --name "$1" --query value -o tsv 2>/dev/null || true; }
+          pick() { # pick <nom-secret-kv> <valeur-github> <générateur>
+            local v="$2"; [ -n "$v" ] || v="$(kv_get "$1")"; [ "$v" = "-" ] && v=""; [ -n "$v" ] || v="$($3)"; echo "::add-mask::$v"; printf '%s' "$v"; }
+          gen_pwd() { openssl rand -base64 36 | tr -d '/+=' | cut -c1-40; }
+          gen_b64() { openssl rand -base64 32; }
+          none() { :; }
+          {
+            echo "pgAdminPassword=$(pick pg-admin-password '' gen_pwd)"
+            echo "authSecret=$(pick auth-secret '' gen_b64)"
+            echo "tokenEncryptionKey=$(pick token-encryption-key '' gen_b64)"
+            echo "authGoogleId=$(pick auth-google-id "$AUTH_GOOGLE_ID" none)"
+            echo "authGoogleSecret=$(pick auth-google-secret "$AUTH_GOOGLE_SECRET" none)"
+            echo "notionToken=$(pick notion-token "$NOTION_TOKEN" none)"
+            echo "fullenrichApiKey=$(pick fullenrich-api-key "$FULLENRICH_API_KEY" none)"
+            echo "granolaWebhookSecret=$(pick granola-webhook-secret "$GRANOLA_WEBHOOK_SECRET" none)"
+          } >> "$GITHUB_OUTPUT"
+      - name: az deployment group create
+        id: deploy
+        run: |
+          set -euo pipefail
+          OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
+            -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
+            -p pgAdminPassword='${{ steps.secrets.outputs.pgAdminPassword }}' authSecret='${{ steps.secrets.outputs.authSecret }}' \
+               tokenEncryptionKey='${{ steps.secrets.outputs.tokenEncryptionKey }}' authGoogleId='${{ steps.secrets.outputs.authGoogleId }}' \
+               authGoogleSecret='${{ steps.secrets.outputs.authGoogleSecret }}' notionToken='${{ steps.secrets.outputs.notionToken }}' \
+               fullenrichApiKey='${{ steps.secrets.outputs.fullenrichApiKey }}' granolaWebhookSecret='${{ steps.secrets.outputs.granolaWebhookSecret }}' \
+            --query properties.outputs -o json)
+          echo "keyVaultName=$(echo "$OUT" | jq -r .keyVaultName.value)" >> "$GITHUB_OUTPUT"
+          echo "postgresServer=$(echo "$OUT" | jq -r .postgresServer.value)" >> "$GITHUB_OUTPUT"
+          echo "URL : $(echo "$OUT" | jq -r .webUrl.value)"
+
+  migrate:
+    name: Migrations Prisma
+    needs: infra
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:generate
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Ouvrir le pare-feu PostgreSQL pour ce runner
+        run: |
+          IP=$(curl -s https://api.ipify.org)
+          echo "RUNNER_IP=$IP" >> "$GITHUB_ENV"
+          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -n "${{ needs.infra.outputs.postgresServer }}" -r gh-runner --start-ip-address "$IP" --end-ip-address "$IP" -o none
+      - name: prisma migrate deploy
+        run: |
+          DATABASE_URL=$(az keyvault secret show --vault-name "${{ needs.infra.outputs.keyVaultName }}" --name database-url --query value -o tsv)
+          echo "::add-mask::$DATABASE_URL"
+          DATABASE_URL="$DATABASE_URL" npm run db:migrate
+      - name: Refermer le pare-feu
+        if: always()
+        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -n "${{ needs.infra.outputs.postgresServer }}" -r gh-runner -y -o none || true
+
+  deploy:
+    name: Déploiement web app
+    needs: [migrate]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - run: az webapp deploy -g "$RESOURCE_GROUP" -n "$WEBAPP_NAME" --src-path app.zip --type zip --clean true --restart true -o none
+      - name: Vérification
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$WEBAPP_NAME.azurewebsites.net/connexion") || true
+            [ "$code" = "200" ] && { echo "OK https://$WEBAPP_NAME.azurewebsites.net"; exit 0; }
+            sleep 10
+          done
+          echo "L'app ne répond pas (dernier code : $code)"; exit 1

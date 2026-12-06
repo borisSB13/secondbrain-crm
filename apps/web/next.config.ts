@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
   serverExternalPackages: ["pg"],
+  // Admin › Import : l'export JSON de l'ancienne app dépasse les 10 Mo autorisés par défaut à travers le proxy.
+  experimental: { proxyClientMaxBodySize: "64mb" },
 };
 
 export default nextConfig;

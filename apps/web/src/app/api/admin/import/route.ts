@@ -1,0 +1,35 @@
+import { NextResponse } from "next/server";
+import { writeFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { getMe } from "@/lib/me";
+import { getDb } from "@/lib/db";
+import { userEmailsFromEnv } from "@/lib/users";
+import { runImport, ImportMismatch } from "../../../../../../../scripts/import-export";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 600;
+
+/** Admin › Import : charge un export JSON de l'ancienne app (même moteur que `npm run import`). */
+export async function POST(req: Request) {
+  await getMe();
+  const fd = await req.formData();
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.name.endsWith(".json")) return NextResponse.json({ ok: false, error: "Fichier .json attendu" }, { status: 400 });
+  const dryRun = fd.get("dryRun") === "1";
+  // Emails des utilisateurs : ceux déjà en base (connexion ou import précédent), complétés par SBCRM_USERS.
+  const userEmails = userEmailsFromEnv();
+  for (const u of await getDb().user.findMany({ select: { code: true, email: true } })) if (u.email) userEmails[u.code] = u.email;
+  const tmp = path.join(tmpdir(), `sbcrm-import-${Date.now()}.json`);
+  const log: string[] = [];
+  try {
+    await writeFile(tmp, Buffer.from(await file.arrayBuffer()));
+    const report = await runImport(tmp, { userEmails, dryRun, archive: !dryRun, log: (s) => log.push(s) });
+    return NextResponse.json({ ok: true, report, log });
+  } catch (e) {
+    if (e instanceof ImportMismatch) return NextResponse.json({ ok: false, error: "Écarts de comptage : import annulé", report: e.report, log }, { status: 409 });
+    return NextResponse.json({ ok: false, error: (e as Error).message, log }, { status: 500 });
+  } finally {
+    await unlink(tmp).catch(() => undefined);
+  }
+}

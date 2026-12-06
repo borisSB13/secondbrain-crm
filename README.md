@@ -11,10 +11,10 @@ Interface en français ; code, tables et colonnes en anglais.
 |---|---|---|
 | (a) | Monorepo, schéma de base, script d'import, tests | livré |
 | (b) | Écrans Dashboard / Comptes / Contacts / Interactions | livré |
-| (c) | Cold call + Events | **livré, à valider** |
-| (d) | Couche IA (`lib/ai/`) | à faire |
-| (e) | Intégrations (Google, Notion, Granola, FullEnrich) | à faire |
-| (f) | Infra Bicep + CI/CD GitHub Actions | à faire |
+| (c) | Cold call + Events | livré |
+| (d) | Couche IA (`lib/ai/`) | livré |
+| (e) | Intégrations (Google, Notion, Granola, FullEnrich) | **en cours** : authentification Google livrée |
+| (f) | Infra Bicep + CI/CD GitHub Actions | **livré en avance, à valider** (voir « Déploiement Azure ») |
 
 ## Structure
 
@@ -144,6 +144,28 @@ Tous les appels IA passent par le paquet `packages/ai` (`@sbcrm/ai`) et, côté 
 - **Écrans** : bouton « ✦ Générer le résumé » / « ↻ Mettre à jour » sur les fiches contact et compte, avec fraîcheur (« n nouveautés depuis le … » / « à jour »), pied « Généré le … par … · n interactions · n notes Notion » ; « Infos détectées dans les notes » sur la fiche compte (analyse, puis Appliquer / Ignorer ; les suggestions déjà rejetées ou égales à la valeur actuelle ne reviennent pas) ; fenêtre « ✦ Brief » sur chaque compte présent dans Events › Live (génération automatique à l'ouverture si absent, « ↻ Régénérer »). Les synthèses sont stockées dans `ai_summaries` (`summary` et `event_brief`), les suggestions dans `accounts.suggestions`.
 - **Texte des notes Notion** : `apps/web/src/lib/notion/pages.ts` lit les pages via l'API Notion (`NOTION_TOKEN`, cache 10 min) pour alimenter les prompts ; sans token, les prompts reçoivent « aucune » et Admin › IA le signale. La synchronisation des notes (liste, rattachements) reste à l'étape (e).
 - **Tests** : `tests/ai.test.ts` (sélection du fournisseur par l'environnement sans appel réseau, relance sur JSON invalide, contenu exact des prompts, mise en forme du brief « Contexte », filtrage des suggestions) et `tests/e2e/ai.spec.ts` (parcours complets avec `AI_PROVIDER=mock`, ignoré sinon).
-- **À vérifier au déploiement (étape (f))** : disponibilité des modèles Claude dans la région Foundry choisie, et choix « Hosted on Azure » (données traitées dans Azure, mais tous les modèles / fonctions ne sont pas proposés) ou « Hosted on Anthropic » (résidence des données hors Azure). Le choix sera documenté ici.
+- **Décision Foundry** : modèles Claude **« Hosted on Azure »** (version `2` des déploiements : les données restent dans Azure), `claude-opus-5-5` pour les niveaux `default` et `smart`. `claude-haiku-5-5` (niveau `fast`) n'est pas proposé « Hosted on Azure » dans toutes les régions, Suède comprise au moment de l'écriture : il est donc optionnel (`deployHaiku`, voir « Déploiement Azure ») et `fast` utilise Opus tant qu'il n'est pas déployé.
 
 Décisions techniques : Next.js 16 avec `cacheComponents: false` (toutes les pages sont dynamiques, lecture directe en base) ; `output: standalone` pour App Service ; actions serveur avec contrôle de version optimiste (`version`) et journal `audit_log` sur chaque écriture, pour l'« annuler » de l'Admin.
+
+## Authentification (étape (e), partie 1)
+
+- **Google via Auth.js** (`apps/web/src/auth.ts`, `auth.config.ts`, `proxy.ts`) : connexion réservée aux adresses `@sbrain.io` vérifiées et présentes dans `users` ; sessions JWT ; refresh token Google chiffré (AES-256-GCM, `TOKEN_ENCRYPTION_KEY`) pour les futurs accès Gmail / Sheets / Contacts (scopes demandés à la connexion).
+- **Base vide** (premier déploiement, avant l'import) : `SBCRM_USERS="BL=<email>,PM=<email>"` autorise ces deux adresses et crée les utilisateurs avec les mêmes ids que l'import (`user_bl`, `user_pm`). Ensuite la table `users` fait foi.
+- **Mode développement** : `AUTH_DEV_BYPASS=1` remplace la connexion par le sélecteur « moi = », uniquement quand l'hôte est `localhost` / `127.0.0.1`.
+
+## Déploiement Azure (étape (f), livré en avance)
+
+Tout passe par **GitHub Actions** (`.github/workflows/deploy.yml`, à chaque push sur `main` ou à la demande) : tests → paquet standalone → `infra/main.bicep` → migrations Prisma → `az webapp deploy`. Ressources (groupe `rg-sb-webapp`, région de la web app) : Log Analytics + Application Insights, compte de stockage (`event-photos`, `exports`, `imports` ; pas de clés partagées, identité managée uniquement), PostgreSQL Flexible Server `pg-sbcrm` (PG16, B1ms, 32 Go, sauvegardes 7 jours), Azure AI Foundry `ai-sbcrm` + projet + déploiement `claude-opus-5-5` (hébergé sur Azure), Key Vault `kv-sbcrm` (RBAC ; tous les secrets, référencés depuis les app settings), plan Linux B1 `asp-sbcrm` et la web app existante **`sb-sales-webapp`** (Node 22, `node apps/web/server.js`, identité managée avec les rôles Key Vault Secrets User, Storage Blob Data Contributor, Cognitive Services User).
+
+**Mise en place, une seule fois :**
+
+1. **Entra ID** : une inscription d'application avec un *federated credential* GitHub (dépôt `borisSB13/secondbrain-crm`, branche `main`, et un second pour l'environnement `production`), rôle **Owner** sur `rg-sb-webapp` (ou Contributor + User Access Administrator : le Bicep crée des attributions de rôles) et le droit de déployer des modèles Marketplace sur l'abonnement.
+2. **Google Cloud** : écran de consentement OAuth *Internal*, client *Web application* avec l'URI de redirection `https://sb-sales-webapp.azurewebsites.net/api/auth/callback/google` (et `http://localhost:3100/api/auth/callback/google` pour le dev), APIs Gmail, Sheets et People activées.
+3. **Secrets GitHub** (Settings › Secrets and variables › Actions) : `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` ; optionnels : `NOTION_TOKEN`, `FULLENRICH_API_KEY`, `GRANOLA_WEBHOOK_SECRET`. Les autres secrets (mot de passe PostgreSQL, `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`) sont générés au premier déploiement et conservés dans le Key Vault.
+4. **Après le premier déploiement** : renseigner l'app setting `SBCRM_USERS` (`BL=<email>,PM=<email>`) dans le portail (ou dans le Key Vault / Bicep), se connecter, puis charger l'export JSON de l'ancienne app dans **Admin › Import** (simulation possible ; l'import est annulé au moindre écart de comptage ; le fichier est archivé dans le conteneur `imports`).
+5. **Ménage** : l'ancien plan App Service de la démo n'est plus utilisé par `sb-sales-webapp` une fois celle-ci rattachée à `asp-sbcrm` ; il peut être supprimé.
+
+Options du workflow : `deployHaiku` (déploie aussi `claude-haiku-5-5` pour le niveau `fast` ; échoue si le modèle n'est pas disponible « Hosted on Azure » dans la région). Paramètres Bicep : `claudeModelVersion` (`2` = hébergé sur Azure, `1` = hébergé chez Anthropic), `claudeCapacity` (milliers de tokens/minute), `modelProvider*` (informations demandées par Anthropic pour les modèles Marketplace).
+
+Reste à faire pour l'étape (f) : Azure Functions pour les tâches planifiées (Granola 3 h, export hebdo JSON vers Blob), en-têtes de sécurité, alertes App Insights.

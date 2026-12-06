@@ -5,7 +5,7 @@
 import {
   ExportSchema, type SbExport, evKey, resolveAlias, isoDateOrNull, coerceIsoDate, msToDate, toBool, toIntOrNull, norm, type AliasMap,
 } from "@sbcrm/core";
-import { json, type Row } from "./pg-bulk.ts";
+import { json, type Row } from "./pg-bulk";
 
 type Any = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? "" : String(v));

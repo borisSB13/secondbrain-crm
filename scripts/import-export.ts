@@ -2,7 +2,7 @@
 /**
  * Import idempotent d'un export « sbcrm-export v2 » dans la base.
  *
- *   npm run import -- <fichier.json> [--users BL=boris@sbrain.io,PM=paul@sbrain.io] [--dry-run] [--no-archive]
+ *   npm run import -- <fichier.json> [--users BL=email,PM=email] [--dry-run] [--no-archive]
  *
  * - Une seule transaction : si les comptes finaux ne correspondent pas à `counts`, tout est annulé.
  * - Upsert par id : relancer sur le même fichier ne crée rien en double.
@@ -11,10 +11,10 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { parseExport } from "./lib/import-core.ts";
-import { prepare } from "./lib/import-core.ts";
-import { upsertRows, count, json } from "./lib/pg-bulk.ts";
-import { archiveFile, archiveBuffer } from "./lib/archive.ts";
+import { parseExport } from "./lib/import-core";
+import { prepare } from "./lib/import-core";
+import { upsertRows, count, json } from "./lib/pg-bulk";
+import { archiveFile, archiveBuffer } from "./lib/archive";
 
 export interface ImportReport {
   file: string; exportedAt: string; expected: Record<string, number>; actual: Record<string, number>;
