@@ -48,7 +48,6 @@ var planName = 'asp-${suffix}'
 var pgDbName = 'sbcrm'
 var pgAdmin = 'sbcrm'
 var kvRef = 'https://${kvName}${environment().suffixes.keyvaultDns}/secrets/'
-var roleKvSecretsUser = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
 var roleBlobContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
 var roleCognitiveUser = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908')
 
@@ -212,7 +211,9 @@ resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
     ]
   }
 }
-var secrets = {
+// Noms (connus au départ) et valeurs (calculées pendant le déploiement) séparés : exigé par la boucle de ressources.
+var secretNames = ['pg-admin-password', 'database-url', 'auth-secret', 'token-encryption-key', 'auth-google-id', 'auth-google-secret', 'notion-token', 'fullenrich-api-key', 'granola-webhook-secret', 'storage-connection-string', 'foundry-api-key']
+var secretValues = {
   'pg-admin-password': pgAdminPassword
   'database-url': 'postgresql://${pgAdmin}:${uriComponent(pgAdminPassword)}@${pg.properties.fullyQualifiedDomainName}:5432/${pgDbName}?sslmode=require'
   'auth-secret': authSecret
@@ -225,7 +226,7 @@ var secrets = {
   'storage-connection-string': assignRoles ? '-' : 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
   'foundry-api-key': assignRoles ? '-' : foundry.listKeys().key1
 }
-resource kvSecrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = [for s in items(secrets): { parent: kv, name: s.key, properties: { value: s.value } }]
+resource kvSecrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = [for n in secretNames: { parent: kv, name: n, properties: { value: secretValues[n] } }]
 
 // ---------- Droits de l’identité de la web app (assignRoles = true) ----------
 resource raBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (assignRoles) {
