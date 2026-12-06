@@ -14,6 +14,11 @@ permissions:
   id-token: write
   contents: read
 
+# Un seul déploiement à la fois (pare-feu PostgreSQL temporaire, déploiement Bicep).
+concurrency:
+  group: production
+  cancel-in-progress: false
+
 env:
   RESOURCE_GROUP: rg-sb-webapp
   WEBAPP_NAME: sb-sales-webapp
@@ -95,8 +100,12 @@ jobs:
           for k in "${!S[@]}"; do [ -n "${S[$k]}" ] && echo "::add-mask::${S[$k]}"; echo "$k=${S[$k]}" >> "$GITHUB_OUTPUT"; done
       - name: az deployment group create
         id: deploy
+        env:
+          SBCRM_USERS_VAR: ${{ vars.SBCRM_USERS }}
         run: |
           set -euo pipefail
+          n=$(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | grep -c '=' || true)
+          echo "Variable SBCRM_USERS : $n utilisateur(s) ($(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | cut -d= -f1 | paste -sd' ' -))"
           OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
             -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
                assignRoles="${{ vars.ASSIGN_ROLES || 'false' }}" sbcrmUsers='${{ vars.SBCRM_USERS }}' \
