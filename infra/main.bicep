@@ -33,9 +33,9 @@ param claudeCapacity int = 50
 @description('Attribuer les rôles Azure à l’identité managée de la web app (exige Owner pour l’identité de déploiement). Sinon : clés de compte (stockage, Foundry) conservées dans le Key Vault.')
 param assignRoles bool = false
 @description('Taille de calcul PostgreSQL (Burstable : Standard_B1ms, Standard_B2s… ; GeneralPurpose : Standard_D2ds_v5…). Variable GitHub PG_SKU.')
-param pgSkuName string = 'Standard_B2s'
-@description('Région de PostgreSQL, si la région principale manque de capacité (variable GitHub PG_LOCATION).')
-param pgLocation string = location
+param pgSkuName string = 'Standard_B1ms'
+@description('Région de PostgreSQL (variable GitHub PG_LOCATION) : westeurope par défaut, swedencentral manquant de capacité Burstable à la création.')
+param pgLocation string = 'westeurope'
 @description('Déployer aussi claude-haiku-5-5 (palier « fast »). Hébergé sur Azure, Haiku n’est pas disponible partout : laisser à false si le déploiement échoue.')
 param deployHaiku bool = false
 param modelProviderOrganization string = 'SecondBrain'

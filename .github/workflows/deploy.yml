@@ -115,10 +115,26 @@ jobs:
           done
           echo "::error::Fournisseurs non enregistrés :$pending. Exécutez dans Azure Cloud Shell : for ns in$pending; do az provider register -n \$ns; done"
           exit 1
+      - name: "PostgreSQL : serveur en échec ou dans une autre région"
+        env:
+          PG_LOCATION: ${{ vars.PG_LOCATION || 'westeurope' }}
+        run: |
+          set -euo pipefail
+          for name in $(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[?starts_with(name, 'pg-$SUFFIX')].name" -o tsv); do
+            read -r state loc < <(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$name" --query "[state, location]" -o tsv | paste -sd' ' -)
+            loc=$(echo "$loc" | tr -d ' ' | tr '[:upper:]' '[:lower:]')
+            echo "$name : état $state, région $loc (souhaitée : $PG_LOCATION)"
+            if [ "$loc" != "$PG_LOCATION" ]; then
+              if [ "$state" = "Ready" ]; then echo "::error::$name est opérationnel dans une autre région : changement de PG_LOCATION refusé (données à migrer d'abord)"; exit 1; fi
+              echo "Suppression du serveur en échec $name pour le recréer dans $PG_LOCATION"
+              az postgres flexible-server delete -g "$RESOURCE_GROUP" -n "$name" -y -o none
+            fi
+          done
       - name: az deployment group create
         id: deploy
         env:
           SBCRM_USERS_VAR: ${{ vars.SBCRM_USERS }}
+          PG_LOCATION: ${{ vars.PG_LOCATION || 'westeurope' }}
         run: |
           set -euo pipefail
           n=$(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | grep -c '=' || true)
@@ -126,7 +142,7 @@ jobs:
           OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
             -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
                assignRoles="${{ vars.ASSIGN_ROLES || 'false' }}" sbcrmUsers='${{ vars.SBCRM_USERS }}' \
-               pgSkuName="${{ vars.PG_SKU || 'Standard_B2s' }}" pgLocation="${{ vars.PG_LOCATION || 'swedencentral' }}" \
+               pgSkuName="${{ vars.PG_SKU || 'Standard_B1ms' }}" pgLocation="$PG_LOCATION" \
             -p pgAdminPassword='${{ steps.secrets.outputs.pgAdminPassword }}' authSecret='${{ steps.secrets.outputs.authSecret }}' \
                tokenEncryptionKey='${{ steps.secrets.outputs.tokenEncryptionKey }}' authGoogleId='${{ steps.secrets.outputs.authGoogleId }}' \
                authGoogleSecret='${{ steps.secrets.outputs.authGoogleSecret }}' notionToken='${{ steps.secrets.outputs.notionToken }}' \
