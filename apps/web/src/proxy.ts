@@ -11,6 +11,8 @@ const { auth } = NextAuth(authConfig);
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/webhooks") || pathname === "/connexion") return NextResponse.next();
+  // Fichiers publics (logo, icônes, polices) : servis sans session, la page de connexion en a besoin.
+  if (/\.(png|svg|ico|jpg|jpeg|webp|gif|css|js|woff2?|txt|webmanifest)$/i.test(pathname)) return NextResponse.next();
   if (authBypass(req.headers.get("host"))) return NextResponse.next();
   if (req.auth?.user) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "non connecté" }, { status: 401 });

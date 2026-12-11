@@ -3,43 +3,47 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setMe, logout } from "@/app/actions/me";
 import { useTransition } from "react";
+import { NavIcons } from "./NavIcons";
 
 const TABS = [
-  ["/", "Dashboard"], ["/comptes", "Comptes"], ["/contacts", "Contacts"], ["/cold-call", "Cold Call"],
-  ["/events", "Events"], ["/pipeline", "Pipeline"], ["/admin", "Admin"],
+  ["/", "Dashboard", "dash"], ["/comptes", "Comptes", "acc"], ["/contacts", "Contacts", "ct"], ["/cold-call", "Cold Call", "phone"],
+  ["/events", "Events", "cal"], ["/pipeline", "Pipeline", "pipe"], ["/admin", "Admin", "gear"],
 ] as const;
 
+/** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
 export default function Nav({ me, users }: { me: { code: string; name: string; bypass: boolean }; users: { code: string; name: string }[] }) {
   const path = usePathname();
   const [pending, start] = useTransition();
   if (path === "/connexion") return null;
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-[1500px] items-center gap-2 px-4">
-        <Link href="/" className="mr-3 flex items-center gap-2 py-2 font-semibold text-[var(--navy)]">
-          <span className="inline-block h-6 w-6 rounded bg-[var(--navy)]" /> SecondBrain CRM
+    <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]">
+      <div className="mx-auto flex min-h-[58px] max-w-[1500px] items-center gap-2.5 px-5">
+        <Link href="/" className="mr-3 flex shrink-0 items-center gap-2.5" aria-label="SecondBrain CRM, accueil">
+          <img src="/secondbrain.png" alt="SecondBrain" className="h-6 w-auto" />
+          <span className="hidden border-l border-white/25 pl-2.5 text-xs text-[#c6d3e4] md:inline">CRM</span>
         </Link>
-        <nav className="flex flex-1 gap-1 overflow-x-auto">
-          {TABS.map(([href, label]) => {
+        <nav className="flex flex-1 gap-0.5 overflow-x-auto py-2 [scrollbar-width:none]">
+          {TABS.map(([href, label, icon]) => {
             const on = href === "/" ? path === "/" : path.startsWith(href);
+            const Icon = NavIcons[icon];
             return (
-              <Link key={href} href={href} className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm ${on ? "border-[var(--navy)] font-medium text-[var(--navy)]" : "border-transparent text-zinc-600 hover:text-zinc-900"}`}>
-                {label}
+              <Link key={href} href={href} className={`flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] ${on ? "bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
+                <Icon />{label}
               </Link>
             );
           })}
         </nav>
         {me.bypass ? (
-          <label className="flex items-center gap-2 text-sm text-zinc-600">
+          <label className="flex items-center gap-2 text-sm text-[#c6d3e4]">
             moi =
-            <select className="input w-auto py-1" value={me.code} disabled={pending} onChange={(e) => start(() => setMe(e.target.value))}>
+            <select className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-sm text-white outline-none focus:border-[var(--green)] [&>option]:text-[var(--ink)]" value={me.code} disabled={pending} onChange={(e) => start(() => setMe(e.target.value))}>
               {users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}
             </select>
           </label>
         ) : (
           <div className="flex items-center gap-2 text-sm">
-            <Link href="/profil" className="text-zinc-600 hover:text-zinc-900" title="Mon profil">{me.name || me.code}</Link>
-            <button type="button" className="btn-sm" disabled={pending} onClick={() => start(() => logout())}>Déconnexion</button>
+            <Link href="/profil" className="text-[#c6d3e4] hover:text-white" title="Mon profil">{me.name || me.code}</Link>
+            <button type="button" className="rounded-lg border border-white/20 px-2 py-1 text-xs text-[#c6d3e4] hover:bg-white/10 hover:text-white disabled:opacity-50" disabled={pending} onClick={() => start(() => logout())}>Déconnexion</button>
           </div>
         )}
       </div>

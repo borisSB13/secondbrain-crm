@@ -10,8 +10,8 @@ export default function VirtualTable<T>({ rows, columns, rowKey, rowHeight = 40,
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => parentRef.current, estimateSize: () => rowHeight, overscan: 12 });
   const grid = columns.map((c) => c.width).join(" ");
   return (
-    <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-      <div className="grid border-b border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-500" style={{ gridTemplateColumns: grid }}>
+    <div className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-white">
+      <div className="grid bg-[var(--navy)] px-2 text-[11px] font-medium text-white" style={{ gridTemplateColumns: grid }}>
         {columns.map((c) => <div key={c.key} className={`truncate px-1 py-2 ${c.className ?? ""}`}>{c.header}</div>)}
       </div>
       <div ref={parentRef} className="overflow-auto" style={{ height }}>
@@ -20,7 +20,7 @@ export default function VirtualTable<T>({ rows, columns, rowKey, rowHeight = 40,
             const r = rows[it.index];
             return (
               <div key={rowKey(r)} role="row" onClick={onRowClick ? () => onRowClick(r) : undefined}
-                className={`absolute left-0 grid w-full items-center border-b border-zinc-100 px-2 text-sm hover:bg-blue-50/40 ${onRowClick ? "cursor-pointer" : ""}`}
+                className={`absolute left-0 grid w-full items-center border-b border-[var(--line)] px-2 text-sm hover:bg-[#f7fafc] ${onRowClick ? "cursor-pointer" : ""}`}
                 style={{ transform: `translateY(${it.start}px)`, height: it.size, gridTemplateColumns: grid }}>
                 {columns.map((c) => <div key={c.key} className={`min-w-0 truncate px-1 ${c.className ?? ""}`}>{c.cell(r)}</div>)}
               </div>

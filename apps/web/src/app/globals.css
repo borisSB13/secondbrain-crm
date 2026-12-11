@@ -1,23 +1,75 @@
 @import "tailwindcss";
 
+/* Charte SecondBrain (reprise de l'artifact crm-code.html) : Lexend, bleu marine, vert, cartes à ombre douce. */
+@theme {
+  --font-sans: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Gris froids dérivés du bleu marine : les classes zinc-* existantes prennent la teinte de la charte. */
+  --color-zinc-50: #f7fafc;
+  --color-zinc-100: #eef2f7;
+  --color-zinc-200: #e3e8ef;
+  --color-zinc-300: #cfd8e3;
+  --color-zinc-400: #8e9bae;
+  --color-zinc-500: #6b7a90;
+  --color-zinc-600: #52647a;
+  --color-zinc-700: #33465f;
+  --color-zinc-800: #22456e;
+  --color-zinc-900: #1b2b41;
+}
+
 :root {
-  --navy: #22456e;
+  --navy: #183455;
+  --navy-2: #22456e;
+  --navy-3: #0f2440;
+  --green: #4cc197;
+  --green-dark: #2fa47c;
+  --green-soft: #e4f6ef;
+  --blue-soft: #e7edf5;
+  --amber: #e8a33d;
+  --amber-soft: #fbf3e4;
+  --red: #d9534f;
+  --red-soft: #fbeaea;
+  --ink: #1b2b41;
+  --muted: #6b7a90;
+  --line: #e3e8ef;
   --bg: #f4f6f9;
+  --card: #ffffff;
+  --radius: 14px;
+  --shadow: 0 1px 3px rgba(24, 52, 85, 0.08), 0 6px 18px rgba(24, 52, 85, 0.06);
 }
 
 html { font-size: 14px; }
-body { background: var(--bg); color: #1a2433; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-weight: 300; }
+
+@layer base {
+  h1, h2, h3 { color: var(--navy); font-weight: 600; }
+  strong, b, .font-semibold, .font-medium { font-weight: 500; }
+  h1.font-semibold, h2.font-semibold, h3.font-semibold { font-weight: 600; }
+  input, select, textarea, button { font-family: inherit; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--green); }
+  table { font-size: 12.5px; }
+  thead th { background: var(--navy); color: #fff; font-weight: 500; font-size: 11px; padding: 7px 9px; text-align: left; white-space: nowrap; }
+  thead th:first-child { border-top-left-radius: 8px; }
+  thead th:last-child { border-top-right-radius: 8px; }
+  tbody td { padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:hover td { background: #f7fafc; }
+  ::selection { background: var(--green-soft); }
+}
 
 @layer components {
-  .btn { @apply inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50; }
-  .btn-primary { @apply inline-flex items-center gap-1 rounded-md bg-[var(--navy)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50; }
-  .btn-sm { @apply inline-flex items-center gap-1 rounded border border-zinc-300 bg-white px-2 py-0.5 text-xs text-zinc-700 hover:bg-zinc-50 disabled:opacity-50; }
-  .btn-danger { @apply inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50; }
-  .input { @apply w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[var(--navy)] focus:ring-2 focus:ring-blue-100; }
-  .card { @apply rounded-lg border border-zinc-200 bg-white p-4 shadow-sm; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-white px-2.5 py-0.5 text-xs text-zinc-700 hover:bg-zinc-50; }
-  .chip.on { @apply border-[var(--navy)] bg-[var(--navy)] text-white; }
-  .label { @apply mb-0.5 block text-xs font-medium text-zinc-500; }
-  .muted { @apply text-zinc-500; }
-  .link { @apply text-[var(--navy)] hover:underline; }
+  .btn { @apply inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[var(--navy)] hover:bg-zinc-50 disabled:opacity-50; }
+  .btn-primary { @apply inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--green)] bg-[var(--green)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--navy)] hover:bg-[var(--green-dark)] hover:border-[var(--green-dark)] disabled:opacity-50; }
+  .btn-sm { @apply inline-flex items-center gap-1 rounded-[7px] border border-[var(--line)] bg-white px-2 py-0.5 text-[11.5px] font-medium text-[var(--navy)] hover:bg-zinc-50 disabled:opacity-50; }
+  .btn-danger { @apply inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[var(--red)] hover:bg-[var(--red-soft)]; }
+  .input { @apply w-full rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm font-light text-[var(--ink)] outline-none focus:border-[var(--green)] focus:ring-2 focus:ring-[var(--green-soft)]; }
+  .card { @apply rounded-[var(--radius)] bg-white p-4 shadow-[var(--shadow)]; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5 text-xs text-[var(--navy)] hover:bg-zinc-50; }
+  .chip.on { @apply border-[var(--green)] bg-[var(--green)] font-medium text-[var(--navy)]; }
+  .label { @apply mb-0.5 block text-xs font-medium text-[var(--muted)]; }
+  .muted { @apply text-[var(--muted)]; }
+  .link { @apply text-[var(--navy)] underline decoration-dotted decoration-[#b9c6d6] underline-offset-3 hover:text-[var(--green-dark)]; }
+  .pill { @apply inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-medium; }
+  .pill-navy { @apply bg-[var(--blue-soft)] text-[var(--navy)]; }
+  .pill-ok { @apply bg-[var(--green-soft)] text-[var(--green-dark)]; }
+  .pill-warn { @apply bg-[var(--amber-soft)] text-[#9a6614]; }
+  .pill-red { @apply bg-[var(--red-soft)] text-[var(--red)]; }
 }

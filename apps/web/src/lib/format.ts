@@ -36,6 +36,17 @@ export function colorOf(cls: string | undefined): string {
   return (cls && PALETTE[cls]) || "#C3CCD8";
 }
 
+/** Pastilles pastel de l'artifact d'origine : fond clair + texte foncé par classe de couleur. */
+export const BADGE: Record<string, { bg: string; fg: string }> = {
+  "s-grey": { bg: "#EEF1F5", fg: "#6B7A90" }, "s-navy": { bg: "#E7EDF5", fg: "#183455" }, "s-amber": { bg: "#FBF3E4", fg: "#9A6614" },
+  "s-green": { bg: "#E4F6EF", fg: "#2FA47C" }, "s-solid": { bg: "#4CC197", fg: "#183455" }, "s-red": { bg: "#FBEAEA", fg: "#D9534F" },
+  "s-teal": { bg: "#E3F4F0", fg: "#2D9E8A" }, "s-purple": { bg: "#F1EAF8", fg: "#7B5EA7" }, "s-orange": { bg: "#FDE9D9", fg: "#B8500B" },
+};
+export function badgeStyle(cls: string | undefined): { background: string; color: string } {
+  const b = (cls && BADGE[cls]) || BADGE["s-grey"];
+  return { background: b.bg, color: b.fg };
+}
+
 export function initials(first: string, last: string): string {
   return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase();
 }

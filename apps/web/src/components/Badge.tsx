@@ -1,4 +1,4 @@
-import { colorOf } from "@/lib/format";
+import { badgeStyle } from "@/lib/format";
 
 export type BadgeItem = { value: string; label: string; color: string };
 
@@ -6,10 +6,8 @@ export type BadgeItem = { value: string; label: string; color: string };
 export function Badge({ value, list, className = "" }: { value: string; list?: BadgeItem[]; className?: string }) {
   if (!value) return <span className={`text-zinc-400 ${className}`}>—</span>;
   const it = list?.find((x) => x.value === value);
-  const bg = colorOf(it?.color);
-  const light = ["s-grey", "s-amber", ""].includes(it?.color ?? "");
   return (
-    <span className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 text-xs font-medium ${className}`} style={{ background: bg, color: light ? "#1a2433" : "#fff" }} title={it?.label ?? value}>
+    <span className={`inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[10.5px] font-medium ${className}`} style={badgeStyle(it?.color)} title={it?.label ?? value}>
       {it?.label ?? value}
     </span>
   );
