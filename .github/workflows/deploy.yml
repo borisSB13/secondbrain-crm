@@ -81,8 +81,9 @@ jobs:
           GRANOLA_WEBHOOK_SECRET: ${{ secrets.GRANOLA_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
-          KV="kv-$SUFFIX"
-          kv_get() { az keyvault secret show --vault-name "$KV" --name "$1" --query value -o tsv 2>/dev/null || true; }
+          KV=$(az keyvault list -g "$RESOURCE_GROUP" --query "[?starts_with(name, 'kv-$SUFFIX')].name | [0]" -o tsv 2>/dev/null || true)
+          echo "Key Vault existant : ${KV:-aucun}"
+          kv_get() { [ -n "$KV" ] && az keyvault secret show --vault-name "$KV" --name "$1" --query value -o tsv 2>/dev/null || true; }
           pick() { # pick <nom-secret-kv> <valeur-github> <générateur>
             local v="$2"; [ -n "$v" ] || v="$(kv_get "$1")"; [ "$v" = "-" ] && v=""; [ -n "$v" ] || v="$($3)"; printf '%s' "$v"; }
           gen_pwd() { openssl rand -base64 36 | tr -d '/+=' | cut -c1-40; }

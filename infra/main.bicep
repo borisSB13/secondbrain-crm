@@ -40,9 +40,11 @@ param modelProviderIndustry string = 'technology'
 @description('Utilisateurs autorisés tant que la table users est vide : BL=<email>,PM=<email> (variable GitHub SBCRM_USERS).')
 param sbcrmUsers string = ''
 
-var pgName = 'pg-${suffix}'
-var kvName = 'kv-${suffix}'
-var stName = replace('st${suffix}', '-', '')
+// Noms globaux (stockage, Key Vault, PostgreSQL) : suffixe unique dérivé du groupe de ressources, car « stsbcrm » était déjà pris.
+var uniq = take(uniqueString(resourceGroup().id), 6)
+var pgName = 'pg-${suffix}-${uniq}'
+var kvName = 'kv-${suffix}-${uniq}'
+var stName = take(replace('st${suffix}${uniq}', '-', ''), 24)
 var aiName = 'ai-${suffix}'
 var planName = 'asp-${suffix}'
 var pgDbName = 'sbcrm'
