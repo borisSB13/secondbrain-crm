@@ -143,7 +143,7 @@ jobs:
       - name: Ouvrir le pare-feu PostgreSQL pour ce runner
         run: |
           IP=$(curl -s https://api.ipify.org)
-          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -n "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner --start-ip-address "$IP" --end-ip-address "$IP" -o none
+          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -s "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner --start-ip-address "$IP" --end-ip-address "$IP" -o none
       - name: prisma migrate deploy
         run: |
           DATABASE_URL="postgresql://sbcrm:$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' '${{ steps.secrets.outputs.pgAdminPassword }}')@${{ steps.deploy.outputs.postgresHost }}:5432/sbcrm?sslmode=require"
@@ -151,7 +151,7 @@ jobs:
           DATABASE_URL="$DATABASE_URL" npm run db:migrate
       - name: Refermer le pare-feu
         if: always()
-        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -n "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner -y -o none || true
+        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -s "${{ steps.deploy.outputs.postgresServer }}" -r gh-runner -y -o none || true
 
   deploy:
     name: Déploiement web app
