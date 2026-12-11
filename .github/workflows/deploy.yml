@@ -81,6 +81,7 @@ jobs:
           GRANOLA_WEBHOOK_SECRET: ${{ secrets.GRANOLA_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
+          echo "Secrets GitHub fournis : AUTH_GOOGLE_ID=$([ -n "$AUTH_GOOGLE_ID" ] && echo oui || echo non) AUTH_GOOGLE_SECRET=$([ -n "$AUTH_GOOGLE_SECRET" ] && echo oui || echo non) NOTION_TOKEN=$([ -n "$NOTION_TOKEN" ] && echo oui || echo non) FULLENRICH_API_KEY=$([ -n "$FULLENRICH_API_KEY" ] && echo oui || echo non) GRANOLA_WEBHOOK_SECRET=$([ -n "$GRANOLA_WEBHOOK_SECRET" ] && echo oui || echo non)"
           KV=$(az keyvault list -g "$RESOURCE_GROUP" --query "[?starts_with(name, 'kv-$SUFFIX')].name | [0]" -o tsv 2>/dev/null || true)
           echo "Key Vault existant : ${KV:-aucun}"
           kv_get() { [ -n "$KV" ] && az keyvault secret show --vault-name "$KV" --name "$1" --query value -o tsv 2>/dev/null || true; }
