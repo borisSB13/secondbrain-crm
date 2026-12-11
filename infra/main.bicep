@@ -32,6 +32,10 @@ param claudeModelVersion string = '2'
 param claudeCapacity int = 50
 @description('Attribuer les rôles Azure à l’identité managée de la web app (exige Owner pour l’identité de déploiement). Sinon : clés de compte (stockage, Foundry) conservées dans le Key Vault.')
 param assignRoles bool = false
+@description('Taille de calcul PostgreSQL (Burstable : Standard_B1ms, Standard_B2s… ; GeneralPurpose : Standard_D2ds_v5…). Variable GitHub PG_SKU.')
+param pgSkuName string = 'Standard_B2s'
+@description('Région de PostgreSQL, si la région principale manque de capacité (variable GitHub PG_LOCATION).')
+param pgLocation string = location
 @description('Déployer aussi claude-haiku-5-5 (palier « fast »). Hébergé sur Azure, Haiku n’est pas disponible partout : laisser à false si le déploiement échoue.')
 param deployHaiku bool = false
 param modelProviderOrganization string = 'SecondBrain'
@@ -80,8 +84,8 @@ resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2
 // ---------- PostgreSQL Flexible Server ----------
 resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: pgName
-  location: location
-  sku: { name: 'Standard_B1ms', tier: 'Burstable' }
+  location: pgLocation
+  sku: { name: pgSkuName, tier: startsWith(pgSkuName, 'Standard_B') ? 'Burstable' : (startsWith(pgSkuName, 'Standard_E') ? 'MemoryOptimized' : 'GeneralPurpose') }
   properties: {
     version: '16'
     administratorLogin: pgAdmin
