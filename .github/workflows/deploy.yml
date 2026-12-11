@@ -165,12 +165,14 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - run: az webapp deploy -g "$RESOURCE_GROUP" -n "$WEBAPP_NAME" --src-path app.zip --type zip --clean true --restart true -o none
-      - name: Vérification
+      # --async : App Service limite l'attente du démarrage à 10 min, parfois dépassée au premier démarrage ; la vérification ci-dessous fait foi.
+      - run: az webapp deploy -g "$RESOURCE_GROUP" -n "$WEBAPP_NAME" --src-path app.zip --type zip --clean true --restart true --async true -o none
+      - name: Vérification (page de connexion de la nouvelle version)
         run: |
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$WEBAPP_NAME.azurewebsites.net/connexion") || true
-            [ "$code" = "200" ] && { echo "OK https://$WEBAPP_NAME.azurewebsites.net"; exit 0; }
-            sleep 10
+          sleep 60
+          for i in $(seq 1 60); do
+            body=$(curl -s --max-time 30 "https://$WEBAPP_NAME.azurewebsites.net/connexion") || true
+            echo "$body" | grep -q "SecondBrain CRM" && { echo "OK https://$WEBAPP_NAME.azurewebsites.net"; exit 0; }
+            sleep 15
           done
-          echo "L'app ne répond pas (dernier code : $code)"; exit 1
+          echo "L'app ne répond pas après 16 minutes"; exit 1
