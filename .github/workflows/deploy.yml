@@ -120,14 +120,15 @@ jobs:
           PG_LOCATION: ${{ vars.PG_LOCATION || 'westeurope' }}
         run: |
           set -euo pipefail
-          for name in $(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[?starts_with(name, 'pg-$SUFFIX')].name" -o tsv); do
-            read -r state loc < <(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$name" --query "[state, location]" -o tsv | paste -sd' ' -)
+          # Liste générique (un serveur dont la création a échoué n'apparaît pas toujours dans `az postgres flexible-server list`).
+          az resource list -g "$RESOURCE_GROUP" --resource-type Microsoft.DBforPostgreSQL/flexibleServers --query "[?starts_with(name, 'pg-$SUFFIX')].[name, location]" -o tsv | while read -r name loc; do
             loc=$(echo "$loc" | tr -d ' ' | tr '[:upper:]' '[:lower:]')
+            state=$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$name" --query state -o tsv 2>/dev/null || echo "inconnu")
             echo "$name : état $state, région $loc (souhaitée : $PG_LOCATION)"
             if [ "$loc" != "$PG_LOCATION" ]; then
               if [ "$state" = "Ready" ]; then echo "::error::$name est opérationnel dans une autre région : changement de PG_LOCATION refusé (données à migrer d'abord)"; exit 1; fi
               echo "Suppression du serveur en échec $name pour le recréer dans $PG_LOCATION"
-              az postgres flexible-server delete -g "$RESOURCE_GROUP" -n "$name" -y -o none
+              az resource delete -g "$RESOURCE_GROUP" --resource-type Microsoft.DBforPostgreSQL/flexibleServers -n "$name" -o none
             fi
           done
       - name: az deployment group create
