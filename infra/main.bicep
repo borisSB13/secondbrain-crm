@@ -46,7 +46,8 @@ param sbcrmUsers string = ''
 
 // Noms globaux (stockage, Key Vault, PostgreSQL) : suffixe unique dérivé du groupe de ressources, car « stsbcrm » était déjà pris.
 var uniq = take(uniqueString(resourceGroup().id), 6)
-var pgName = 'pg-${suffix}-${uniq}'
+// Le nom du serveur PostgreSQL inclut sa région : ARM garde la trace d'un serveur dont la création a échoué et refuse le même nom ailleurs.
+var pgName = 'pg-${suffix}-${uniq}-${pgLocation}'
 var kvName = 'kv-${suffix}-${uniq}'
 var stName = take(replace('st${suffix}${uniq}', '-', ''), 24)
 var aiName = 'ai-${suffix}'
