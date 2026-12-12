@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { aiStatus } from "@/lib/ai";
 import { notionReadAvailable } from "@/lib/notion/pages";
@@ -20,7 +19,6 @@ export default async function AdminAiPage() {
   const feats = [...new Set(totals.map((t) => t.feature))].sort();
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-sm text-zinc-500"><Link className="link" href="/admin">Admin</Link> › IA</div>
       <section className="card">
         <h1 className="text-xl font-semibold">Intelligence artificielle</h1>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

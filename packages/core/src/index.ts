@@ -5,3 +5,5 @@ export * from "./lastContact";
 export * from "./export-schema";
 export * from "./coldcall";
 export * from "./events";
+export * from "./import";
+export * from "./merge";

@@ -321,3 +321,8 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .drawer .body { padding: 12px 14px; }
   .acchead h1 { font-size: 22px; }
 }
+
+/* couleurs supplémentaires des listes de valeurs (palette de l'artefact) */
+.s-orange { background-color: #FDE9D9; color: #B8500B; }
+.s-purple { background-color: #F1EAF8; color: #7B5EA7; }
+.s-teal { background-color: #E3F4F0; color: #2D9E8A; }
