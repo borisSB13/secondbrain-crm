@@ -73,11 +73,14 @@ export async function deleteAccount(id: string): Promise<ActionResult> {
   redirect("/comptes");
 }
 
-export type InlineField = "status" | "ownerCode" | "isTarget" | "isQualified" | "industry" | "crmInPlace" | "nbaTool" | "rfpTool" | "employees";
+export type InlineField = "status" | "ownerCode" | "isTarget" | "isQualified" | "industry" | "crmInPlace" | "nbaTool" | "rfpTool" | "employees"
+  | "name" | "region" | "country" | "fieldReps" | "segment" | "voiceReporting" | "marketingTool" | "notes";
 const INLINE: Record<InlineField, z.ZodType> = {
   status: z.string().trim().min(1).max(60), ownerCode: z.string().trim().max(4), isTarget: z.boolean(), isQualified: z.boolean(),
   industry: z.string().trim().max(80), crmInPlace: z.string().trim().max(80), nbaTool: z.string().trim().max(80), rfpTool: z.string().trim().max(80),
-  employees: z.number().int().min(0).max(100_000_000).nullable(),
+  employees: z.number().int().min(0).max(100_000_000).nullable(), fieldReps: z.number().int().min(0).max(10_000_000).nullable(),
+  name: z.string().trim().min(1, "Nom requis").max(200), region: z.string().trim().max(80), country: z.string().trim().max(80), segment: z.string().trim().max(40),
+  voiceReporting: z.string().trim().max(80), marketingTool: z.string().trim().max(80), notes: z.string().max(20000),
 };
 
 /** Édition d'un champ depuis la vue liste (statut, owner, cible, industrie, CRM, NBA, tender, employés). */

@@ -17,12 +17,14 @@ const Input = z.object({
   approved: z.boolean().default(false),
   contactId: z.string().min(1),
   participantIds: z.array(z.string()).default([]),
+  authorCode: z.string().trim().max(4).default(""),
 });
 
 function parse(fd: FormData) {
   return Input.safeParse({
     date: fd.get("date"), type: fd.get("type"), text: fd.get("text") ?? "", notionUrl: fd.get("notionUrl") ?? "", callOutcome: fd.get("callOutcome") ?? "",
     secondMeetingDate: fd.get("secondMeetingDate") ?? "", approved: fd.get("approved") === "on", contactId: fd.get("contactId"), participantIds: fd.getAll("participantIds").map(String),
+    authorCode: fd.get("authorCode") ?? "",
   });
 }
 
@@ -42,7 +44,7 @@ export async function createInteraction(_prev: ActionResult | null, fd: FormData
   const id = `x-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   await db.$transaction(async (tx) => {
     const ix = await tx.interaction.create({ data: {
-      id, accountId: primary.accountId, date: new Date(d.date), type: d.type, text: d.text, notionUrl: d.notionUrl, authorCode: me,
+      id, accountId: primary.accountId, date: new Date(d.date), type: d.type, text: d.text, notionUrl: d.notionUrl, authorCode: d.authorCode || me,
       callOutcome: d.type === "Call" && d.callOutcome ? d.callOutcome : null, secondMeetingDate: isoDateOrNull(d.secondMeetingDate) ? new Date(d.secondMeetingDate) : null, approved: d.approved,
       participants: { create: [{ contactId: d.contactId, isPrimary: true }, ...others.map((contactId) => ({ contactId, isPrimary: false }))] },
     } });
@@ -71,6 +73,7 @@ export async function updateInteraction(id: string, version: number, _prev: Acti
       const after = await tx.interaction.update({ where: { id }, data: {
         date: new Date(d.date), type: d.type, text: d.text, notionUrl: d.notionUrl, callOutcome: d.type === "Call" && d.callOutcome ? d.callOutcome : null,
         secondMeetingDate: isoDateOrNull(d.secondMeetingDate) ? new Date(d.secondMeetingDate) : null, approved: d.approved, editedAt: new Date(), version: { increment: 1 },
+        ...(d.authorCode ? { authorCode: d.authorCode } : {}),
         extra: { ...(before.extra as object), editedBy: me },
       } });
       await tx.interactionParticipant.deleteMany({ where: { interactionId: id } });

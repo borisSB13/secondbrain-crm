@@ -128,3 +128,24 @@ export async function setContactField(id: string, field: "status" | "jobCategory
   revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`);
   return { ok: true, id };
 }
+
+/** Organigramme : « rapporte à » (manager du même compte, sans cycle) ; null = détacher. */
+export async function setManager(id: string, managerId: string | null): Promise<ActionResult> {
+  const me = await getMe(); const db = getDb();
+  const c = await db.contact.findFirst({ where: { id, deletedAt: null }, select: { accountId: true, managerId: true, firstName: true, lastName: true } });
+  if (!c) return { ok: false, error: "Contact introuvable" };
+  if (managerId) {
+    if (managerId === id) return { ok: false, error: "Un contact ne peut pas être son propre responsable" };
+    const m = await db.contact.findFirst({ where: { id: managerId, deletedAt: null }, select: { accountId: true } });
+    if (!m || m.accountId !== c.accountId) return { ok: false, error: "Le manager doit être un contact du même compte" };
+    // pas de cycle : on remonte la chaîne des responsables du futur manager
+    let cur: string | null = managerId; let n = 0;
+    while (cur && n++ < 50) { if (cur === id) return { ok: false, error: "Ce contact rapporte déjà (directement ou non) à cette personne" }; const up: { managerId: string | null } | null = await db.contact.findUnique({ where: { id: cur }, select: { managerId: true } }); cur = up?.managerId ?? null; }
+  }
+  await db.$transaction(async (tx) => {
+    await tx.contact.update({ where: { id }, data: { managerId, version: { increment: 1 } } });
+    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { managerId: c.managerId }, after: { managerId } });
+  });
+  revalidatePath(`/comptes/${c.accountId}`); revalidatePath(`/contacts/${id}`);
+  return { ok: true, id };
+}

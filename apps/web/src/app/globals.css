@@ -116,4 +116,66 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .ppick-it { @apply flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[#f4f6f9]; }
   .ppick-it.on { @apply bg-[var(--green-soft)] text-[var(--green-dark)]; }
   .ppick-it .ti { @apply text-[11px] text-[var(--muted)]; }
+  /* Fiche compte. */
+  .crumb { @apply text-[12.5px] text-[var(--muted)]; }
+  .crumb a { @apply font-medium text-[var(--navy)] hover:underline; }
+  .acchead { @apply flex flex-wrap items-center gap-3; }
+  .acchead .spacer { @apply flex-1; }
+  .acchead .meta { @apply text-[12.5px] text-[var(--muted)]; }
+  .fields { @apply mt-4 grid gap-x-3.5 gap-y-2.5; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .fld label { @apply mb-1 block text-[11px] text-[var(--muted)]; }
+  .fld.wide { grid-column: 1 / -1; }
+  .stbar { @apply mb-3.5 mt-0.5 flex h-2 overflow-hidden rounded-[5px] bg-[#eef1f5]; }
+  .stbar span { @apply block h-full; }
+  /* Fil d'interactions. */
+  .tl { @apply ml-1.5 flex list-none flex-col gap-3 border-l-2 border-[var(--green)] pl-4; }
+  .tl li { @apply relative text-[12.5px] leading-[1.45]; }
+  .tl li::before { content: ""; @apply absolute -left-[22px] top-1 h-2.5 w-2.5 rounded-full border-2 border-[var(--green)] bg-white; }
+  .tl .when { @apply flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--muted)]; }
+  .tl .who { @apply font-medium text-[var(--navy)] hover:underline; }
+  .tl .what { @apply text-[var(--ink)]; }
+  .tl .x { @apply ml-auto inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#f4f6f9] p-0 text-[15px] leading-none text-[#8a97a8] hover:bg-[var(--blue-soft)] hover:text-[var(--navy)]; }
+  .tl .x + .x { @apply ml-1.5 hover:bg-[var(--red-soft)] hover:text-[var(--red)]; }
+  .ixform { @apply mb-4 flex flex-col gap-2 rounded-xl border border-[var(--line)] bg-[#fafcfe] p-3; }
+  .ixform .row2 { @apply flex flex-wrap gap-2; }
+  .ixform .row2 > * { @apply min-w-[110px] flex-1; }
+  /* Organigramme. */
+  .orgcard { @apply mb-0; }
+  .otlegs { @apply mb-2.5 flex flex-wrap gap-1.5; }
+  .otleg { @apply inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[var(--navy)]; }
+  .otleg i, .otsh i { @apply inline-block h-[9px] w-[9px] rounded-[2px]; }
+  .otleg span, .otsh span { @apply font-normal text-[var(--muted)]; }
+  .otleg.off { @apply line-through opacity-45; }
+  .orgp { @apply cursor-grab rounded-[7px] border border-[var(--line)] bg-white px-2 py-1.5 transition-[opacity,box-shadow]; border-left: 4px solid #c3ccd8; }
+  .orgp b { @apply block text-xs font-semibold text-[var(--navy)]; }
+  .orgp span { @apply block overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] leading-[1.3] text-[var(--muted)]; }
+  .orgp span.orgn { @apply ml-1 inline-block whitespace-nowrap rounded-full bg-[var(--navy)] px-1.5 align-[1px] text-[9.5px] font-semibold leading-[15px] text-white; }
+  .orgp .orgx { @apply ml-1 hidden rounded px-1 text-[11px] font-normal text-[var(--muted)] hover:bg-[var(--red-soft)] hover:text-[var(--red)]; }
+  .orgp:hover .orgx { @apply inline-block; }
+  .orgp.dropok { @apply bg-[var(--green-soft)] outline-dashed outline-2 outline-[var(--green)]; }
+  .otc { width: 172px; text-align: left; border-top: 5px solid var(--tc); border-left-width: 1px; border-left-style: solid; }
+  .otc em { @apply mt-[3px] block overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-semibold not-italic; }
+  .otc.dim { @apply opacity-30; }
+  .otc.mini { width: auto; max-width: 210px; border-top: none; border-left: 4px solid var(--tc) !important; padding: 4px 9px; }
+  .otc.mini em { display: none; }
+  .otree { @apply overflow-x-auto pb-2.5 pt-1; }
+  .otree ul { @apply relative m-0 flex justify-center pt-[18px]; }
+  .otree > ul { @apply mx-auto w-max min-w-max justify-start pt-0; }
+  .otree li { @apply relative flex list-none flex-col items-center px-[5px] pt-[18px]; }
+  .otree > ul > li { @apply mx-2.5 pt-0; }
+  .otree li::before, .otree li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 18px; border-top: 2px solid #c9d4e2; }
+  .otree li::after { right: auto; left: 50%; border-left: 2px solid #c9d4e2; }
+  .otree li:first-child::before, .otree li:last-child::after { border: 0 none; }
+  .otree li:first-child::after { border-radius: 7px 0 0 0; }
+  .otree li:last-child::before { border-right: 2px solid #c9d4e2; border-radius: 0 7px 0 0; }
+  .otree li:only-child { padding-top: 0; }
+  .otree li:only-child::before, .otree li:only-child::after { display: none; }
+  .otree ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 18px; border-left: 2px solid #c9d4e2; }
+  .otree > ul > li::before, .otree > ul > li::after { display: none; }
+  .otsolo { @apply mt-3.5 border-t border-dashed border-[#c9d4e2] pt-2.5; }
+  .otst { @apply mb-2 text-[10.5px] font-bold uppercase tracking-[.05em] text-[var(--muted)]; }
+  .otsg { @apply mb-2 flex items-start gap-2.5; }
+  .otsh { @apply flex w-[170px] shrink-0 items-center gap-1.5 pt-1 text-xs font-semibold text-[var(--navy)]; }
+  .otsl { @apply flex min-w-0 flex-1 flex-wrap gap-1.5; }
+  .orgmore { @apply border-0 bg-transparent p-0.5 text-left text-[11px] text-[var(--muted)] hover:text-[var(--navy)]; }
 }
