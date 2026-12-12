@@ -33,7 +33,7 @@ test("la liste des contacts affiche le compteur total et filtre par recherche", 
   await expect(page.getByText(`${rows.length.toLocaleString("fr-FR")} / ${rows.length.toLocaleString("fr-FR")}`)).toBeVisible();
   const target = rows.find((r) => r.ln.length > 3 && /^[A-Za-z]+$/.test(r.ln))!;
   await page.getByPlaceholder("Rechercher").fill(target.ln);
-  await expect(page.getByRole("link", { name: `${target.fn} ${target.ln}` }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: `Interactions de ${target.fn} ${target.ln}` }).first()).toBeVisible();
   const shown = await page.locator("h1").innerText();
   expect(shown).not.toContain(`${rows.length.toLocaleString("fr-FR")} / `);
 });
@@ -54,7 +54,7 @@ test("le bandeau contact s'ouvre au clic sur un contact et se ferme avec Échap"
   const target = rows.find((r) => r.ln.length > 3 && /^[A-Za-z]+$/.test(r.ln))!;
   await page.goto("/contacts");
   await page.getByPlaceholder("Rechercher").fill(target.ln);
-  await page.getByRole("link", { name: `${target.fn} ${target.ln}` }).first().click();
+  await page.getByRole("button", { name: `Interactions de ${target.fn} ${target.ln}` }).first().click();
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
   await expect(drawer.locator("h3")).toContainText(`${target.fn} ${target.ln}`);

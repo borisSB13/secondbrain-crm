@@ -6,7 +6,8 @@ import { gmailDates, gmailThreadCount, lastContactOf, notionPageKey, norm } from
 /** Ligne compacte de la liste des contacts (chargée en bloc côté client, filtrée en mémoire). */
 export interface ContactRow {
   id: string; fn: string; ln: string; ti: string; a: string; an: string; st: string; jc: string; ap: string; q: string;
-  co: string; ci: string; cp: string; kp: boolean; ev: string[]; te: boolean; em: boolean; li: boolean;
+  co: string; ci: string; cp: string; kp: boolean; ev: string[];
+  /** téléphone (n° principal, sinon secondaire), email, URL LinkedIn ("" si absent) et industrie du compte */ te: string; em: string; li: string; ind: string;
   badTe: boolean; badEm: boolean; mgr: string | null; ao: string; imp: string | null;
   /** codes des utilisateurs qui ont ce contact dans leur liste de cold call */ cl: string[];
   /** dernier contact (AAAA-MM-JJ) et source : CRM | Notion | Gmail */
@@ -39,7 +40,7 @@ export async function contactsIndex(): Promise<ContactRow[]> {
   const [contacts, stats, events, callLists] = await Promise.all([
     db.contact.findMany({
       where: { deletedAt: null },
-      select: { id: true, firstName: true, lastName: true, title: true, accountId: true, status: true, jobCategory: true, approachChannel: true, approachedBy: true, country: true, city: true, campaign: true, isKeyPeople: true, phone: true, phone2: true, email: true, linkedinUrl: true, badPhones: true, badEmails: true, managerId: true, importMeta: true, gmailMeta: true, searchText: true, account: { select: { name: true, ownerCode: true } } },
+      select: { id: true, firstName: true, lastName: true, title: true, accountId: true, status: true, jobCategory: true, approachChannel: true, approachedBy: true, country: true, city: true, campaign: true, isKeyPeople: true, phone: true, phone2: true, email: true, linkedinUrl: true, badPhones: true, badEmails: true, managerId: true, importMeta: true, gmailMeta: true, searchText: true, account: { select: { name: true, ownerCode: true, industry: true } } },
     }),
     db.$queryRaw<{ contact_id: string; n: number; last: string | null }[]>`
       SELECT p.contact_id, count(*)::int AS n, to_char(max(i.date), 'YYYY-MM-DD') AS last
@@ -61,7 +62,7 @@ export async function contactsIndex(): Promise<ContactRow[]> {
     const imp = (c.importMeta as { importedAt?: number } | null)?.importedAt;
     return {
       id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, a: c.accountId, an: c.account.name, st: c.status, jc: c.jobCategory, ap: c.approachChannel, q: c.approachedBy,
-      co: c.country, ci: c.city, cp: c.campaign, kp: c.isKeyPeople, ev: evByC.get(c.id) ?? [], te: !!(c.phone || c.phone2), em: !!c.email, li: !!c.linkedinUrl,
+      co: c.country, ci: c.city, cp: c.campaign, kp: c.isKeyPeople, ev: evByC.get(c.id) ?? [], te: c.phone || c.phone2, em: c.email, li: c.linkedinUrl, ind: c.account.industry,
       badTe: c.badPhones.length > 0, badEm: c.badEmails.length > 0, mgr: c.managerId, ao: c.account.ownerCode, cl: clByC.get(c.id) ?? [],
       imp: imp ? new Date(imp).toISOString().slice(0, 10) : null,
       last: last.date, lastSrc: last.source, nix: (st?.n ?? 0) + gmailThreadCount(c.gmailMeta) + nd.length,

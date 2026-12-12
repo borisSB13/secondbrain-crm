@@ -15,7 +15,7 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   await page.goto("/contacts");
   await page.getByLabel("moi =").selectOption("BL");
   await page.getByPlaceholder("Rechercher").fill(c.ln);
-  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) }).first();
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: `Interactions de ${name}`, exact: true }) }).first();
   const phone = row.getByRole("button", { name: "À appeler" }).first();
   await expect(phone).toHaveAttribute("aria-pressed", "false");
   await clickAction(page, phone);

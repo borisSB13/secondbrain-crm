@@ -83,7 +83,6 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
             </div>
             {c.t2 && <div className="muted mt-1.5 text-xs">Autre numéro : <a className="link" href={`tel:${telHref(c.t2.split(/[|;,]/)[0])}`}>{c.t2}</a></div>}
             <div className="mt-3 flex flex-wrap gap-2">
-              {c.em && <a className="telpill" href={`mailto:${c.em}`}>✉ {c.em}</a>}
               {c.callbackDate && <span className={`pill ${c.due === "late" ? "pill-red" : "pill-warn"}`}>Rappel {fmtDate(c.callbackDate)}</span>}
             </div>
             <div className="lab">Historique</div>

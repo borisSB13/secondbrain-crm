@@ -143,6 +143,24 @@ export async function setContactField(id: string, field: SheetField, value: stri
   return { ok: true, id };
 }
 
+/** Changement de statut groupé depuis la liste des contacts. */
+export async function setStatusMany(contactIds: string[], status: string): Promise<ActionResult & { n?: number }> {
+  const me = await getMe();
+  const ids = [...new Set(contactIds)].slice(0, 500); const st = status.trim().slice(0, 60);
+  if (!ids.length || !st) return { ok: false, error: "Sélection ou statut vide" };
+  let n = 0;
+  await getDb().$transaction(async (tx) => {
+    const rows = await tx.contact.findMany({ where: { id: { in: ids }, deletedAt: null, status: { not: st } }, select: { id: true, status: true } });
+    for (const c of rows) {
+      await tx.contact.update({ where: { id: c.id }, data: { status: st, version: { increment: 1 } } });
+      await audit(tx, { userCode: me, entity: "contact", entityId: c.id, action: "update", before: { status: c.status }, after: { status: st } });
+      n++;
+    }
+  });
+  revalidatePath("/contacts");
+  return { ok: true, n };
+}
+
 /** Coche / décoche un événement (salon) pour un contact. */
 export async function toggleContactEvent(id: string, eventId: string, on: boolean): Promise<ActionResult> {
   const me = await getMe();

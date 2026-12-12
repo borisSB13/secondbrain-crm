@@ -264,6 +264,21 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .micbtn { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-[12.5px] text-[var(--navy)] hover:border-[var(--navy)] disabled:cursor-not-allowed disabled:opacity-50; }
   .micbtn.rec { @apply border-[var(--red)] bg-[var(--red-soft)] text-[var(--red)]; }
   .navbadge { @apply ml-0.5 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-[var(--navy)]; }
+  /* liste des contacts : tableau éditable en ligne */
+  .ctable thead th { @apply px-2 py-2.5 text-[12.5px] font-semibold; }
+  .ctable tbody td { @apply px-2 py-1; }
+  .ctable tr.sel td { background: var(--green-soft) !important; }
+  .ctable tr.hasix td:first-child { box-shadow: inset 3px 0 0 var(--green); }
+  .ctable td.ed .ci.name { @apply font-medium text-[var(--navy)]; }
+  .ctable .ci.bad { @apply bg-[var(--red-soft)] text-[var(--red)] line-through; }
+  .telbtn { @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-white text-[#8ea4c0] hover:border-[var(--green)] hover:text-[var(--green-dark)]; }
+  .telbtn.on { @apply border-[var(--green)] bg-[var(--green)] text-[var(--navy)]; }
+  .telbtn.bad { @apply border-[#f6cfcd] text-[var(--red)]; }
+  .ixbtn { @apply inline-flex h-7 items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2 text-[12px] text-[#8ea4c0] hover:border-[var(--green)] hover:text-[var(--green-dark)]; }
+  .ixbtn.has { @apply border-[#bfe8d6] bg-[var(--green-soft)] text-[var(--green-dark)]; }
+  .ixbtn b { @apply font-semibold; }
+  .ixbtn .plus { @apply text-[13px] leading-none; }
+  .fe { @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[11px] text-[var(--green-dark)] no-underline hover:border-[var(--green)] disabled:cursor-not-allowed disabled:opacity-40; }
   a.on .navbadge { @apply bg-[var(--navy)] text-white; }
 }
 

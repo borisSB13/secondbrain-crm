@@ -28,6 +28,27 @@ export async function toggleCallList(contactId: string, ownerCode?: string): Pro
   return { ok: true, id: contactId, on: !cur };
 }
 
+/** Ajoute (on) ou retire (off) plusieurs contacts de ma liste d'appels (actions groupées de la liste des contacts). */
+export async function setCallListMany(contactIds: string[], on: boolean): Promise<ActionResult & { n?: number }> {
+  const me = await getMe();
+  const ids = [...new Set(contactIds)].slice(0, 500);
+  if (!ids.length) return { ok: true, n: 0 };
+  const db = getDb();
+  const existing = await db.callListEntry.findMany({ where: { ownerCode: me, contactId: { in: ids } } });
+  const have = new Set(existing.map((e) => e.contactId));
+  let n = 0;
+  await db.$transaction(async (tx) => {
+    if (on) {
+      const valid = await tx.contact.findMany({ where: { id: { in: ids.filter((id) => !have.has(id)) }, deletedAt: null }, select: { id: true } });
+      for (const c of valid) { const e = await tx.callListEntry.create({ data: { contactId: c.id, ownerCode: me } }); await audit(tx, { userCode: me, entity: "call_list", entityId: `${c.id}|${me}`, action: "create", after: e }); n++; }
+    } else {
+      for (const e of existing) { await tx.callListEntry.delete({ where: { id: e.id } }); await audit(tx, { userCode: me, entity: "call_list", entityId: `${e.contactId}|${me}`, action: "delete", before: e }); n++; }
+    }
+  });
+  revalidatePath("/contacts"); revalidatePath("/cold-call");
+  return { ok: true, n };
+}
+
 /** Date de rappel ("" = retirer la date). */
 export async function setCallback(contactId: string, ownerCode: string, date: string): Promise<ActionResult> {
   const me = await getMe(); const owner = ownerCode === "PM" ? "PM" : "BL";
