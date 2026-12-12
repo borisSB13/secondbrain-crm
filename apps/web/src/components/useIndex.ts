@@ -1,7 +1,7 @@
 "use client";
 import useSWR from "swr";
 
-const fetcher = (url: string) => fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+const fetcher = (url: string) => fetch(url, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 
 /** Index complet (contacts ou comptes) mis en cache côté client, rafraîchi toutes les 15 s. */
 export function useIndex<T>(url: string) {

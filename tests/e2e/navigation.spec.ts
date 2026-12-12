@@ -33,7 +33,8 @@ test("la liste des comptes et la fiche compte", async ({ page, request }) => {
   const accounts = await accountsIndex(request);
   const acc = accounts.filter((a) => a.nc > 0).sort((a, b) => b.nc - a.nc)[0];
   await page.goto("/comptes");
-  await expect(page.getByText(`${accounts.length} / ${accounts.length}`)).toBeVisible();
+  await expect(page.locator(".kpi.accent .val")).toHaveText(accounts.length.toLocaleString("fr-FR"));
+  await expect(page.getByRole("button", { name: "Boris", exact: true })).toBeVisible();
   await page.goto(`/comptes/${acc.id}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(acc.n);
   await expect(page.getByText(`Contacts ${acc.nc}`)).toBeVisible();

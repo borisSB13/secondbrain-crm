@@ -73,12 +73,23 @@ export async function deleteAccount(id: string): Promise<ActionResult> {
   redirect("/comptes");
 }
 
-export async function setAccountField(id: string, field: "status" | "ownerCode" | "isTarget" | "isQualified", value: string | boolean): Promise<ActionResult> {
+export type InlineField = "status" | "ownerCode" | "isTarget" | "isQualified" | "industry" | "crmInPlace" | "nbaTool" | "rfpTool" | "employees";
+const INLINE: Record<InlineField, z.ZodType> = {
+  status: z.string().trim().min(1).max(60), ownerCode: z.string().trim().max(4), isTarget: z.boolean(), isQualified: z.boolean(),
+  industry: z.string().trim().max(80), crmInPlace: z.string().trim().max(80), nbaTool: z.string().trim().max(80), rfpTool: z.string().trim().max(80),
+  employees: z.number().int().min(0).max(100_000_000).nullable(),
+};
+
+/** Édition d'un champ depuis la vue liste (statut, owner, cible, industrie, CRM, NBA, tender, employés). */
+export async function setAccountField(id: string, field: InlineField, value: string | boolean | number | null): Promise<ActionResult> {
   const me = await getMe();
+  const p = INLINE[field]?.safeParse(value);
+  if (!p || !p.success) return { ok: false, error: "Valeur invalide" };
+  const v = p.data as string | boolean | number | null;
   await getDb().$transaction(async (tx) => {
     const before = await tx.account.findUnique({ where: { id }, select: { [field]: true } });
-    await tx.account.update({ where: { id }, data: { [field]: value, version: { increment: 1 } } });
-    await audit(tx, { userCode: me, entity: "account", entityId: id, action: "update", before, after: { [field]: value } });
+    await tx.account.update({ where: { id }, data: { [field]: v, version: { increment: 1 } } });
+    await audit(tx, { userCode: me, entity: "account", entityId: id, action: "update", before, after: { [field]: v } });
   });
   revalidatePath("/comptes"); revalidatePath(`/comptes/${id}`);
   return { ok: true, id };

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, useDeferredValue } from "react";
+import { useEffect, useMemo, useState, useDeferredValue, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { norm } from "@sbcrm/core";
@@ -7,59 +7,158 @@ import type { AccountRow } from "@/lib/queries/accounts";
 import type { ValueItem } from "@/lib/config";
 import { useIndex, countBy } from "@/components/useIndex";
 import MultiSelect from "@/components/MultiSelect";
-import VirtualTable, { type Column } from "@/components/VirtualTable";
-import { Badge } from "@/components/Badge";
+import ValuePicker from "@/components/ValuePicker";
+import type { Column } from "@/components/VirtualTable";
 import { relDate, fmtDate, ownerName } from "@/lib/format";
+import { setAccountField, type InlineField } from "@/app/actions/accounts";
 
+type SortKey = "n" | "em" | "ind" | "st" | "crm" | "nba" | "rfp" | "cnt" | "last" | "co" | "o";
+type Owner = "all" | "BL" | "PM";
+const DEF_IND_EXCL = ["CDMO", "CRO"];
+const fmtN = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("fr-FR"));
+
+/** Vue liste des comptes, reprise de l'artefact : sélecteur owner, KPI, grande recherche, filtres, puces de statut, tableau éditable en ligne. */
 export default function AccountsList({ cfg }: { cfg: { acc: ValueItem[]; users: { code: string; name: string }[] } }) {
   const router = useRouter();
-  const { rows, isLoading, error } = useIndex<AccountRow>("/api/accounts/index");
+  const { rows, isLoading, error, mutate } = useIndex<AccountRow>("/api/accounts/index");
+  const [, start] = useTransition();
+  const [owner, setOwner] = useState<Owner>("all");
+  useEffect(() => { const o = localStorage.getItem("sb_acc_owner"); if (o === "BL" || o === "PM") setOwner(o); }, []);
+  const pickOwner = (o: Owner) => { setOwner(o); localStorage.setItem("sb_acc_owner", o); };
   const [q, setQ] = useState(""); const dq = useDeferredValue(q);
-  const [st, setSt] = useState<string[]>([]); const [co, setCo] = useState<string[]>([]); const [ind, setInd] = useState<string[]>([]);
-  const [crm, setCrm] = useState<string[]>([]); const [own, setOwn] = useState<string[]>([]); const [target, setTarget] = useState(false);
-  const [sort, setSort] = useState<"last" | "name" | "nc">("last");
+  const [co, setCo] = useState<string[]>([]); const [indX, setIndX] = useState<string[]>(DEF_IND_EXCL); const [crm, setCrm] = useState<string[]>([]);
+  const [st, setSt] = useState<string[]>([]); const [top, setTop] = useState(false);
+  const [sort, setSort] = useState<{ k: SortKey; d: 1 | -1 }>({ k: "em", d: -1 });
+  const [limit, setLimit] = useState(150);
+  const isDefault = !q && !co.length && !crm.length && indX.length === DEF_IND_EXCL.length && DEF_IND_EXCL.every((x) => indX.includes(x)) && !st.length && !top;
+  const reset = () => { setQ(""); setCo([]); setIndX(DEF_IND_EXCL); setCrm([]); setSt([]); setTop(false); };
+
+  const base = useMemo(() => rows.filter((r) => owner === "all" || r.o === owner), [rows, owner]);
+  const rank = (s: string) => cfg.acc.findIndex((v) => v.value === s);
+  const stLabel = (s: string) => cfg.acc.find((v) => v.value === s)?.label ?? s;
+  const kpi = useMemo(() => {
+    let nct = 0, rdv = 0, touched = 0;
+    for (const a of base) { nct += a.nc; rdv += a.rdv; touched += a.touched; }
+    return { n: base.length, met: base.filter((a) => rank(a.st) >= 1).length, pipe: base.filter((a) => a.st === "3. Pipe").length, cust: base.filter((a) => a.st === "5. Customer").length, nct, rdv, touched };
+  }, [base, cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   const opts = useMemo(() => ({
-    st: countBy(rows, (r) => r.st).map((o) => ({ ...o, label: cfg.acc.find((v) => v.value === o.value)?.label ?? o.label })),
-    co: countBy(rows, (r) => r.co), ind: countBy(rows, (r) => r.ind), crm: countBy(rows, (r) => r.crm),
-    own: countBy(rows, (r) => r.o).map((o) => ({ ...o, label: ownerName(o.value) || "(sans)" })),
-  }), [rows, cfg]);
+    co: countBy(base, (r) => r.co), ind: countBy(base, (r) => r.ind), crm: countBy(base, (r) => r.crm),
+    pick: { ind: countBy(rows, (r) => r.ind), crm: countBy(rows, (r) => r.crm), nba: countBy(rows, (r) => r.nba), rfp: countBy(rows, (r) => r.rfp) },
+  }), [rows, base]);
+  const stCount = useMemo(() => { const m = new Map<string, number>(); for (const a of base) m.set(a.st, (m.get(a.st) ?? 0) + 1); return m; }, [base]);
+
   const filtered = useMemo(() => {
-    const words = norm(dq).split(" ").filter(Boolean);
-    const S = new Set(st), C = new Set(co), I = new Set(ind), R = new Set(crm), O = new Set(own);
-    const L = rows.filter((r) => (!words.length || words.every((w) => r.s.includes(w))) && (!S.size || S.has(r.st)) && (!C.size || C.has(r.co)) && (!I.size || I.has(r.ind)) && (!R.size || R.has(r.crm)) && (!O.size || O.has(r.o)) && (!target || r.t));
-    return L.sort((a, b) => sort === "name" ? a.n.localeCompare(b.n, "fr") : sort === "nc" ? b.nc - a.nc : (b.last || "").localeCompare(a.last || "") || a.n.localeCompare(b.n, "fr"));
-  }, [rows, dq, st, co, ind, crm, own, target, sort]);
+    const nq = norm(dq).trim();
+    const C = new Set(co), X = new Set(indX), R = new Set(crm), S = new Set(st);
+    const L = base.filter((r) => (!C.size || C.has(r.co)) && !X.has(r.ind) && (!R.size || R.has(r.crm)) && (!S.size || S.has(r.st)) && (!top || r.t) && (!nq || r.s.includes(nq)));
+    const val: Record<SortKey, (a: AccountRow) => string | number> = {
+      n: (a) => norm(a.n), em: (a) => a.em ?? 0, ind: (a) => norm(a.ind), st: (a) => rank(a.st), crm: (a) => norm(a.crm), nba: (a) => norm(a.nba), rfp: (a) => norm(a.rfp),
+      cnt: (a) => a.nc, last: (a) => a.last || "", co: (a) => norm(a.r + a.co), o: (a) => ownerName(a.o),
+    };
+    const f = val[sort.k], d = sort.d;
+    return L.sort((x, y) => { const a = f(x), b = f(y); if (a < b) return -d; if (a > b) return d; return (y.em ?? 0) - (x.em ?? 0) || x.n.localeCompare(y.n, "fr"); });
+  }, [base, dq, co, indX, crm, st, top, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
+
+  /** Édition en ligne : mise à jour optimiste de l'index, puis action serveur et rafraîchissement. */
+  const edit = (r: AccountRow, field: InlineField, value: string | boolean | number | null, patch: Partial<AccountRow>) => {
+    mutate((d) => d && { ...d, rows: d.rows.map((x) => (x.id === r.id ? { ...x, ...patch } : x)) }, { revalidate: false });
+    start(() => { setAccountField(r.id, field, value).then(() => mutate()); });
+  };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const th = (k: SortKey, label: string, title?: string) => (
+    <button type="button" className="flex w-full items-center gap-1 whitespace-nowrap text-left font-medium hover:text-[var(--green)]" title={title} onClick={() => setSort((s) => ({ k, d: s.k === k ? (s.d === 1 ? -1 : 1) : (k === "n" || k === "ind" || k === "st" || k === "crm" || k === "nba" || k === "rfp" || k === "co" || k === "o" ? 1 : -1) }))}>
+      {label}{sort.k === k && <span className="text-[9px] opacity-80">{sort.d === 1 ? "▲" : "▼"}</span>}
+    </button>
+  );
 
   const columns: Column<AccountRow>[] = [
-    { key: "n", header: "Compte", width: "minmax(200px,1.5fr)", cell: (r) => <div className="truncate"><Link href={`/comptes/${r.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{r.t && <span className="mr-1 text-amber-500" title="Cible prioritaire">◆</span>}{r.n}</Link>{r.stub && <span className="ml-1 rounded bg-zinc-100 px-1 text-[10px] text-zinc-500">auto</span>}<div className="truncate text-xs text-zinc-500">{r.ind}{r.r && ` · ${r.r}`}</div></div> },
-    { key: "st", header: "Statut", width: "120px", cell: (r) => <Badge value={r.st} list={cfg.acc} /> },
-    { key: "co", header: "Pays", width: "100px", cell: (r) => r.co },
-    { key: "crm", header: "CRM", width: "110px", cell: (r) => <span className="truncate">{r.crm || <span className="text-zinc-400">—</span>}</span> },
-    { key: "o", header: "Propriétaire", width: "90px", cell: (r) => ownerName(r.o) },
-    { key: "nc", header: "Contacts", width: "90px", className: "text-right", cell: (r) => <span>{r.nc}{r.nkp ? <span className="ml-1 text-xs text-amber-600">★{r.nkp}</span> : null}</span> },
-    { key: "nix", header: "Interactions", width: "90px", className: "text-right", cell: (r) => r.nix },
-    { key: "last", header: "Dernier contact", width: "130px", cell: (r) => r.last ? <span title={`${fmtDate(r.last)} · ${r.lastSrc}`}>{relDate(r.last)} <span className="text-xs text-zinc-400">{r.lastSrc}</span></span> : <span className="text-zinc-400">jamais</span> },
-    { key: "np", header: "Notion", width: "60px", className: "text-right", cell: (r) => r.np ? <span title={`${r.np} page(s) Notion`}>📄 {r.np}</span> : null },
+    { key: "t", header: "", width: "30px", cell: (r) => <button type="button" className={`star ${r.t ? "on" : ""}`} title="Top target" aria-label="Top target" aria-pressed={r.t} onClick={(e) => { stop(e); edit(r, "isTarget", !r.t, { t: !r.t }); }}>★</button> },
+    { key: "n", header: th("n", "Compte"), width: "minmax(170px,1.3fr)", cell: (r) => <Link href={`/comptes/${r.id}`} className="whitespace-nowrap font-medium text-[var(--navy)] hover:underline" title={r.n} onClick={stop}>{r.n}{r.stub && !r.d && <span className="pill pill-warn ml-1.5 align-middle" title="Compte créé à partir des contacts, à qualifier">à qualifier</span>}</Link> },
+    { key: "em", header: th("em", "Employés"), width: "92px", className: "text-right", cell: (r) => <EmployeesCell value={r.em} onCommit={(v) => edit(r, "employees", v, { em: v })} /> },
+    { key: "ind", header: th("ind", "Industrie"), width: "minmax(120px,1fr)", cell: (r) => <span onClick={stop}><ValuePicker label="Industrie" value={r.ind} options={opts.pick.ind} closed onChange={(v) => edit(r, "industry", v, { ind: v })} /></span> },
+    { key: "st", header: th("st", "Statut"), width: "128px", cell: (r) => <StatusSelect value={r.st} list={cfg.acc} onChange={(v) => edit(r, "status", v, { st: v })} /> },
+    { key: "crm", header: th("crm", "CRM"), width: "minmax(120px,1fr)", cell: (r) => <span onClick={stop}><ValuePicker label="CRM" value={r.crm} options={opts.pick.crm} onChange={(v) => edit(r, "crmInPlace", v, { crm: v })} /></span> },
+    { key: "nba", header: th("nba", "NBA"), width: "minmax(100px,.9fr)", cell: (r) => <span onClick={stop}><ValuePicker label="NBA" value={r.nba} options={opts.pick.nba} onChange={(v) => edit(r, "nbaTool", v, { nba: v })} /></span> },
+    { key: "rfp", header: th("rfp", "Tender", "Solution tender (colonne RFP)"), width: "minmax(100px,.9fr)", cell: (r) => <span onClick={stop}><ValuePicker label="Tender" value={r.rfp} options={opts.pick.rfp} onChange={(v) => edit(r, "rfpTool", v, { rfp: v })} /></span> },
+    { key: "cnt", header: th("cnt", "Contacts"), width: "100px", className: "text-right", cell: (r) => <span className="whitespace-nowrap">{r.nc}{r.rdv ? <span className="pill pill-ok ml-1.5">{r.rdv} RDV</span> : null}</span> },
+    { key: "last", header: th("last", "Dernière interaction"), width: "130px", cell: (r) => r.last ? <span className="muted whitespace-nowrap" title={`${fmtDate(r.last)} · ${r.lastSrc}`}>{relDate(r.last)}</span> : null },
+    { key: "co", header: th("co", "Région"), width: "minmax(100px,.9fr)", cell: (r) => <span className="whitespace-nowrap">{r.r}{r.co && r.co !== r.r && <span className="muted"> · {r.co}</span>}</span> },
+    { key: "o", header: th("o", "Owner"), width: "110px", cell: (r) => <select className={`os ${r.o ? "" : "none"}`} value={r.o} aria-label="Owner" onClick={stop} onChange={(e) => edit(r, "ownerCode", e.target.value, { o: e.target.value })}>{cfg.users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}<option value="">Non attribué</option></select> },
   ];
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-xl font-semibold">Comptes <span className="text-sm font-normal text-zinc-500">{isLoading && !rows.length ? "…" : `${filtered.length} / ${rows.length}`}</span></h1>
-        <input className="input w-64" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <MultiSelect label="Statut" options={opts.st} value={st} onChange={setSt} />
-        <MultiSelect label="Pays" options={opts.co} value={co} onChange={setCo} />
-        <MultiSelect label="Industrie" options={opts.ind} value={ind} onChange={setInd} />
-        <MultiSelect label="CRM en place" options={opts.crm} value={crm} onChange={setCrm} />
-        <MultiSelect label="Propriétaire" options={opts.own} value={own} onChange={setOwn} width="w-40" />
-        <button type="button" className={`chip ${target ? "on" : ""}`} onClick={() => setTarget(!target)}>◆ Cibles</button>
-        <select className="input w-auto py-1" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-          <option value="last">Tri : dernier contact</option><option value="name">Tri : nom</option><option value="nc">Tri : nb contacts</option>
-        </select>
+    <div className="flex flex-col">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="sr-only">Comptes</h1>
         <span className="flex-1" />
-        <Link href="/comptes/nouveau" className="btn-primary">+ Compte</Link>
+        <span className="seg" title="Filtrer par owner du compte">
+          {([["all", "Tous"], ["BL", "Boris"], ["PM", "Paul"]] as [Owner, string][]).map(([k, l]) => <button key={k} type="button" className={owner === k ? "on" : ""} aria-pressed={owner === k} onClick={() => pickOwner(k)}>{l}</button>)}
+        </span>
+        <span className="flex flex-1 justify-end"><Link href="/comptes/nouveau" className="btn-primary">+ Nouveau compte</Link></span>
       </div>
-      {error && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Chargement impossible : {String(error.message)}</p>}
-      <VirtualTable rows={filtered} columns={columns} rowKey={(r) => r.id} rowHeight={44} onRowClick={(r) => router.push(`/comptes/${r.id}`)} />
+      <div className="kpis">
+        <div className="kpi accent"><div className="lab">Comptes</div><div className="val">{isLoading && !rows.length ? "…" : fmtN(kpi.n)}</div><div className="det">{kpi.met} rencontrés au moins une fois</div></div>
+        <div className="kpi"><div className="lab">En pipe</div><div className="val">{kpi.pipe}</div><div className="det">{kpi.cust} client{kpi.cust > 1 ? "s" : ""}</div></div>
+        <div className="kpi"><div className="lab">Contacts</div><div className="val">{fmtN(kpi.nct)}</div><div className="det">{fmtN(kpi.touched)} approchés</div></div>
+        <div className="kpi"><div className="lab">RDV confirmés</div><div className="val">{kpi.rdv}</div><div className="det">{kpi.touched ? Math.round((kpi.rdv / kpi.touched) * 1000) / 10 : 0} % des contacts approchés</div></div>
+      </div>
+      <div className="bigsearch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" strokeLinecap="round" /></svg>
+        <input type="search" placeholder="Rechercher un compte, un pays, une industrie, une solution (CRM, NBA, tender)…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un compte" />
+      </div>
+      <div className="card p-0">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3.5">
+          <MultiSelect label="Pays" allLabel="Tous pays" unit="pays" options={opts.co} value={co} onChange={setCo} />
+          <MultiSelect label="Industrie" allLabel="Toutes industries" unit="industries" mode="exc" options={opts.ind} value={indX} onChange={setIndX} />
+          <MultiSelect label="CRM" allLabel="Tous CRM" unit="CRM" options={opts.crm} value={crm} onChange={setCrm} />
+          <label className="toggle"><input type="checkbox" className="accent-[var(--green)]" checked={top} onChange={(e) => setTop(e.target.checked)} /> Top targets</label>
+          {!isDefault && <button type="button" className="btn-sm border-0 bg-transparent" onClick={reset}>Réinitialiser les filtres</button>}
+        </div>
+        <div className="flex flex-wrap gap-1.5 px-4 pb-3 pt-2.5">
+          {cfg.acc.map((s) => <button key={s.value} type="button" className={`chip ${st.includes(s.value) ? "on-navy" : ""}`} onClick={() => setSt(st.includes(s.value) ? st.filter((x) => x !== s.value) : [...st, s.value])}>{stLabel(s.value)}<span className="c">{stCount.get(s.value) ?? 0}</span></button>)}
+        </div>
+        {error && <p className="mx-4 mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Chargement impossible : {String(error.message)}</p>}
+        <div className="px-4 pb-4">
+          {filtered.length || isLoading ? (
+            <>
+              <div className="overflow-x-auto rounded-[10px] border border-[var(--line)]">
+                <table className="w-full border-collapse text-sm">
+                  <thead><tr>{columns.map((c) => <th key={c.key} className={`px-2 py-2.5 ${c.className ?? ""}`} style={{ width: c.width.startsWith("minmax") ? undefined : c.width }}>{c.header}</th>)}</tr></thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.id} className="cursor-pointer" onClick={() => router.push(`/comptes/${r.id}`)}>
+                        {columns.map((c) => <td key={c.key} className={`px-2 py-1 ${c.className ?? ""}`}>{c.cell(r)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="muted mt-2 flex items-center gap-2 text-xs">{Math.min(limit, filtered.length)} sur {filtered.length} comptes{filtered.length > limit && <button type="button" className="btn-sm" onClick={() => setLimit(limit + 300)}>Afficher plus</button>}</div>
+            </>
+          ) : (
+            <div className="muted py-10 text-center text-sm"><b className="block text-[var(--ink)]">Aucun compte ne correspond</b>Modifiez les filtres ou créez un nouveau compte.</div>
+          )}
+        </div>
+      </div>
     </div>
   );
+}
+
+function StatusSelect({ value, list, onChange }: { value: string; list: ValueItem[]; onChange: (v: string) => void }) {
+  const it = list.find((v) => v.value === value);
+  const cls = it?.color ?? "s-grey";
+  const opts = it ? list : [{ value, label: value, color: "s-grey", isSystem: false }, ...list];
+  return (
+    <select className={`ps ${cls}`} value={value} aria-label="Statut" onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(e.target.value)}>
+      {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}
+
+function EmployeesCell({ value, onCommit }: { value: number | null; onCommit: (v: number | null) => void }) {
+  const [txt, setTxt] = useState(fmtN(value));
+  useEffect(() => { setTxt(fmtN(value)); }, [value]);
+  const commit = () => { const digits = txt.replace(/\D/g, ""); const v = digits ? parseInt(digits, 10) : null; if (v !== value) onCommit(v); else setTxt(fmtN(value)); };
+  return <input className="ci text-right" inputMode="numeric" aria-label="Employés" value={txt} onClick={(e) => e.stopPropagation()} onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setTxt(fmtN(value)); (e.target as HTMLInputElement).blur(); } }} />;
 }

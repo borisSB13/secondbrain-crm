@@ -3,8 +3,9 @@ import { getDb } from "../db";
 import { norm, notionPageKey, gmailDates, lastContactOf } from "@sbcrm/core";
 
 export interface AccountRow {
-  id: string; n: string; r: string; co: string; o: string; t: boolean; d: boolean; st: string; ind: string; crm: string; em: number | null; sa: number | null;
-  stub: boolean; nc: number; nkp: number; nix: number; last: string; lastSrc: string; np: number; s: string;
+  id: string; n: string; r: string; co: string; o: string; t: boolean; d: boolean; st: string; ind: string; crm: string; nba: string; rfp: string; em: number | null; sa: number | null;
+  stub: boolean; nc: number; nkp: number; nix: number; /** contacts « RDV confirmé » */ rdv: number; /** contacts approchés (statut ≠ « Pas adressé ») */ touched: number;
+  last: string; lastSrc: string; np: number; s: string;
 }
 
 type NotionCache = { n?: { d?: string; t?: string; u?: string }[] } | null;
@@ -13,8 +14,9 @@ export async function accountsIndex(): Promise<AccountRow[]> {
   const db = getDb();
   const [accounts, cstats, istats] = await Promise.all([
     db.account.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
-    db.$queryRaw<{ account_id: string; n: number; nkp: number; gmail: string | null }[]>`
+    db.$queryRaw<{ account_id: string; n: number; nkp: number; rdv: number; touched: number; gmail: string | null }[]>`
       SELECT account_id, count(*)::int AS n, count(*) FILTER (WHERE is_key_people)::int AS nkp,
+             count(*) FILTER (WHERE status = 'RDV confirmé')::int AS rdv, count(*) FILTER (WHERE status <> 'Pas adressé')::int AS touched,
              max((SELECT max(v->>'dt') FROM jsonb_each(coalesce(gmail_meta, '{}'::jsonb)) AS g(k, v))) AS gmail
       FROM contacts WHERE deleted_at IS NULL GROUP BY account_id`,
     db.$queryRaw<{ account_id: string; n: number; last: string | null }[]>`
@@ -26,9 +28,9 @@ export async function accountsIndex(): Promise<AccountRow[]> {
     const notionDates = ((a.notionNotesCache as NotionCache)?.n ?? []).map((n) => n.d ?? "");
     const last = lastContactOf({ crm: i?.last ? [i.last] : [], notion: notionDates, gmail: c?.gmail ? [c.gmail] : [] });
     return {
-      id: a.id, n: a.name, r: a.region, co: a.country, o: a.ownerCode, t: a.isTarget, d: a.isQualified, st: a.status, ind: a.industry, crm: a.crmInPlace, em: a.employees, sa: a.fieldReps,
-      stub: a.isStub, nc: c?.n ?? 0, nkp: c?.nkp ?? 0, nix: i?.n ?? 0, last: last.date, lastSrc: last.source, np: (a.notionPages as unknown[]).length,
-      s: norm(`${a.name} ${a.country} ${a.industry} ${a.crmInPlace}`),
+      id: a.id, n: a.name, r: a.region, co: a.country, o: a.ownerCode, t: a.isTarget, d: a.isQualified, st: a.status, ind: a.industry, crm: a.crmInPlace, nba: a.nbaTool, rfp: a.rfpTool, em: a.employees, sa: a.fieldReps,
+      stub: a.isStub, nc: c?.n ?? 0, nkp: c?.nkp ?? 0, nix: i?.n ?? 0, rdv: c?.rdv ?? 0, touched: c?.touched ?? 0, last: last.date, lastSrc: last.source, np: (a.notionPages as unknown[]).length,
+      s: norm(`${a.name} ${a.country} ${a.industry} ${a.crmInPlace} ${a.nbaTool} ${a.rfpTool}`),
     };
   });
 }
