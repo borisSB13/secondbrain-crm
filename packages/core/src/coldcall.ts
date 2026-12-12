@@ -1,16 +1,17 @@
 /** Règles métier du cold call, reprises de crm.html (sessOutcome, dueState, callCfg). */
 
 export const CALL_OUTCOMES = {
-  rdv: { label: "RDV fixé", key: "1" },
-  disc: { label: "Discussion (sans RDV)", key: "6" },
-  int: { label: "Intéressé", key: "2" },
-  nr: { label: "Messagerie / pas de réponse", key: "3" },
-  cb: { label: "Rappeler le…", key: "4" },
-  no: { label: "Pas intéressé", key: "5" },
+  nr: { label: "Messagerie / pas de réponse", key: "1" },
+  rdv: { label: "RDV fixé", key: "2" },
+  disc: { label: "Discussion (sans RDV)", key: "3" },
+  int: { label: "Intéressé", key: "4" },
+  cb: { label: "Rappeler le…", key: "5" },
+  no: { label: "Pas intéressé", key: "6" },
   bad: { label: "Mauvais numéro de téléphone", key: "7" },
 } as const;
 export type CallOutcome = keyof typeof CALL_OUTCOMES;
-export const CALL_OUTCOME_ORDER: CallOutcome[] = ["rdv", "disc", "int", "nr", "cb", "no", "bad"];
+/** Ordre d'affichage dans la Party : Messagerie en premier (pleine largeur), puis deux par ligne. */
+export const CALL_OUTCOME_ORDER: CallOutcome[] = ["nr", "rdv", "disc", "int", "cb", "no", "bad"];
 /** Résultats où la personne a été jointe (taux de joignabilité). */
 export const CALL_REACHED = new Set<CallOutcome>(["rdv", "disc", "int", "cb", "no"]);
 

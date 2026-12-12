@@ -29,7 +29,7 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), tr.getByLabel("Date de rappel").fill("2026-01-05")]);
   await expect(page.locator("tr").filter({ has: page.getByRole("link", { name, exact: true }) }).getByText("En retard · 05/01/2026")).toBeVisible();
 
-  // 3. COLD CALL PARTY : le contact est dans la session ; on logge « Messagerie / pas de réponse » via la touche 3
+  // 3. COLD CALL PARTY : le contact est dans la session ; on logge « Messagerie / pas de réponse » via la touche 1
   await page.getByRole("button", { name: /COLD CALL PARTY/ }).click();
   const dlg = page.getByRole("dialog", { name: "Cold call party" });
   await expect(dlg).toBeVisible();
@@ -38,7 +38,7 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   await expect(dlg.getByText(name, { exact: true }).first()).toBeVisible();
   await dlg.getByLabel("Note d'appel").fill("test e2e messagerie");
   await dlg.getByLabel("Note d'appel").blur();
-  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), page.keyboard.press("3")]);
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), page.keyboard.press("1")]);
   await expect(dlg.getByText(/1 appel/)).toBeVisible();
   await dlg.getByRole("button", { name: "Terminer" }).click();
 

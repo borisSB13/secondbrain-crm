@@ -72,7 +72,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
                 <h2><span>{c.fn} {c.ln}</span>{li && <a href={li} target="_blank" rel="noreferrer" className="inline-flex" title="Profil LinkedIn" aria-label="LinkedIn">{LI}</a>}</h2>
                 <div className="muted mt-0.5 text-[14px]">{c.ti || "Poste non renseigné"} · <Link className="font-semibold text-[var(--navy)] hover:underline" href={`/comptes/${c.a}`}>{c.an}</Link></div>
               </div>
-              {c.te && <a className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-[var(--navy)] hover:bg-[#5fd0a5]" href={`tel:${telHref(c.te)}`} title="Appeler" aria-label="Appeler">📞</a>}
+              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-xl text-[var(--navy)] hover:bg-[var(--red-soft)] hover:text-[var(--red)] disabled:opacity-60" disabled={pending} title="Dans ta liste d'appels — cliquer pour retirer (sans logguer d'appel) et passer au suivant" aria-label="Retirer de la liste d'appels" onClick={() => start(async () => { await removeFromCallList(c.id); next(); })}>☎</button>
             </div>
             <div className="phonebox">
               {c.te ? <>
@@ -85,7 +85,6 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
             <div className="mt-3 flex flex-wrap gap-2">
               {c.em && <a className="telpill" href={`mailto:${c.em}`}>✉ {c.em}</a>}
               {c.callbackDate && <span className={`pill ${c.due === "late" ? "pill-red" : "pill-warn"}`}>Rappel {fmtDate(c.callbackDate)}</span>}
-              <button type="button" className="btn-sm ml-auto" title="Retirer de ta liste (sans logguer d'appel) et passer au suivant" onClick={() => start(async () => { await removeFromCallList(c.id); next(); })}>Retirer de la liste</button>
             </div>
             <div className="lab">Historique</div>
             {c.history.length || c.notion.length ? (
@@ -104,7 +103,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
               <button type="button" className="micbtn ml-auto" disabled={!aiOn || polishing || !note.trim()} onClick={polish} title={aiOn ? "Reformuler la note dictée : ponctuation, orthographe, noms propres" : "IA désactivée (AI_PROVIDER)"}>{polishing ? "Mise au propre…" : "✦ Mettre au propre"}</button>
             </div>
             <div className="lab">Résultat <span className="muted font-normal">touches 1 à 7</span></div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               {CALL_OUTCOME_ORDER.map((k) => <button key={k} type="button" disabled={pending} className={`oc oc-${k} ${k === "cb" && cb !== null ? "sel" : ""}`} onClick={() => outcome(k)}><b>{CALL_OUTCOMES[k].label}</b><small>{HINT[k]}</small></button>)}
             </div>
             {cb !== null && (

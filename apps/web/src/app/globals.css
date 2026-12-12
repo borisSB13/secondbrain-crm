@@ -256,10 +256,10 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .oc-rdv { @apply border-[var(--green)] bg-[var(--green)] text-[var(--navy)]; }
   .oc-disc { @apply border-[#dde5ee] bg-[#eef2f7] text-[var(--navy)]; }
   .oc-int { @apply border-[#bfe8d6] bg-[var(--green-soft)] text-[var(--green-dark)]; }
-  .oc-nr { @apply border-[#f3dfae] bg-[var(--amber-soft)] text-[#9a6614]; }
+  .oc-nr { @apply col-span-full border-[#f3dfae] bg-[var(--amber-soft)] text-[#9a6614]; }
   .oc-cb { @apply border-[#dde5ee] bg-[#f4f6f9] text-[var(--navy)]; }
   .oc-no { @apply border-[#f6cfcd] bg-[var(--red-soft)] text-[var(--red)]; }
-  .oc-bad { @apply col-span-full border-dashed border-[#f6cfcd] bg-white text-[var(--red)]; }
+  .oc-bad { @apply border-dashed border-[#f6cfcd] bg-white text-[var(--red)]; }
   .oc.sel { @apply ring-2 ring-[var(--navy)]; }
   .micbtn { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-[12.5px] text-[var(--navy)] hover:border-[var(--navy)] disabled:cursor-not-allowed disabled:opacity-50; }
   .micbtn.rec { @apply border-[var(--red)] bg-[var(--red-soft)] text-[var(--red)]; }
