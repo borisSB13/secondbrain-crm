@@ -41,21 +41,21 @@ export default function CallList({ owner, late, nodate, later, canReorder }: { o
         onDragLeave={() => { if (over === r.id) setOver(null); }}
         onDrop={(e) => { if (dnd) { e.preventDefault(); drop(r.id); } }}
         onDragEnd={() => { drag.current = null; setDragging(null); setOver(null); }}>
-        <td className="w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner">⠿</span> : null}</td>
-        <td><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px]" style={{ maxWidth: 380 }}>{r.an}{r.ti && ` · ${r.ti}`}</div></td>
-        <td className="whitespace-nowrap">
+        <td className="c-hdl w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner">⠿</span> : null}</td>
+        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
+        <td className="c-tel whitespace-nowrap">
           <span className={`star mr-1 ${r.kp ? "on" : ""}`} title={r.kp ? "Key people" : ""} aria-hidden="true">{r.kp ? "★" : "☆"}</span>
           {r.te ? <a className="telpill" href={`tel:${telHref(r.te)}`} title="Appeler">☎ {r.te}</a> : <><span className="telpill none">pas de numéro</span><button type="button" className="telpill none ml-1 px-2" title="Renseigner un numéro" onClick={() => openContact(r.id)}>+</button></>}
           {r.badTe && <span className="pill pill-red ml-1">faux</span>}
         </td>
-        <td className="whitespace-nowrap">
+        <td className="c-date whitespace-nowrap">
           <label className={`datepill ${cls}`} title="Modifier la date de rappel">📅 {txt}
             <input type="date" value={r.callbackDate ?? ""} onChange={(e) => start(async () => { await setCallback(r.id, owner, e.target.value); router.refresh(); })} aria-label="Date de rappel" />
           </label>
           {r.callbackDate && <button type="button" className="ml-1 text-[var(--muted)] hover:text-[var(--navy)]" title="Retirer la date" onClick={() => start(async () => { await setCallback(r.id, owner, ""); router.refresh(); })}>×</button>}
         </td>
-        <td className="muted max-w-[360px] truncate" title={r.lastLine}>{r.lastLine}</td>
-        <td className="whitespace-nowrap text-right"><button type="button" className="text-[13px] font-semibold text-[var(--navy)] hover:underline" onClick={() => start(async () => { await removeFromCallList(r.id, owner); router.refresh(); })}>Retirer</button></td>
+        <td className="c-last muted truncate md:max-w-[360px]" title={r.lastLine}>{r.lastLine}</td>
+        <td className="c-rm whitespace-nowrap text-right"><button type="button" className="text-[13px] font-semibold text-[var(--navy)] hover:underline" onClick={() => start(async () => { await removeFromCallList(r.id, owner); router.refresh(); })}>Retirer</button></td>
       </tr>
     );
   };

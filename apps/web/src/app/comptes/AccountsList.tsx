@@ -123,7 +123,7 @@ export default function AccountsList({ cfg }: { cfg: { acc: ValueItem[]; users: 
           {filtered.length || isLoading ? (
             <>
               <div className="overflow-x-auto rounded-[10px] border border-[var(--line)]">
-                <table className="w-full border-collapse text-sm">
+                <table className="w-full border-collapse text-sm min-w-[1100px] xl:min-w-0">
                   <thead><tr>{columns.map((c) => <th key={c.key} className={`px-2 py-2.5 ${c.className ?? ""}`} style={{ width: c.width.startsWith("minmax") ? undefined : c.width }}>{c.header}</th>)}</tr></thead>
                   <tbody>
                     {shown.map((r) => (

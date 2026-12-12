@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setMe, logout } from "@/app/actions/me";
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { NavIcons } from "./NavIcons";
 
 const TABS = [
@@ -14,15 +14,18 @@ const TABS = [
 export default function Nav({ me, users, calls }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number }) {
   const path = usePathname();
   const [pending, start] = useTransition();
+  const navRef = useRef<HTMLElement>(null);
+  // mobile : l'onglet actif reste visible dans la barre défilante
+  useEffect(() => { const el = navRef.current?.querySelector<HTMLElement>("a.on"); if (el && navRef.current && navRef.current.scrollWidth > navRef.current.clientWidth) el.scrollIntoView({ block: "nearest", inline: "center" }); }, [path]);
   if (path === "/connexion") return null;
   return (
     <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]">
-      <div className="mx-auto flex min-h-[58px] max-w-[1500px] items-center gap-2.5 px-5">
-        <Link href="/" className="mr-3 flex shrink-0 items-center gap-2.5" aria-label="SecondBrain CRM, accueil">
+      <div className="mx-auto flex min-h-[58px] max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-0 px-3 sm:px-5">
+        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2.5 py-2 md:mr-3 md:py-0" aria-label="SecondBrain CRM, accueil">
           <img src="/secondbrain.png" alt="SecondBrain" className="h-6 w-auto" />
           <span className="hidden border-l border-white/25 pl-2.5 text-xs text-[#c6d3e4] md:inline">CRM</span>
         </Link>
-        <nav className="flex flex-1 gap-0.5 overflow-x-auto py-2 [scrollbar-width:none]">
+        <nav ref={navRef} className="order-last -mx-3 flex min-w-0 basis-full gap-0.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:order-none md:mx-0 md:flex-1 md:basis-auto md:px-0 md:py-2">
           {TABS.map(([href, label, icon]) => {
             const on = href === "/" ? path === "/" : path.startsWith(href);
             const Icon = NavIcons[icon];

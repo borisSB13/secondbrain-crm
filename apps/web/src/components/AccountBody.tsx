@@ -32,8 +32,8 @@ export default function AccountBody({ accountId, contacts, interactions, notes, 
   return (
     <>
       {orgOn && contacts.length > 0 && <OrgChart contacts={orgContacts} onClose={() => setOrgOn(false)} />}
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <section className="card">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="card min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h2 className="font-semibold">Contacts <span className="muted text-sm font-normal">{contacts.length}</span></h2><span className="flex-1" />
             {contacts.length > 0 && <button type="button" className={orgOn ? "btn-sm btn-primary" : "btn-sm"} title="Afficher l'organigramme du compte" onClick={() => setOrgOn(!orgOn)}>⊞ Organigramme</button>}
@@ -47,7 +47,7 @@ export default function AccountBody({ accountId, contacts, interactions, notes, 
                 <select className="input w-auto" aria-label="Statut" value={st} onChange={(e) => setSt(e.target.value)}><option value="">Tous statuts</option>{cfg.ct.filter((s) => counts.get(s.value)).map((s) => <option key={s.value} value={s.value}>{s.label} ({counts.get(s.value)})</option>)}</select>
               </div>
               <div className="overflow-x-auto rounded-[10px] border border-[var(--line)]">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[720px] text-sm md:min-w-0">
                   <thead><tr><th>Nom</th><th>Poste</th><th>Catégorie</th><th>Statut</th><th>Dernier contact</th><th>Interactions</th></tr></thead>
                   <tbody>
                     {list.slice(0, 300).map((c) => { const it = cfg.ct.find((x) => x.value === c.status); return (

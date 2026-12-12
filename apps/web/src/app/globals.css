@@ -266,3 +266,43 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .navbadge { @apply ml-0.5 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-[var(--navy)]; }
   a.on .navbadge { @apply bg-[var(--navy)] text-white; }
 }
+
+/* ---- Mobile ---- */
+@media (max-width: 767px) {
+  .cctable, .cctable tbody, .cctable tr, .cctable td { display: block; }
+  .cctable thead { display: none; }
+  .cctable tr.grp td { padding: 8px 12px; border-top: 1px solid var(--line); }
+  .cctable tbody tr.r { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name rm" "tel tel" "date date" "last last"; column-gap: 8px; row-gap: 6px; padding: 10px 12px; }
+  .cctable tr.r td { padding: 0; }
+  .cctable td.c-hdl { display: none; }
+  .cctable td.c-name { grid-area: name; }
+  .cctable td.c-rm { grid-area: rm; align-self: start; }
+  .cctable td.c-tel { grid-area: tel; white-space: normal; }
+  .cctable td.c-date { grid-area: date; }
+  .cctable td.c-last { grid-area: last; max-width: none; white-space: normal; font-size: 12px; }
+  .cctable td.c-last:empty { display: none; }
+  .telpill { padding: 7px 12px; font-size: 13.5px; }
+  .datepill { padding: 6px 10px; }
+}
+@media (max-width: 639px) {
+  .cchead { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .cccard { gap: 10px; padding: 12px 14px; flex-direction: column; align-items: flex-start; }
+  .cccard .ico { display: none; }
+  .cccard h2 { font-size: 15px; }
+  .cccard .d { display: none; }
+  .cccard .n { margin-left: 0; text-align: left; display: flex; align-items: baseline; gap: 6px; }
+  .cccard .n b { font-size: 22px; }
+  .ownbtn { padding: 4px 12px 4px 4px; font-size: 13px; }
+  .ownbtn .av { width: 26px; height: 26px; font-size: 11px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .kpi { padding: 10px 12px; }
+  .kpi .lab { font-size: 10.5px; letter-spacing: .3px; }
+  .kpi .val { font-size: 19px; }
+  .party .pcard { padding: 16px; border-radius: 12px; }
+  .party .pcard h2 { font-size: 20px; }
+  .party .phonebox a.num { font-size: 20px; }
+  .fields.tight { grid-template-columns: 1fr; }
+  .drawer > header { padding: 12px 14px; }
+  .drawer .body { padding: 12px 14px; }
+  .acchead h1 { font-size: 22px; }
+}

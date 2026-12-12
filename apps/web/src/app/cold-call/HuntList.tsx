@@ -26,10 +26,9 @@ export default function HuntList({ owner, accounts, ct, acc }: { owner: string; 
           </div>
           <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
             {a.contacts.map((c) => (
-              <div key={c.id} className="flex items-center gap-2 text-[13px]">
+              <div key={c.id} className="flex min-w-0 items-center gap-2 text-[13px]">
                 <button type="button" className={`btn-sm shrink-0 ${c.inList ? "border-[var(--navy)] bg-[var(--navy)] text-white" : ""}`} disabled={pending} title={c.inList ? "Dans la liste d'appels · cliquer pour retirer" : "Ajouter à la liste d'appels"} aria-pressed={c.inList} onClick={() => start(async () => { await toggleCallList(c.id, owner); router.refresh(); })}>☎</button>
-                <Link className="font-medium hover:underline" href={`/contacts/${c.id}`}>{c.fn} {c.ln}</Link>
-                <span className="muted truncate text-xs">{c.ti}</span>
+                <span className="min-w-0 flex-1 truncate"><Link className="font-medium hover:underline" href={`/contacts/${c.id}`}>{c.fn} {c.ln}</Link> <span className="muted text-xs">{c.ti}</span></span>
                 <span className={`pill ml-auto shrink-0 ${color(ct, c.st)}`}>{label(ct, c.st)}</span>
                 {c.te ? <a className="shrink-0 text-xs text-[var(--navy)]" href={`tel:${telHref(c.te)}`} title={c.te}>☎</a> : <span className="shrink-0 text-xs text-[var(--muted)]" title="pas de numéro">—</span>}
               </div>

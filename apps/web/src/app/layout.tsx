@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen antialiased">
         <Nav me={me} users={users} calls={calls} />
-        <main className="mx-auto max-w-[1500px] px-5 py-4">{children}</main>
+        <main className="mx-auto max-w-[1500px] px-3 py-3 sm:px-5 sm:py-4">{children}</main>
         <ContactDrawer />
       </body>
     </html>
