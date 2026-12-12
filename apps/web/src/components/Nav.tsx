@@ -11,7 +11,7 @@ const TABS = [
 ] as const;
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
-export default function Nav({ me, users }: { me: { code: string; name: string; bypass: boolean }; users: { code: string; name: string }[] }) {
+export default function Nav({ me, users }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[] }) {
   const path = usePathname();
   const [pending, start] = useTransition();
   if (path === "/connexion") return null;
@@ -33,6 +33,7 @@ export default function Nav({ me, users }: { me: { code: string; name: string; b
             );
           })}
         </nav>
+        {me.open && <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[11px] font-medium text-[#9a6614]" title="AUTH_OPEN_ACCESS=1 : aucune authentification. Configurez le client OAuth Google pour fermer l'accès.">accès ouvert</span>}
         {me.bypass ? (
           <label className="flex items-center gap-2 text-sm text-[#c6d3e4]">
             moi =

@@ -120,14 +120,19 @@ jobs:
         env:
           SBCRM_USERS_VAR: ${{ vars.SBCRM_USERS }}
           PG_LOCATION: ${{ vars.PG_LOCATION || 'westeurope' }}
+          AUTH_OPEN_ACCESS_VAR: ${{ vars.AUTH_OPEN_ACCESS }}
+          GOOGLE_CONFIGURED: ${{ steps.secrets.outputs.authGoogleId != '' }}
         run: |
           set -euo pipefail
+          # Accès ouvert (sans authentification) : variable AUTH_OPEN_ACCESS si définie (1 / 0), sinon ouvert tant que Google OAuth n'est pas configuré.
+          if [ -n "$AUTH_OPEN_ACCESS_VAR" ]; then OPEN="$AUTH_OPEN_ACCESS_VAR"; elif [ "$GOOGLE_CONFIGURED" = "true" ]; then OPEN=""; else OPEN="1"; fi
+          [ "$OPEN" = "1" ] && echo "::warning::Accès ouvert : l'application est accessible sans authentification (Google OAuth non configuré ou AUTH_OPEN_ACCESS=1)." || echo "Accès ouvert : non (authentification Google)."
           n=$(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | grep -c '=' || true)
           echo "Variable SBCRM_USERS : $n utilisateur(s) ($(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | cut -d= -f1 | paste -sd' ' -))"
           OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
             -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
                assignRoles="${{ vars.ASSIGN_ROLES || 'false' }}" sbcrmUsers='${{ vars.SBCRM_USERS }}' \
-               pgSkuName="${{ vars.PG_SKU || 'Standard_B1ms' }}" pgLocation="$PG_LOCATION" \
+               pgSkuName="${{ vars.PG_SKU || 'Standard_B1ms' }}" pgLocation="$PG_LOCATION" authOpenAccess="$OPEN" \
             -p pgAdminPassword='${{ steps.secrets.outputs.pgAdminPassword }}' authSecret='${{ steps.secrets.outputs.authSecret }}' \
                tokenEncryptionKey='${{ steps.secrets.outputs.tokenEncryptionKey }}' authGoogleId='${{ steps.secrets.outputs.authGoogleId }}' \
                authGoogleSecret='${{ steps.secrets.outputs.authGoogleSecret }}' notionToken='${{ steps.secrets.outputs.notionToken }}' \

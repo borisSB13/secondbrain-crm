@@ -153,6 +153,7 @@ Décisions techniques : Next.js 16 avec `cacheComponents: false` (toutes les pag
 - **Google via Auth.js** (`apps/web/src/auth.ts`, `auth.config.ts`, `proxy.ts`) : connexion réservée aux adresses `@sbrain.io` vérifiées et présentes dans `users` ; sessions JWT ; refresh token Google chiffré (AES-256-GCM, `TOKEN_ENCRYPTION_KEY`) pour les futurs accès Gmail / Sheets / Contacts (scopes demandés à la connexion).
 - **Base vide** (premier déploiement, avant l'import) : `SBCRM_USERS="BL=<email>,PM=<email>"` autorise ces deux adresses et crée les utilisateurs avec les mêmes ids que l'import (`user_bl`, `user_pm`). Ensuite la table `users` fait foi.
 - **Mode développement** : `AUTH_DEV_BYPASS=1` remplace la connexion par le sélecteur « moi = », uniquement quand l'hôte est `localhost` / `127.0.0.1`.
+- **Accès ouvert (provisoire)** : `AUTH_OPEN_ACCESS=1` fait de même quel que soit l'hôte : l'app est alors accessible à quiconque a l'URL (pastille « accès ouvert » dans l'en-tête). Le déploiement l'active tant que `AUTH_GOOGLE_ID` n'est pas fourni ; la variable GitHub `AUTH_OPEN_ACCESS` (`1` / `0`) force le choix.
 
 ## Déploiement Azure (étape (f), livré en avance)
 

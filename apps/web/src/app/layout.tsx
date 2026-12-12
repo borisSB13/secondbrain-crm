@@ -3,13 +3,16 @@ import "./globals.css";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/me";
 import { getDb } from "@/lib/db";
+import { ensureUsersFromEnv } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "SecondBrain CRM", description: "CRM de prospection SecondBrain" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [me, users] = await Promise.all([currentUser(), getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } })]);
+  const me = await currentUser();
+  let users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
+  if (!users.length && me.bypass && (await ensureUsersFromEnv())) users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
   return (
     <html lang="fr">
       <head>

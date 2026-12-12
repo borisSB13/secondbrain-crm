@@ -43,6 +43,8 @@ param modelProviderCountryCode string = 'FR'
 param modelProviderIndustry string = 'technology'
 @description('Utilisateurs autorisés tant que la table users est vide : BL=<email>,PM=<email> (variable GitHub SBCRM_USERS).')
 param sbcrmUsers string = ''
+@description('"1" = accès ouvert, sans authentification (provisoire, tant que Google OAuth n\'est pas configuré).')
+param authOpenAccess string = ''
 
 // Noms globaux (stockage, Key Vault, PostgreSQL) : suffixe unique dérivé du groupe de ressources, car « stsbcrm » était déjà pris.
 var uniq = take(uniqueString(resourceGroup().id), 6)
@@ -199,6 +201,7 @@ resource webSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     AZURE_FOUNDRY_API_KEY: assignRoles ? '' : '@Microsoft.KeyVault(SecretUri=${kvRef}foundry-api-key/)'
     APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
     SBCRM_USERS: sbcrmUsers
+    AUTH_OPEN_ACCESS: authOpenAccess
   }
   dependsOn: [kvSecrets]
 }

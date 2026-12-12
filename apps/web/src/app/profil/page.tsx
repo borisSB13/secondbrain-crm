@@ -18,7 +18,7 @@ export default async function ProfilePage() {
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <section className="card">
         <h1 className="text-xl font-semibold">Mon profil</h1>
-        <div className="mt-1 text-sm">{u.name} <span className="muted">· {u.email ?? "—"} · code {u.code}</span>{me.bypass && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">mode sans authentification (dev)</span>}</div>
+        <div className="mt-1 text-sm">{u.name} <span className="muted">· {u.email ?? "—"} · code {u.code}</span>{me.bypass && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">{me.open ? "accès ouvert, sans authentification" : "mode sans authentification (dev)"}</span>}</div>
       </section>
       <section className="card">
         <h2 className="font-semibold">Google</h2>

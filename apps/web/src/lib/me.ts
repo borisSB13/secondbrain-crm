@@ -2,14 +2,15 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { authBypass } from "@/auth.config";
+import { authBypass, openAccess } from "@/auth.config";
+import { getDb } from "@/lib/db";
 
 export const ME_COOKIE = "sb_me";
 export type UserCode = "BL" | "PM";
 
 /**
- * « moi » = l'utilisateur connecté (session Auth.js). En mode AUTH_DEV_BYPASS (dev et tests e2e,
- * jamais en production), c'est le sélecteur de l'en-tête (cookie), Boris par défaut.
+ * « moi » = l'utilisateur connecté (session Auth.js). Sans authentification (AUTH_OPEN_ACCESS, ou
+ * AUTH_DEV_BYPASS en dev et tests e2e), c'est le sélecteur de l'en-tête (cookie), Boris par défaut.
  */
 export async function isBypass(): Promise<boolean> { return authBypass((await headers()).get("host")); }
 
@@ -24,8 +25,12 @@ export async function getMe(): Promise<UserCode> {
   redirect("/connexion");
 }
 
-export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean }> {
-  if (await isBypass()) { const code = await getMe(); return { code, name: code === "PM" ? "Paul" : "Boris", email: "", bypass: true }; }
+export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean; open: boolean }> {
+  if (await isBypass()) {
+    const code = await getMe();
+    const u = await getDb().user.findUnique({ where: { code }, select: { name: true, email: true } });
+    return { code, name: u?.name ?? (code === "PM" ? "Paul" : "Boris"), email: u?.email ?? "", bypass: true, open: openAccess() };
+  }
   const s = await auth();
-  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", bypass: false };
+  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", bypass: false, open: false };
 }
