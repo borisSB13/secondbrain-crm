@@ -5,6 +5,7 @@ import ContactDrawer from "@/components/ContactDrawer";
 import { currentUser } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { ensureUsersFromEnv } from "@/lib/users";
+import { callListCount } from "@/lib/queries/coldcall";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const me = await currentUser();
   let users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
   if (!users.length && me.bypass && (await ensureUsersFromEnv())) users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
+  const calls = me.code === "BL" || me.code === "PM" ? await callListCount(me.code).catch(() => 0) : 0;
   return (
     <html lang="fr">
       <head>
@@ -22,7 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="min-h-screen antialiased">
-        <Nav me={me} users={users} />
+        <Nav me={me} users={users} calls={calls} />
         <main className="mx-auto max-w-[1500px] px-5 py-4">{children}</main>
         <ContactDrawer />
       </body>

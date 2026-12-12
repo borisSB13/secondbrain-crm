@@ -1,21 +1,22 @@
 import { describe, it, expect } from "vitest";
-import { callOutcomeEffects, dueState, addDays, callSettings, DEFAULT_CALL_SETTINGS, telHref, statusAfterEncounter, STATUS_RANK, encounterText, photoWindow, photoExpiry, defaultEventId, splitFiftyFifty, metInfo } from "@sbcrm/core";
+import { callOutcomeEffects, dueState, addDays, telHref, statusAfterEncounter, STATUS_RANK, encounterText, photoWindow, photoExpiry, defaultEventId, splitFiftyFifty, metInfo } from "@sbcrm/core";
 
 const today = "2026-12-06";
-const base = { today, settings: DEFAULT_CALL_SETTINGS, contact: { status: "Pas adressé", phone: "+33 6 11 22 33 44", phone2: "", badPhones: [], approachChannel: "" }, current: null };
+const base = { today, contact: { status: "Pas adressé", phone: "+33 6 11 22 33 44", phone2: "", badPhones: [], approachChannel: "" }, current: null };
 
 describe("cold call : résultats d'appel (sessOutcome)", () => {
   it("RDV fixé → statut RDV confirmé, retiré de la liste", () => {
     const e = callOutcomeEffects({ ...base, outcome: "rdv", note: "mardi 10h" });
     expect(e.status).toBe("RDV confirmé"); expect(e.list).toBeNull(); expect(e.approachChannel).toBe("Call"); expect(e.text).toBe("RDV fixé · mardi 10h");
   });
-  it("Intéressé → Ok pour RDV, rappel J+int", () => {
-    const e = callOutcomeEffects({ ...base, outcome: "int", settings: { nr: 1, int: 3 } });
-    expect(e.status).toBe("Ok pour RDV"); expect(e.list).toEqual({ callbackDate: "2026-12-09", note: "" });
+  it("Intéressé → Ok pour RDV, reste dans la liste sans date automatique", () => {
+    const e = callOutcomeEffects({ ...base, outcome: "int" });
+    expect(e.status).toBe("Ok pour RDV"); expect(e.list).toEqual({ callbackDate: null, note: "" });
+    expect(callOutcomeEffects({ ...base, outcome: "int", current: { callbackDate: "2026-12-20", note: "" } }).list?.callbackDate).toBe("2026-12-20");
   });
-  it("Messagerie → rappel J+nr, statut Contacté si pas adressé", () => {
+  it("Messagerie → reste dans la liste sans date, statut Contacté si pas adressé", () => {
     const e = callOutcomeEffects({ ...base, outcome: "nr" });
-    expect(e.list?.callbackDate).toBe("2026-12-07"); expect(e.status).toBe("Contacté");
+    expect(e.list).toEqual({ callbackDate: null, note: "" }); expect(e.status).toBe("Contacté");
   });
   it("Discussion garde la date future, efface une date passée", () => {
     expect(callOutcomeEffects({ ...base, outcome: "disc", current: { callbackDate: "2026-12-20", note: "x" } }).list).toEqual({ callbackDate: "2026-12-20", note: "x" });
@@ -38,7 +39,7 @@ describe("cold call : résultats d'appel (sessOutcome)", () => {
   it("dueState, addDays, réglages, telHref", () => {
     expect(dueState(null, today)).toBe("none"); expect(dueState("2026-12-05", today)).toBe("late"); expect(dueState(today, today)).toBe("today"); expect(dueState("2026-12-07", today)).toBe("later");
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-    expect(callSettings(null)).toEqual({ nr: 1, int: 3 }); expect(callSettings({ nr: 2, int: 99 })).toEqual({ nr: 2, int: 3 });
+
     expect(telHref("00 33 6 11")).toBe("+33611"); expect(telHref("+33 (0)6")).toBe("+3306");
   });
 });

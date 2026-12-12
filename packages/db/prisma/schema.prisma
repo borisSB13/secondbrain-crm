@@ -183,6 +183,8 @@ model CallListEntry {
   ownerCode    String    @map("owner_code")
   callbackDate DateTime? @map("callback_date") @db.Date
   note         String    @default("")
+  /// ordre manuel (glisser-déposer) dans le groupe « à appeler »
+  sortOrder    Int       @default(0) @map("sort_order")
   addedAt      DateTime  @default(now()) @map("added_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 

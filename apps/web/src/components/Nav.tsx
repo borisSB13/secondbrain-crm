@@ -6,12 +6,12 @@ import { useTransition } from "react";
 import { NavIcons } from "./NavIcons";
 
 const TABS = [
-  ["/", "Dashboard", "dash"], ["/comptes", "Comptes", "acc"], ["/contacts", "Contacts", "ct"], ["/cold-call", "Cold Call", "phone"],
+  ["/", "Dashboard", "dash"], ["/comptes", "Comptes", "acc"], ["/contacts", "Contacts", "ct"], ["/cold-call", "Chasse", "phone"],
   ["/events", "Events", "cal"], ["/pipeline", "Pipeline", "pipe"], ["/admin", "Admin", "gear"],
 ] as const;
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
-export default function Nav({ me, users }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[] }) {
+export default function Nav({ me, users, calls }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number }) {
   const path = usePathname();
   const [pending, start] = useTransition();
   if (path === "/connexion") return null;
@@ -27,8 +27,8 @@ export default function Nav({ me, users }: { me: { code: string; name: string; b
             const on = href === "/" ? path === "/" : path.startsWith(href);
             const Icon = NavIcons[icon];
             return (
-              <Link key={href} href={href} className={`flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] ${on ? "bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
-                <Icon />{label}
+              <Link key={href} href={href} className={`flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] ${on ? "on bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
+                <Icon />{label}{href === "/cold-call" && !!calls && <span className="navbadge">{calls}</span>}
               </Link>
             );
           })}

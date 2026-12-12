@@ -44,6 +44,8 @@ function validateOrThrow<T>(schema: ZodType<T>, v: unknown): T {
 export function demoReply(feature: string): unknown {
   const tag = " (réponse de démonstration, sans IA)";
   switch (feature) {
+    case "call_note_polish":
+      return { note: "Note mise au propre" + tag };
     case "contact_summary":
       return { sections: [
         { title: "Rôle & périmètre", bullets: ["Interlocuteur commercial du compte, périmètre à préciser dans le CRM" + tag] },

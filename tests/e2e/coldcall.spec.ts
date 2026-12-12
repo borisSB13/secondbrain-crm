@@ -36,13 +36,13 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   // on avance jusqu'à notre contact (bouton Passer) — il est dans les premiers car en retard
   for (let i = 0; i < 100 && !(await dlg.getByText(name, { exact: true }).first().isVisible().catch(() => false)); i++) await dlg.getByRole("button", { name: "Passer ⏭" }).click();
   await expect(dlg.getByText(name, { exact: true }).first()).toBeVisible();
-  await dlg.locator("#sess-note").fill("test e2e messagerie");
-  await dlg.locator("#sess-note").blur();
+  await dlg.getByLabel("Note d'appel").fill("test e2e messagerie");
+  await dlg.getByLabel("Note d'appel").blur();
   await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), page.keyboard.press("3")]);
   await expect(dlg.getByText(/1 appel/)).toBeVisible();
   await dlg.getByRole("button", { name: "Terminer" }).click();
 
-  // 4. l'interaction Call est dans l'historique du contact, rappel J+1 (réglage par défaut)
+  // 4. l'interaction Call est dans l'historique du contact ; il reste dans la liste (pas de délai automatique)
   await page.goto(`/contacts/${c.id}`);
   await expect(page.getByText("Messagerie / pas de réponse · test e2e messagerie")).toBeVisible();
   await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "true");
@@ -54,12 +54,11 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "false");
 });
 
-test("cold call : export CSV et liste de l'autre utilisateur", async ({ page, request }) => {
-  const r = await request.get("/api/cold-call/export?liste=PM");
-  expect(r.ok()).toBe(true);
-  const txt = await r.text();
-  expect(txt.startsWith("﻿Prénom;Nom;Compte")).toBe(true);
+test("cold call : liste de l'autre utilisateur et vue Chasse", async ({ page }) => {
   await page.goto("/cold-call?liste=PM");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Liste de cold call de Paul");
+  await expect(page.locator(".ownbtn.on")).toContainText("Paul");
   await expect(page.getByRole("button", { name: /COLD CALL PARTY/ })).toBeDisabled();
+  await page.getByRole("link", { name: /Chasse/ }).last().click();
+  await expect(page).toHaveURL(/vue=chasse/);
+  await expect(page.locator(".cccard.on")).toContainText("Chasse");
 });

@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
-import { getCallSettings } from "@/lib/queries/coldcall";
 import { callOutcomeEffects, isoDateOrNull, CALL_OUTCOMES, type CallOutcome } from "@sbcrm/core";
 import { todayISO } from "@/lib/format";
 import type { ActionResult } from "./contacts";
@@ -59,10 +58,10 @@ export async function logCallOutcome(input: { contactId: string; outcome: string
   const p = Outcome.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues.map((i) => i.message).join(", ") };
   const me = await getMe(); const db = getDb(); const today = todayISO();
-  const [c, settings] = await Promise.all([db.contact.findFirst({ where: { id: p.data.contactId, deletedAt: null } }), getCallSettings()]);
+  const c = await db.contact.findFirst({ where: { id: p.data.contactId, deletedAt: null } });
   if (!c) return { ok: false, error: "Contact introuvable" };
   const cur = await db.callListEntry.findUnique({ where: { contactId_ownerCode: { contactId: c.id, ownerCode: me } } });
-  const fx = callOutcomeEffects({ outcome: p.data.outcome, today, settings, contact: { status: c.status, phone: c.phone, phone2: c.phone2, badPhones: c.badPhones, approachChannel: c.approachChannel }, current: cur ? { callbackDate: cur.callbackDate?.toISOString().slice(0, 10) ?? null, note: cur.note } : null, callbackDate: p.data.callbackDate, note: p.data.note });
+  const fx = callOutcomeEffects({ outcome: p.data.outcome, today, contact: { status: c.status, phone: c.phone, phone2: c.phone2, badPhones: c.badPhones, approachChannel: c.approachChannel }, current: cur ? { callbackDate: cur.callbackDate?.toISOString().slice(0, 10) ?? null, note: cur.note } : null, callbackDate: p.data.callbackDate, note: p.data.note });
   if (fx.error) return { ok: false, error: fx.error };
   const ixId = `x-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   await db.$transaction(async (tx) => {
@@ -83,18 +82,15 @@ export async function logCallOutcome(input: { contactId: string; outcome: string
   return { ok: true, id: ixId, message: `${c.firstName} ${c.lastName} · ${CALL_OUTCOMES[p.data.outcome].label}${fx.switchedToSecondary ? " · bascule sur le n° secondaire, reste en liste" : ""}` };
 }
 
-/** Réglages des délais de rappel (Admin › cold call). */
-export async function saveCallSettings(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const me = await getMe();
-  const n = (k: string) => { const v = Number(fd.get(k)); return Number.isInteger(v) && v >= 0 && v <= 60 ? v : null; };
-  const nr = n("nr"), int = n("int");
-  if (nr == null || int == null) return { ok: false, error: "Valeurs entre 0 et 60 jours" };
+/** Ordre manuel (glisser-déposer) du groupe « à appeler » : ids dans l'ordre voulu. */
+export async function reorderCallList(ownerCode: string, ids: string[]): Promise<ActionResult> {
+  const me = await getMe(); const owner = ownerCode === "PM" ? "PM" : "BL";
+  if (!Array.isArray(ids) || ids.length > 2000 || ids.some((x) => typeof x !== "string")) return { ok: false, error: "Liste invalide" };
   const db = getDb();
-  const before = await db.appSetting.findUnique({ where: { key: "call" } });
   await db.$transaction(async (tx) => {
-    await tx.appSetting.upsert({ where: { key: "call" }, create: { key: "call", value: { nr, int } }, update: { value: { nr, int } } });
-    await audit(tx, { userCode: me, entity: "app_setting", entityId: "call", action: "update", before: before?.value, after: { nr, int } });
+    for (let i = 0; i < ids.length; i++) await tx.callListEntry.updateMany({ where: { contactId: ids[i], ownerCode: owner }, data: { sortOrder: i + 1 } });
+    await audit(tx, { userCode: me, entity: "call_list", entityId: owner, action: "reorder", after: { n: ids.length } });
   });
-  revalidatePath("/cold-call"); revalidatePath("/admin");
-  return { ok: true, id: "call" };
+  revalidatePath("/cold-call");
+  return { ok: true, id: owner };
 }

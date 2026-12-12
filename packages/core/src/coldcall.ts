@@ -14,15 +14,6 @@ export const CALL_OUTCOME_ORDER: CallOutcome[] = ["rdv", "disc", "int", "nr", "c
 /** Résultats où la personne a été jointe (taux de joignabilité). */
 export const CALL_REACHED = new Set<CallOutcome>(["rdv", "disc", "int", "cb", "no"]);
 
-/** Délais de rappel automatiques (app_settings « call »). */
-export type CallSettings = { nr: number; int: number };
-export const DEFAULT_CALL_SETTINGS: CallSettings = { nr: 1, int: 3 };
-export function callSettings(v: unknown): CallSettings {
-  const o = (v && typeof v === "object" ? v : {}) as Partial<CallSettings>;
-  const n = (x: unknown, d: number) => (typeof x === "number" && x >= 0 && x <= 60 ? Math.round(x) : d);
-  return { nr: n(o.nr, DEFAULT_CALL_SETTINGS.nr), int: n(o.int, DEFAULT_CALL_SETTINGS.int) };
-}
-
 export type DueState = "none" | "late" | "today" | "later";
 export function dueState(callbackDate: string | null | undefined, today: string): DueState {
   if (!callbackDate) return "none";
@@ -42,7 +33,7 @@ export function telHref(raw: string): string {
 export const STATUS_RANK: Record<string, number> = { "RDV confirmé": 6, "Ok pour RDV": 5, "A recontacter": 4, "Contacté": 3, "Pas adressé": 2, "Not interested": 1, "Dead": 0 };
 
 export interface CallEffectInput {
-  outcome: CallOutcome; today: string; settings: CallSettings;
+  outcome: CallOutcome; today: string;
   contact: { status: string; phone: string; phone2: string; badPhones: string[]; approachChannel: string };
   /** entrée courante dans la liste d'appels de l'utilisateur (null si absent) */
   current: { callbackDate: string | null; note: string } | null;
@@ -64,14 +55,16 @@ export interface CallEffect {
 
 /** Effets d'un résultat d'appel : statut, liste de rappel, numéros faux, texte de l'interaction (sessOutcome de crm.html). */
 export function callOutcomeEffects(p: CallEffectInput): CallEffect {
-  const { outcome: oc, today, settings: cc, contact: c, current } = p;
+  const { outcome: oc, today, contact: c, current } = p;
   const note = (p.note ?? "").trim();
   let st: string | null = null; let list: CallEffect["list"] = null;
   const fresh = { callbackDate: null as string | null, note: "" };
+  // reste dans la liste, sans délai de rappel automatique : on garde une date future déjà choisie, on efface une date passée
+  const stay = current ? { ...current, callbackDate: current.callbackDate && current.callbackDate > today ? current.callbackDate : null } : fresh;
   if (oc === "rdv") { st = "RDV confirmé"; list = null; }
-  else if (oc === "disc") list = current ? { ...current, callbackDate: current.callbackDate && current.callbackDate > today ? current.callbackDate : null } : fresh;
-  else if (oc === "int") { st = "Ok pour RDV"; list = { callbackDate: addDays(today, cc.int), note: "" }; }
-  else if (oc === "nr") list = { callbackDate: addDays(today, cc.nr), note: "" };
+  else if (oc === "disc") list = stay;
+  else if (oc === "int") { st = "Ok pour RDV"; list = stay; }
+  else if (oc === "nr") list = stay;
   else if (oc === "cb") {
     const d = p.callbackDate ?? "";
     if (!d) return { list: current, status: null, approachChannel: null, switchedToSecondary: false, text: "", error: "Choisis une date" };

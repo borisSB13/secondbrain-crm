@@ -7,6 +7,7 @@ import {
   suggestionsPrompt, suggestionsSchema, suggestionsClean, pendingSuggestions,
   AiError, type Section, type SuggestionItem,
 } from "@sbcrm/ai";
+import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getMe } from "@/lib/me";
 import { runAi, aiErrorMessage } from "@/lib/ai";
@@ -81,4 +82,19 @@ export async function generateSuggestions(accountId: string): Promise<Result<{ p
   } catch (e) {
     return { ok: false, error: e instanceof AiError ? "Analyse impossible : " + e.message : "Analyse impossible : " + ((e as Error)?.message ?? "erreur") };
   }
+}
+
+/** Note d'appel dictée à la voix : mise au propre (ponctuation, fautes, noms) sans rien inventer. */
+export async function polishCallNote(text: string, context: { contact: string; account: string }): Promise<Result<string>> {
+  const raw = String(text ?? "").trim().slice(0, 4000);
+  if (!raw) return { ok: false, error: "Rien à mettre au propre" };
+  try {
+    const r = await runAi({
+      feature: "call_note_polish", tier: "fast", maxTokens: 600,
+      system: "Tu es l'assistant d'un commercial qui vient de passer un appel de prospection. On te donne une note dictée à la voix (transcription brute, en français). Réécris-la proprement : ponctuation, orthographe, phrases courtes, à la première personne, en gardant TOUT le contenu et sans rien ajouter ni interpréter. Les noms propres du contexte doivent être orthographiés correctement. Réponds en JSON {\"note\": \"...\"}.",
+      prompt: `Contexte : contact ${context.contact} chez ${context.account}.\nNote dictée :\n${raw}`,
+      schema: z.object({ note: z.string().min(1).max(4000) }),
+    });
+    return { ok: true, data: r.data.note.trim() };
+  } catch (e) { return { ok: false, error: aiErrorMessage(e) }; }
 }
