@@ -5,9 +5,10 @@ import { setMe, logout } from "@/app/actions/me";
 import { useEffect, useRef, useTransition } from "react";
 import { NavIcons } from "./NavIcons";
 
+// [route, libellé, icône, bureau seulement] — Pipeline et Admin sont masqués sur mobile
 const TABS = [
-  ["/", "Dashboard", "dash"], ["/comptes", "Comptes", "acc"], ["/contacts", "Contacts", "ct"], ["/cold-call", "Chasse", "phone"],
-  ["/events", "Events", "cal"], ["/pipeline", "Pipeline", "pipe"], ["/admin", "Admin", "gear"],
+  ["/comptes", "Comptes", "acc", false], ["/contacts", "Contacts", "ct", false], ["/cold-call", "Chasse", "phone", false],
+  ["/events", "Events", "cal", false], ["/pipeline", "Pipeline", "pipe", true], ["/admin", "Admin", "gear", true],
 ] as const;
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
@@ -21,16 +22,16 @@ export default function Nav({ me, users, calls }: { me: { code: string; name: st
   return (
     <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]">
       <div className="mx-auto flex min-h-[58px] max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-0 px-3 sm:px-5">
-        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2.5 py-2 md:mr-3 md:py-0" aria-label="SecondBrain CRM, accueil">
+        <Link href="/comptes" className="mr-auto flex shrink-0 items-center gap-2.5 py-2 md:mr-3 md:py-0" aria-label="SecondBrain CRM, accueil">
           <img src="/secondbrain.png" alt="SecondBrain" className="h-6 w-auto" />
           <span className="hidden border-l border-white/25 pl-2.5 text-xs text-[#c6d3e4] md:inline">CRM</span>
         </Link>
         <nav ref={navRef} className="order-last -mx-3 flex min-w-0 basis-full gap-0.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:order-none md:mx-0 md:flex-1 md:basis-auto md:px-0 md:py-2">
-          {TABS.map(([href, label, icon]) => {
-            const on = href === "/" ? path === "/" : path.startsWith(href);
+          {TABS.map(([href, label, icon, desktopOnly]) => {
+            const on = path.startsWith(href);
             const Icon = NavIcons[icon];
             return (
-              <Link key={href} href={href} className={`flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] ${on ? "on bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
+              <Link key={href} href={href} className={`${desktopOnly ? "hidden md:flex" : "flex"} items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] ${on ? "on bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
                 <Icon />{label}{href === "/cold-call" && !!calls && <span className="navbadge">{calls}</span>}
               </Link>
             );

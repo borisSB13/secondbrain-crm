@@ -1,11 +1,20 @@
 import { test, expect } from "@playwright/test";
 import { accountsIndex, contactsIndex } from "./helpers";
 
-test("le dashboard et la navigation s'affichent", async ({ page }) => {
+test("la racine renvoie vers les comptes et la navigation s'affiche", async ({ page }) => {
   await page.goto("/");
+  await expect(page).toHaveURL(/\/comptes$/);
   await expect(page.getByRole("link", { name: "Contacts" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Comptes" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Bonjour");
+  await expect(page.getByRole("link", { name: "Pipeline" })).toBeVisible();
+});
+
+test("mobile : Pipeline et Admin sont masqués dans la navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/comptes");
+  await expect(page.getByRole("link", { name: "Chasse" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pipeline" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Admin" })).toBeHidden();
 });
 
 test("sélecteur « moi = » : le choix est conservé", async ({ page }) => {

@@ -10,7 +10,7 @@ Interface en français ; code, tables et colonnes en anglais.
 | Étape | Contenu | État |
 |---|---|---|
 | (a) | Monorepo, schéma de base, script d'import, tests | livré |
-| (b) | Écrans Dashboard / Comptes / Contacts / Interactions | livré |
+| (b) | Écrans Comptes / Contacts / Interactions | livré |
 | (c) | Cold call + Events | livré |
 | (d) | Couche IA (`lib/ai/`) | livré |
 | (e) | Intégrations (Google, Notion, Granola, FullEnrich) | **en cours** : authentification Google livrée |
@@ -116,7 +116,7 @@ Les tests lisent `/api/contacts/index` et `/api/accounts/index` pour choisir leu
 
 ## Écrans livrés à l'étape (b)
 
-- **Dashboard** : indicateurs (comptes, contacts, key people, RDV confirmés, interactions sur 30 jours) et les 12 dernières interactions.
+- **Accueil** : la racine `/` renvoie vers les comptes (pas de dashboard). Sur mobile, les onglets Pipeline et Admin sont masqués.
 - **Contacts** : liste virtualisée des 13 000 contacts (chargée une fois via `/api/contacts/index`, rafraîchie toutes les 15 s), recherche plein texte, filtres statut / catégorie / évènement / pays / campagne / propriétaire du compte / key people / importés depuis X jours, mode déplacement (ville + compteurs), tri par dernier contact (CRM + Notion + Gmail comme dans crm.html), étoile key people optimiste, raccourcis ☎ et interactions.
 - **Fiche contact** : en-tête éditable (formulaire complet avec évènements, manager, canal), téléphone / email avec signalement « faux » (le bouton FullEnrich passe en rouge « Wrong email » comme dans l'app d'origine), historique fusionné (interactions CRM, notes Notion du cache, fils Gmail, rencontres salon) filtrable, ajout / modification / suppression d'interaction avec participants multiples, résumé IA (affiché si présent, génération à l'étape (d)).
 - **Comptes** : liste avec filtres et tris, fiche compte avec attributs (CRM, NBA, RFP, voice reporting, marketing), suggestions IA à accepter / rejeter, contacts du compte (key people en premier), interactions du compte, notes Notion, suivi salons.
