@@ -39,3 +39,19 @@ test("la liste des comptes et la fiche compte", async ({ page, request }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(acc.n);
   await expect(page.getByText(`Contacts ${acc.nc}`)).toBeVisible();
 });
+
+test("le bandeau contact s'ouvre au clic sur un contact et se ferme avec Échap", async ({ page, request }) => {
+  const rows = await contactsIndex(request);
+  const target = rows.find((r) => r.ln.length > 3 && /^[A-Za-z]+$/.test(r.ln))!;
+  await page.goto("/contacts");
+  await page.getByPlaceholder("Rechercher").fill(target.ln);
+  await page.getByRole("link", { name: `${target.fn} ${target.ln}` }).first().click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator("h3")).toContainText(`${target.fn} ${target.ln}`);
+  await expect(drawer.getByText("Nouvelle interaction")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`c=${target.id}`));
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(page).not.toHaveURL(/c=/);
+});

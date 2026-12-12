@@ -118,15 +118,56 @@ export async function deleteContact(id: string): Promise<ActionResult> {
 }
 
 /** Mise à jour inline d'un seul champ (statut, catégorie…). */
-export async function setContactField(id: string, field: "status" | "jobCategory" | "approachChannel" | "approachedBy" | "campaign", value: string): Promise<ActionResult> {
+const SHEET_FIELDS = ["status", "jobCategory", "approachChannel", "approachedBy", "campaign", "firstName", "lastName", "title", "email", "phone", "phone2", "linkedinUrl", "country", "city", "notes"] as const;
+export type SheetField = (typeof SHEET_FIELDS)[number];
+const MAXLEN: Partial<Record<SheetField, number>> = { firstName: 120, lastName: 120, title: 200, email: 200, phone: 60, phone2: 60, linkedinUrl: 300, country: 80, city: 80, campaign: 120, notes: 20000, approachedBy: 4 };
+
+/** Modification d'un champ depuis la liste ou le bandeau contact (recalcule le texte de recherche si besoin). */
+export async function setContactField(id: string, field: SheetField, value: string): Promise<ActionResult> {
+  if (!SHEET_FIELDS.includes(field)) return { ok: false, error: "Champ inconnu" };
   const me = await getMe();
-  await getDb().$transaction(async (tx) => {
-    const before = await tx.contact.findUnique({ where: { id }, select: { [field]: true } });
-    await tx.contact.update({ where: { id }, data: { [field]: value, version: { increment: 1 } } });
-    await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before, after: { [field]: value } });
-  });
-  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`);
+  const v = field === "notes" ? value.slice(0, 20000) : value.trim().slice(0, MAXLEN[field] ?? 60);
+  let accountId = "";
+  try {
+    await getDb().$transaction(async (tx) => {
+      const before = await tx.contact.findFirst({ where: { id, deletedAt: null }, select: { accountId: true, status: true, jobCategory: true, approachChannel: true, approachedBy: true, campaign: true, firstName: true, lastName: true, title: true, email: true, phone: true, phone2: true, linkedinUrl: true, country: true, city: true, notes: true } });
+      if (!before) throw new Error("Contact introuvable");
+      accountId = before.accountId;
+      const data: Record<string, unknown> = { [field]: v, version: { increment: 1 } };
+      if (["firstName", "lastName", "email", "title", "city"].includes(field)) data.searchText = await searchTextFor({ ...before, [field]: v }, before.accountId);
+      await tx.contact.update({ where: { id }, data });
+      await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { [field]: before[field] }, after: { [field]: v } });
+    });
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Erreur" }; }
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`); if (accountId) revalidatePath(`/comptes/${accountId}`);
   return { ok: true, id };
+}
+
+/** Coche / décoche un événement (salon) pour un contact. */
+export async function toggleContactEvent(id: string, eventId: string, on: boolean): Promise<ActionResult> {
+  const me = await getMe();
+  try {
+    await getDb().$transaction(async (tx) => {
+      const c = await tx.contact.findFirst({ where: { id, deletedAt: null }, select: { accountId: true } });
+      if (!c) throw new Error("Contact introuvable");
+      const ev = await tx.event.findUnique({ where: { id: eventId }, select: { id: true } });
+      if (!ev) throw new Error("Événement introuvable");
+      if (on) await tx.contactEvent.upsert({ where: { contactId_eventId: { contactId: id, eventId } }, create: { contactId: id, eventId }, update: {} });
+      else await tx.contactEvent.deleteMany({ where: { contactId: id, eventId } });
+      await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { event: eventId, on: !on }, after: { event: eventId, on } });
+    });
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Erreur" }; }
+  revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`); revalidatePath("/events");
+  return { ok: true, id };
+}
+
+/** Suppression logique depuis le bandeau (sans redirection). */
+export async function deleteContactInline(id: string): Promise<ActionResult> {
+  const me = await getMe();
+  const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
+  await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
+  revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`); revalidatePath("/");
+  return { ok: true, id: c.accountId };
 }
 
 /** Organigramme : « rapporte à » (manager du même compte, sans cycle) ; null = détacher. */

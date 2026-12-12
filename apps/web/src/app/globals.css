@@ -178,4 +178,30 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .otsh { @apply flex w-[170px] shrink-0 items-center gap-1.5 pt-1 text-xs font-semibold text-[var(--navy)]; }
   .otsl { @apply flex min-w-0 flex-1 flex-wrap gap-1.5; }
   .orgmore { @apply border-0 bg-transparent p-0.5 text-left text-[11px] text-[var(--muted)] hover:text-[var(--navy)]; }
+
+  /* Bandeau contact (fiche latérale) */
+  .scrim { @apply fixed inset-0 z-[60] bg-[rgba(15,36,64,.35)]; }
+  .drawer { @apply fixed bottom-0 right-0 top-0 z-[61] flex w-[min(480px,100%)] flex-col bg-white; box-shadow: -10px 0 40px rgba(15, 36, 64, .2); }
+  .drawer > header { @apply flex items-start gap-2.5 border-b border-[var(--line)] px-5 py-4; }
+  .drawer > header h3 { @apply flex flex-wrap items-center gap-2 text-[17px] font-semibold text-[var(--navy)]; }
+  .drawer > header .sub { @apply mt-0.5 text-[12.5px] text-[var(--muted)]; }
+  .drawer .body { @apply flex-1 overflow-auto px-5 py-4; }
+  .xclose { @apply inline-flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-white text-[20px] leading-none text-[var(--ink)] hover:border-[var(--navy)] hover:bg-[#f4f6f9]; }
+  .avatar { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--blue-soft)] text-[13px] font-semibold text-[var(--navy)]; }
+  .sect { @apply mb-2.5 mt-[18px] flex items-center gap-2 text-xs font-semibold text-[var(--navy)]; }
+  .fields.tight { @apply mt-0; grid-template-columns: 1fr 1fr; }
+  .fld .input { @apply text-[12.5px]; }
+  .fein { @apply flex items-center gap-1; }
+  .fein .input { @apply flex-1; }
+  .feb { @apply inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[7px] border border-[var(--line)] bg-white p-0 text-[13px] text-[var(--green-dark)] hover:border-[var(--green-dark)] disabled:cursor-not-allowed disabled:bg-[#f4f6f9] disabled:text-[#c3ccd8] disabled:hover:border-[var(--line)]; }
+  .feb.wrong { @apply text-[#c9d4e2] hover:border-[#f6cfcd] hover:bg-[#fdf0ef] hover:text-[#e07b77]; }
+  .feb.wrong.on { @apply border-[#f6cfcd] bg-[#fdf0ef] text-[#e07b77]; }
+  .ntcta { @apply mt-3 flex items-center gap-3 rounded-xl bg-[var(--navy)] px-4 py-3 text-white; }
+  .ntcta .t { @apply text-[13px] font-medium; }
+  .ntcta .d { @apply text-[11.5px] opacity-75; }
+  .ntcta button { @apply ml-auto shrink-0 rounded-lg bg-[var(--green)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--navy)] hover:bg-[#5fd0a5] disabled:cursor-not-allowed disabled:opacity-60; }
+  .quick { @apply mt-3 flex flex-wrap gap-2; }
+  .quick a, .quick button { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--navy)] hover:border-[var(--navy)]; }
+  .evchip { @apply inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2 py-0.5 text-[11.5px] text-[var(--ink)] hover:border-[var(--navy)]; }
+  .evchip.on { @apply border-[var(--amber)] bg-[var(--amber-soft)] text-[#9a6614]; }
 }

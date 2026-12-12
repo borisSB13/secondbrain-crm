@@ -1,4 +1,5 @@
 "use client";
+import { openContact } from "@/components/openContact";
 import { useMemo, useState, useTransition, useDeferredValue } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,7 +96,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
         <Link href={`/contacts?me=${me}`} className="hidden" />
       </div>
       {error && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Chargement impossible : {String(error.message)}</p>}
-      <VirtualTable rows={filtered} columns={columns} rowKey={(r) => r.id} onRowClick={(r) => router.push(`/contacts/${r.id}`)} />
+      <VirtualTable rows={filtered} columns={columns} rowKey={(r) => r.id} onRowClick={(r) => openContact(r.id)} />
       <p className="text-xs text-zinc-400">Trié par dernier contact. Aujourd'hui : {fmtDate(todayISO())}.</p>
     </div>
   );

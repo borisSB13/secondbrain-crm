@@ -24,7 +24,7 @@ export function AiFooter({ r }: { r: SummaryRecord }) {
  * Bloc « Résumé IA » d'une fiche contact ou compte : génération / mise à jour, fraîcheur,
  * sections repliables. `enabled` = fournisseur IA configuré (sinon seul l'existant s'affiche).
  */
-export default function AiSummary({ kind, entityId, title, record, newSince, enabled, hint }: { kind: SummaryKind; entityId: string; title: string; record: SummaryRecord | null; newSince: number; enabled: boolean; hint: string }) {
+export default function AiSummary({ kind, entityId, title, record, newSince, enabled, hint, onChange }: { kind: SummaryKind; entityId: string; title: string; record: SummaryRecord | null; newSince: number; enabled: boolean; hint: string; onChange?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export default function AiSummary({ kind, entityId, title, record, newSince, ena
   const gen = () => start(async () => {
     setError("");
     const r = await generateSummary(kind, entityId);
-    if (!r.ok) setError(r.error); else router.refresh();
+    if (!r.ok) setError(r.error); else { router.refresh(); onChange?.(); }
   });
   return (
     <section className="card border-violet-100 bg-violet-50/30" aria-label={title}>

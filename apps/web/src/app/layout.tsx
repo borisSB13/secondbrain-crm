@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Nav from "@/components/Nav";
+import ContactDrawer from "@/components/ContactDrawer";
 import { currentUser } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { ensureUsersFromEnv } from "@/lib/users";
@@ -23,6 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen antialiased">
         <Nav me={me} users={users} />
         <main className="mx-auto max-w-[1500px] px-5 py-4">{children}</main>
+        <ContactDrawer />
       </body>
     </html>
   );
