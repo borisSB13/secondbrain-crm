@@ -14,6 +14,7 @@ import type { HistoryIx, HistoryNote, HistoryEvent } from "./history";
 import NoteEditor, { type NoteInitial } from "./NoteEditor";
 import NoteItem, { isNote } from "./NoteItem";
 import EnrichButton from "./EnrichButton";
+import { enrichBlockReason } from "@/lib/enrichRules";
 import type { EnrichMeta } from "@/app/actions/enrich";
 import type { NoteDraftData } from "@/app/actions/notes";
 
@@ -319,11 +320,11 @@ function Fields({ sheet, onChange, flash }: { sheet: Sheet; onChange: () => void
         </div>
       </div>
       <Txt label="Email" field="email" value={c.email} type="email" onSave={save} extra={<>
-        <EnrichButton contactId={c.id} kind="em" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} blocked={wrongEmail ? "Email signalé faux : recherche FullEnrich bloquée (retirez le signalement pour relancer)" : undefined} onResult={(m) => { flash(m, 8000); onChange(); }} />
+        <EnrichButton contactId={c.id} kind="em" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} blocked={enrichBlockReason(c, "em") ?? undefined} onResult={(m) => { flash(m, 8000); onChange(); }} />
         {c.email && <button type="button" className={`feb wrong ${wrongEmail ? "on" : ""}`} title={wrongEmail ? "Annuler le signalement « wrong email »" : "Wrong email : signaler cet email comme faux"} aria-label="Signaler l'email comme faux" onClick={async () => { await flagBad(c.id, "email", c.email, !wrongEmail); onChange(); }}>✕</button>}
       </>} />
       <Txt label="Téléphone" field="phone" value={c.phone} onSave={save} extra={<>
-        <EnrichButton contactId={c.id} kind="te" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} onResult={(m) => { flash(m, 8000); onChange(); }} />
+        <EnrichButton contactId={c.id} kind="te" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} blocked={enrichBlockReason(c, "te") ?? undefined} onResult={(m) => { flash(m, 8000); onChange(); }} />
         {c.phone && <button type="button" className={`feb wrong ${wrongPhone ? "on" : ""}`} title={wrongPhone ? "Annuler le signalement" : "Signaler un mauvais numéro"} aria-label={wrongPhone ? "Annuler le signalement du numéro" : "Signaler le numéro comme faux"} onClick={async () => { await flagBad(c.id, "phone", c.phone, !wrongPhone); onChange(); }}>✕</button>}
       </>} />
       {(c.badEmails.length > 0 || c.badPhones.length > 0) && <div className="fld wide text-xs text-[var(--red)]">{c.badEmails.length > 0 && <div>✉✕ Wrong email : {c.badEmails.join(", ")} · recherche FullEnrich bloquée</div>}{c.badPhones.length > 0 && <div>☎✕ Numéro{c.badPhones.length > 1 ? "s" : ""} signalé{c.badPhones.length > 1 ? "s" : ""} faux : {c.badPhones.join(", ")}</div>}</div>}

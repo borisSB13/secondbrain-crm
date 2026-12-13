@@ -10,7 +10,7 @@ const COST: Record<EnrichKind, string> = { em: "≈ 1 crédit si trouvé", te: "
 
 /**
  * Étincelle ✦ FullEnrich à côté d'un champ Email / Téléphone : lance la recherche, suit son avancement (toutes les 6 s)
- * et affiche le résultat. Le champ est rempli automatiquement s'il est vide (voir enrichPoll).
+ * et affiche le résultat. Le champ est rempli automatiquement (la recherche n'est possible que s'il est vide, voir enrichBlockReason).
  */
 export default function EnrichButton({ contactId, kind, meta, enabled, blocked, onResult }: { contactId: string; kind: EnrichKind; meta: EnrichMeta; enabled: boolean; blocked?: string; onResult: (msg: string, ok: boolean) => void }) {
   const cur = meta[kind];
@@ -23,7 +23,7 @@ export default function EnrichButton({ contactId, kind, meta, enabled, blocked, 
     if (!r.ok) { setBusy(false); onResult(r.error, false); return; }
     if (r.state === "pending") { if (++n.current >= POLL_MAX) { setBusy(false); onResult("FullEnrich : résultat toujours en attente, réessayez plus tard.", false); return; } timer.current = window.setTimeout(() => void poll(), POLL_MS); return; }
     setBusy(false);
-    if (r.state === "found") onResult(`FullEnrich : ${r.value}${r.written ? " ✓ enregistré" : " (champ déjà renseigné, valeur non écrasée)"}${r.detail ? ` · ${r.detail}` : ""}`, true);
+    if (r.state === "found") onResult(`FullEnrich : ${r.value}${r.written ? " ✓ enregistré" : ""}`, true);
     else onResult(`FullEnrich : aucun résultat pour ${LABEL[kind]} (0 crédit).`, false);
   };
   // Reprise d'une recherche lancée plus tôt (fiche rouverte pendant l'attente).

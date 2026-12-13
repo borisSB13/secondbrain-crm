@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
 import { feEnabled, feStart, feResult, fePick, companyDomain, FeError, type EnrichKind } from "@/lib/fullenrich";
+import { enrichBlockReason } from "@/lib/enrichRules";
 
 /**
  * Enrichissement FullEnrich d'un contact (email pro ou mobile), lancé avec l'étincelle ✦ du bandeau contact.
@@ -11,7 +12,8 @@ import { feEnabled, feStart, feResult, fePick, companyDomain, FeError, type Enri
  * Un email signalé faux bloque la recherche d'email (pour ne pas repayer de crédits).
  */
 export type EnrichMeta = Partial<Record<EnrichKind, { st: "pending" | "found" | "none" | "err" | "badrepeat"; id?: string; at?: string; v?: string; d?: string; cost?: number; by?: string; err?: string }>>;
-export type EnrichResult = { ok: true; state: "pending" | "found" | "none"; value?: string; written?: boolean; detail?: string } | { ok: false; error: string };
+export type EnrichResult = { ok: true; state: "pending" | "found" | "none"; value?: string; written?: boolean } | { ok: false; error: string };
+
 
 const meta = (m: unknown): EnrichMeta => (m && typeof m === "object" ? (m as EnrichMeta) : {});
 const LABEL: Record<EnrichKind, string> = { em: "email", te: "mobile" };
@@ -23,10 +25,11 @@ export async function enrichContact(contactId: string, kind: EnrichKind): Promis
   const c = await db.contact.findUnique({ where: { id: contactId }, include: { account: { select: { name: true } } } });
   if (!c || c.deletedAt) return { ok: false, error: "Contact introuvable" };
   if (!c.firstName.trim() || !c.lastName.trim()) return { ok: false, error: "Prénom et nom requis pour FullEnrich." };
-  if (kind === "em" && c.email && c.badEmails.includes(c.email)) return { ok: false, error: "Email signalé faux : recherche bloquée pour ne pas repayer de crédits. Retirez le signalement pour relancer." };
   const m = meta(c.enrichMeta);
   const cur = m[kind];
   if (cur?.st === "pending" && cur.id) return enrichPoll(contactId, kind);
+  const blocked = enrichBlockReason(c, kind);
+  if (blocked) return { ok: false, error: blocked };
   // Domaine : email du contact, sinon domaine le plus fréquent chez ses collègues du compte.
   let domain = companyDomain(c.email);
   if (!domain) {
@@ -58,7 +61,7 @@ export async function enrichPoll(contactId: string, kind: EnrichKind): Promise<E
   const c = await db.contact.findUnique({ where: { id: contactId } });
   if (!c) return { ok: false, error: "Contact introuvable" };
   const m = meta(c.enrichMeta); const cur = m[kind];
-  if (!cur || cur.st !== "pending" || !cur.id) return cur?.st === "found" ? { ok: true, state: "found", value: cur.v, detail: cur.d } : cur?.st === "none" ? { ok: true, state: "none" } : { ok: false, error: "Aucune recherche en cours" };
+  if (!cur || cur.st !== "pending" || !cur.id) return cur?.st === "found" ? { ok: true, state: "found", value: cur.v } : cur?.st === "none" ? { ok: true, state: "none" } : { ok: false, error: "Aucune recherche en cours" };
   try {
     const r = await feResult(cur.id);
     if (!r.ready) return { ok: true, state: "pending" };
@@ -69,16 +72,16 @@ export async function enrichPoll(contactId: string, kind: EnrichKind): Promise<E
     if (!pick) { await db.contact.update({ where: { id: contactId }, data: { enrichMeta: { ...m, [kind]: { st: "none", at, id: cur.id, by: me, cost: res.cost?.credits ?? 0 } } } }); revalidate(contactId); return { ok: true, state: "none" }; }
     const field = kind === "em" ? "email" : "phone";
     const current = kind === "em" ? c.email : c.phone;
-    const write = !current.trim() || (kind === "te" && !c.phone2.trim() && current.trim() !== pick.value);
-    const target = !current.trim() ? field : kind === "te" ? "phone2" : null;
+    // On n'écrit que dans un champ vide : jamais d'écrasement, jamais de « tél. secondaire » en douce.
+    const write = !current.trim();
     const data: Record<string, unknown> = { enrichMeta: { ...m, [kind]: { st: "found", at, id: cur.id, v: pick.value, d: pick.detail, by: me, cost: res.cost?.credits ?? 0 } } };
-    if (write && target) data[target] = pick.value;
+    if (write) data[field] = pick.value;
     await db.$transaction(async (tx) => {
       await tx.contact.update({ where: { id: contactId }, data: { ...data, version: { increment: 1 } } });
-      await audit(tx, { userCode: me, entity: "contact", entityId: contactId, action: "update", before: { [field]: current }, after: { ...(write && target ? { [target]: pick.value } : {}), fullenrich: pick } });
+      await audit(tx, { userCode: me, entity: "contact", entityId: contactId, action: "update", before: { [field]: current }, after: { ...(write ? { [field]: pick.value } : {}), fullenrich: pick } });
     });
     revalidate(contactId);
-    return { ok: true, state: "found", value: pick.value, written: write && !!target, detail: target === "phone2" ? "écrit en tél. secondaire" : pick.detail };
+    return { ok: true, state: "found", value: pick.value, written: write };
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "FullEnrich injoignable" }; }
 }
 
