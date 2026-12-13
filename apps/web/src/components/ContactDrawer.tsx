@@ -144,10 +144,6 @@ export default function ContactDrawer() {
           })()}
           {sheet && c && !note && (
             <>
-              <div className="ntcta">
-                <div><div className="t">Préparer un call ou un RDV</div><div className="d">{sheet.drafts.some((d) => !d.interactionId) ? "Un brouillon de note est en cours pour ce contact." : "Note de RDV avec le brief « Contexte » du compte et du contact."}</div></div>
-                <button type="button" onClick={() => setNote({ ixId: null })}>{sheet.drafts.some((d) => !d.interactionId) ? "Reprendre le brouillon →" : "Nouvelle note →"}</button>
-              </div>
               <div className="quick">
                 {c.email && <a href={`mailto:${c.email}`}>✉ {c.email}</a>}
                 {c.phone && <a href={`tel:${c.phone.replace(/\s+/g, "")}`}>☎ {c.phone}</a>}
@@ -157,7 +153,7 @@ export default function ContactDrawer() {
                 <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={sheet.ai.record} newSince={sheet.ai.newSince} enabled={sheet.ai.enabled} hint="Synthèse de l'historique, des rencontres et des notes de RDV de ce contact." onChange={reload} />
               </div>
               <div className="sect">Nouvelle interaction</div>
-              <NewForm contactId={c.id} users={sheet.cfg.users} me={sheet.me} textRef={newRef} onDone={reload} />
+              <NewForm contactId={c.id} users={sheet.cfg.users} me={sheet.me} textRef={newRef} draft={sheet.drafts.some((d) => !d.interactionId)} onDone={reload} onRdv={() => { setNote({ ixId: null }); bodyRef.current?.scrollTo(0, 0); }} />
               <History sheet={sheet} onChange={reload} onEditNote={(ixId) => { setNote({ ixId }); bodyRef.current?.scrollTo(0, 0); }} />
               <div className="sect">Fiche</div>
               <Fields sheet={sheet} onChange={reload} flash={flash} />
@@ -181,7 +177,8 @@ function StatusSelect({ value, list, onChange }: { value: string; list: ValueIte
   return <select className={`ps ${it?.color ?? "s-grey"}`} style={{ width: "auto", maxWidth: 220 }} value={value} aria-label="Statut du contact" onChange={(e) => onChange(e.target.value)}>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
 }
 
-function NewForm({ contactId, users, me, textRef, onDone }: { contactId: string; users: { code: string; name: string }[]; me: string; textRef: React.RefObject<HTMLTextAreaElement | null>; onDone: () => void }) {
+/** Nouvelle interaction rapide (voice note, LinkedIn, email, call) ; le type « RDV » ouvre directement l'éditeur de compte rendu. */
+function NewForm({ contactId, users, me, textRef, draft, onDone, onRdv }: { contactId: string; users: { code: string; name: string }[]; me: string; textRef: React.RefObject<HTMLTextAreaElement | null>; draft: boolean; onDone: () => void; onRdv: () => void }) {
   const [type, setType] = useState("Voice note");
   const [date, setDate] = useState(todayISO());
   const [by, setBy] = useState(me);
@@ -194,7 +191,10 @@ function NewForm({ contactId, users, me, textRef, onDone }: { contactId: string;
   };
   return (
     <div className="ixform">
-      <div className="flex flex-wrap gap-1.5">{IX_NEW.map((t) => <button key={t} type="button" className={`chip ${type === t ? "on-navy" : ""}`} onClick={() => setType(t)}>{t}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {IX_NEW.map((t) => <button key={t} type="button" className={`chip ${type === t ? "on-navy" : ""}`} title={t === "RDV" ? "Compte rendu de RDV : ouvre l'éditeur de note" : undefined} onClick={() => (t === "RDV" ? onRdv() : setType(t))}>{t}{t === "RDV" && " →"}</button>)}
+        {draft && <button type="button" className="ixdraft" onClick={onRdv}>Brouillon de CR en cours · Reprendre</button>}
+      </div>
       <div className="row2">
         <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
         <select className="input" aria-label="Par" value={by} onChange={(e) => setBy(e.target.value)}>{users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}</select>

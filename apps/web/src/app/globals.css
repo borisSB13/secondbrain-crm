@@ -203,10 +203,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .feb .spin { @apply inline-block h-3 w-3 animate-spin rounded-full border-2 border-[var(--green-dark)] border-t-transparent; }
   .feb.wrong { @apply text-[#c9d4e2] hover:border-[#f6cfcd] hover:bg-[#fdf0ef] hover:text-[#e07b77]; }
   .feb.wrong.on { @apply border-[#f6cfcd] bg-[#fdf0ef] text-[#e07b77]; }
-  .ntcta { @apply mt-3 flex items-center gap-3 rounded-xl bg-[var(--navy)] px-4 py-3 text-white; }
-  .ntcta .t { @apply text-[13px] font-medium; }
-  .ntcta .d { @apply text-[11.5px] opacity-75; }
-  .ntcta button { @apply ml-auto shrink-0 rounded-lg bg-[var(--green)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--navy)] hover:bg-[#5fd0a5] disabled:cursor-not-allowed disabled:opacity-60; }
+  .ixdraft { @apply ml-auto text-[11.5px] font-medium text-[var(--green-dark)] underline decoration-dotted underline-offset-2 hover:text-[var(--navy)]; }
   .quick { @apply mt-3 flex flex-wrap gap-2; }
   .quick a, .quick button { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--navy)] hover:border-[var(--navy)]; }
   .evchip { @apply inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2 py-0.5 text-[11.5px] text-[var(--ink)] hover:border-[var(--navy)]; }

@@ -14,7 +14,8 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   await page.goto(`/contacts?c=${main.id}`);
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("heading", { name: new RegExp(main.ln) })).toBeVisible();
-  await drawer.getByRole("button", { name: "Nouvelle note →" }).click();
+  // Plus de bloc dédié : le type « RDV » de « Nouvelle interaction » ouvre l'éditeur de compte rendu.
+  await drawer.getByRole("button", { name: "RDV →" }).click();
   const editor = drawer.getByTestId("note-editor");
   await expect(editor).toBeVisible();
   await expect(drawer).toHaveClass(/wide/);
@@ -44,9 +45,9 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   await content.getByRole("checkbox").nth(1).check();
   await expect(editor.getByTestId("note-save-state")).toHaveText(/Brouillon enregistré à \d{2}:\d{2}/, { timeout: 10_000 });
 
-  // Retour à la fiche : le bandeau propose de reprendre le brouillon, et l'éditeur revient avec le contenu.
+  // Retour à la fiche : le formulaire signale le brouillon en cours, et l'éditeur revient avec le contenu.
   await editor.getByRole("button", { name: "← Retour à la fiche" }).click();
-  await drawer.getByRole("button", { name: "Reprendre le brouillon →" }).click();
+  await drawer.getByRole("button", { name: "Brouillon de CR en cours · Reprendre" }).click();
   await expect(editor.getByRole("textbox", { name: "Titre" })).toHaveValue(`Note ${marker}`);
   await expect(editor.locator("h2", { hasText: "Compte rendu" })).toBeVisible();
   await expect(editor.locator("strong", { hasText: "important" })).toBeVisible();
@@ -59,7 +60,8 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   const item = drawer.getByTestId("note-item").filter({ hasText: `Note ${marker}` });
   await expect(item).toBeVisible();
   await expect(item.getByText("Note de RDV")).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Nouvelle note →" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Brouillon de CR en cours · Reprendre" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "RDV →" })).toBeVisible();
   // Lecture en pop-up (les comptes rendus sont longs) : titres, gras, cases à cocher modifiables.
   await item.getByRole("button", { name: /Ouvrir la note/ }).click();
   const modal = page.locator(".modal.notemodal");
