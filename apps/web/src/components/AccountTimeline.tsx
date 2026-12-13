@@ -1,11 +1,12 @@
 "use client";
+import { mdPlain } from "@sbcrm/core";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fmtDate, ownerName, todayISO } from "@/lib/format";
 import { createInteraction, updateInteraction, deleteInteraction } from "@/app/actions/interactions";
 
-export type TlIx = { id: string; version: number; date: string; type: string; text: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; title: string; isPrimary: boolean }[] };
+export type TlIx = { id: string; version: number; date: string; type: string; text: string; title?: string; body?: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; title: string; isPrimary: boolean }[] };
 export type TlNote = { pageKey: string; date: string; title: string; url: string; contacts: { id: string; name: string }[]; partner?: string };
 export type TlContact = { id: string; name: string };
 const IX_NEW = ["Voice note", "LinkedIn", "Email", "Call", "RDV"];
@@ -50,14 +51,18 @@ export default function AccountTimeline({ accountId, interactions, notes, contac
             return (
               <li key={ix.id}>
                 <div className="when">
-                  <span>{fmtDate(ix.date)}</span><span className="pill pill-navy">{ix.type}</span>{ix.authorCode && <span>{ownerName(ix.authorCode)}</span>}
+                  <span>{fmtDate(ix.date)}</span>{ix.body || ix.title ? <span className="pill pill-ok">Note de RDV</span> : <span className="pill pill-navy">{ix.type}</span>}{ix.authorCode && <span>{ownerName(ix.authorCode)}</span>}
                   {ix.notionUrl && <a href={ix.notionUrl} target="_blank" rel="noreferrer" title="Note Notion" className="text-[var(--navy)]"><NIcon /></a>}
                   {ix.source === "granola" && <span className="pill pill-navy">Granola</span>}
-                  <button type="button" className="x" title="Modifier" aria-label="Modifier l'interaction" onClick={() => setEditing(ix.id)}>✎</button>
+                  {ix.body || ix.title
+                    ? <button type="button" className="x" title="Ouvrir la note" aria-label="Ouvrir la note" onClick={() => { if (primary) window.dispatchEvent(new CustomEvent("sb:open-contact", { detail: { id: primary.id, note: ix.id } })); }}>✎</button>
+                    : <button type="button" className="x" title="Modifier" aria-label="Modifier l'interaction" onClick={() => setEditing(ix.id)}>✎</button>}
                   <button type="button" className="x ml-1.5" title="Supprimer" aria-label="Supprimer l'interaction" disabled={pending} onClick={() => remove(ix)}>×</button>
                 </div>
                 {primary && <div><Link className="who" href={`/contacts/${primary.id}`}>{primary.name}</Link>{others.map((p) => <span key={p.id}>, <Link className="who" href={`/contacts/${p.id}`}>{p.name}</Link></span>)}{primary.title && !others.length && <span className="muted"> · {primary.title}</span>}</div>}
-                {ix.text && <div className="what whitespace-pre-wrap">{ix.text}</div>}
+                {ix.body || ix.title
+                  ? <div className="what"><b className="text-[var(--navy)]">{ix.title || ix.text}</b>{ix.body && <div className="noteprev">{mdPlain(ix.body, 220)}</div>}{primary && <Link className="link text-xs" href={`/contacts/${primary.id}#ix-${ix.id}`}>Ouvrir la note</Link>}</div>
+                  : ix.text && <div className="what whitespace-pre-wrap">{ix.text}</div>}
                 {ix.secondMeetingDate && <div className="mt-1"><span className="pill pill-ok">📅 RDV obtenu en 2 temps · {fmtDate(ix.secondMeetingDate)}</span></div>}
               </li>
             );

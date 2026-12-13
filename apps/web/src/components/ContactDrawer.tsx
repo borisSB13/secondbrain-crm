@@ -11,6 +11,9 @@ import AiSummary from "./AiSummary";
 import CallListButton from "./CallListButton";
 import InteractionForm, { type Colleague, type IxValues } from "./InteractionForm";
 import type { HistoryIx, HistoryNote, HistoryEvent } from "./ContactHistory";
+import NoteEditor, { type NoteInitial } from "./NoteEditor";
+import NoteItem, { isNote } from "./NoteItem";
+import type { NoteDraftData } from "@/app/actions/notes";
 
 type SheetContact = {
   id: string; version: number; accountId: string; accountName: string; firstName: string; lastName: string; title: string; email: string; phone: string; phone2: string; linkedinUrl: string;
@@ -21,8 +24,10 @@ type SheetMail = { key: string; threadId: string; date: string; dir: string; by:
 type Sheet = {
   contact: SheetContact; interactions: HistoryIx[]; notes: HistoryNote[]; mails: SheetMail[]; events: HistoryEvent[]; colleagues: (Colleague & { managerId: string | null })[];
   cfg: { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[]; types: string[]; typeColors: Record<string, string> };
-  me: string; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean };
+  me: string; drafts: NoteDraftData[]; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean };
 };
+/** Mode « note de RDV » du bandeau : nouvelle note (ixId null) ou modification d'une note existante. */
+type NoteMode = { ixId: string | null };
 
 const IX_NEW = ["Voice note", "LinkedIn", "Email", "Call", "RDV"];
 const OUTCOME_LABEL: Record<string, string> = { rdv: "RDV fixé", disc: "Discussion", int: "Intéressé", nr: "Pas de réponse", cb: "Rappeler", no: "Pas intéressé", bad: "Mauvais numéro" };
@@ -49,19 +54,20 @@ export default function ContactDrawer() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [focusNew, setFocusNew] = useState(false);
+  const [note, setNote] = useState<NoteMode | null>(null);
   const router = useRouter();
   const pathname = usePathname();
   const firstPath = useRef(pathname);
   const bodyRef = useRef<HTMLDivElement>(null);
   const newRef = useRef<HTMLTextAreaElement>(null);
 
-  const open = useCallback((cid: string, fn = false) => { setParam(cid, true); setId(cid); setFocusNew(fn); }, []);
-  const close = useCallback(() => { setParam(null, false); setId(null); setSheet(null); setErr(""); }, []);
+  const open = useCallback((cid: string, fn = false, n: NoteMode | null = null) => { setParam(cid, true); setId(cid); setFocusNew(fn); setNote(n); }, []);
+  const close = useCallback(() => { setParam(null, false); setId(null); setSheet(null); setErr(""); setNote(null); }, []);
 
   useEffect(() => { setId(readParam()); }, []);
   useEffect(() => {
     const onPop = () => setId(readParam());
-    const onOpen = (e: Event) => { const d = (e as CustomEvent<{ id: string; focusNew?: boolean }>).detail; if (d?.id) open(d.id, !!d.focusNew); };
+    const onOpen = (e: Event) => { const d = (e as CustomEvent<{ id: string; focusNew?: boolean; note?: string }>).detail; if (d?.id) open(d.id, !!d.focusNew, d.note === undefined ? null : { ixId: d.note === "new" ? null : d.note }); };
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -70,12 +76,12 @@ export default function ContactDrawer() {
       if (!m || m[1] === "nouveau") return;
       e.preventDefault(); e.stopPropagation(); open(m[1], !!m[2]);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !note) close(); };
     window.addEventListener("popstate", onPop); window.addEventListener("sb:open-contact", onOpen); document.addEventListener("click", onClick, true); document.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("sb:open-contact", onOpen); document.removeEventListener("click", onClick, true); document.removeEventListener("keydown", onKey); };
-  }, [open, close]);
+  }, [open, close, note]);
   // Changement de page (navigation Next) : le bandeau se ferme.
-  useEffect(() => { if (firstPath.current !== pathname) { firstPath.current = pathname; setId(null); setSheet(null); } }, [pathname]);
+  useEffect(() => { if (firstPath.current !== pathname) { firstPath.current = pathname; setId(null); setSheet(null); setNote(null); } }, [pathname]);
   useEffect(() => { document.body.style.overflow = id ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [id]);
 
   const load = useCallback(async (cid: string, silent = false) => {
@@ -99,7 +105,7 @@ export default function ContactDrawer() {
   return (
     <>
       <div className="scrim" onClick={close} data-testid="scrim" />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={c ? `Contact ${name}` : "Contact"}>
+      <aside className={`drawer ${note ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={c ? `Contact ${name}` : "Contact"}>
         <header>
           {c && <span className="avatar" aria-hidden="true">{initials(c.firstName, c.lastName)}</span>}
           <div className="min-w-0 flex-1">
@@ -125,11 +131,19 @@ export default function ContactDrawer() {
           <button type="button" className="xclose" onClick={close} aria-label="Fermer">×</button>
         </header>
         <div className="body" ref={bodyRef}>
-          {sheet && c && (
+          {sheet && c && note && (() => {
+            const ix = note.ixId ? sheet.interactions.find((i) => i.id === note.ixId) : undefined;
+            const initial: NoteInitial = ix
+              ? { interactionId: ix.id, title: ix.title, date: ix.date, participantIds: ix.participants.filter((p) => p.id !== c.id).map((p) => p.id), body: ix.body, brief: ix.brief, withBrief: !!ix.brief }
+              : { interactionId: null, title: "", date: todayISO(), participantIds: [], body: "", brief: "", withBrief: true };
+            const draft = sheet.drafts.find((d) => d.interactionId === (ix?.id ?? null)) ?? null;
+            return <NoteEditor key={note.ixId ?? "new"} contactId={c.id} contactName={name} colleagues={colleagues(sheet)} initial={initial} draft={draft} aiEnabled={sheet.ai.enabled} onClose={() => { setNote(null); reload(); }} onSaved={() => { setNote(null); flash("Note enregistrée ✓"); reload(); }} />;
+          })()}
+          {sheet && c && !note && (
             <>
               <div className="ntcta">
-                <div><div className="t">Préparer un call ou un RDV</div><div className="d">Crée une fiche Notion pré-remplie avec le contexte du compte et du contact.</div></div>
-                <button type="button" disabled title="Disponible avec l'intégration Notion (à venir)">Créer la fiche →</button>
+                <div><div className="t">Préparer un call ou un RDV</div><div className="d">{sheet.drafts.some((d) => !d.interactionId) ? "Un brouillon de note est en cours pour ce contact." : "Note de RDV avec le brief « Contexte » du compte et du contact."}</div></div>
+                <button type="button" onClick={() => setNote({ ixId: null })}>{sheet.drafts.some((d) => !d.interactionId) ? "Reprendre le brouillon →" : "Nouvelle note →"}</button>
               </div>
               <div className="quick">
                 {c.email && <a href={`mailto:${c.email}`}>✉ {c.email}</a>}
@@ -137,11 +151,11 @@ export default function ContactDrawer() {
                 {c.lastDate && <span className="muted self-center text-xs">Dernier contact {relDate(c.lastDate)}{c.lastSource && ` · ${c.lastSource}`}</span>}
               </div>
               <div className="mt-3">
-                <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={sheet.ai.record} newSince={sheet.ai.newSince} enabled={sheet.ai.enabled} hint="Synthèse de l'historique, des rencontres et des notes Notion de ce contact." onChange={reload} />
+                <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={sheet.ai.record} newSince={sheet.ai.newSince} enabled={sheet.ai.enabled} hint="Synthèse de l'historique, des rencontres et des notes de RDV de ce contact." onChange={reload} />
               </div>
               <div className="sect">Nouvelle interaction</div>
               <NewForm contactId={c.id} users={sheet.cfg.users} me={sheet.me} textRef={newRef} onDone={reload} />
-              <History sheet={sheet} onChange={reload} />
+              <History sheet={sheet} onChange={reload} onEditNote={(ixId) => { setNote({ ixId }); bodyRef.current?.scrollTo(0, 0); }} />
               <div className="sect">Fiche</div>
               <Fields sheet={sheet} onChange={reload} flash={flash} />
               <div className="mt-4 flex items-center justify-between gap-2">
@@ -155,6 +169,9 @@ export default function ContactDrawer() {
     </>
   );
 }
+
+/** Collègues du compte pour le sélecteur de participants (format attendu par NoteEditor). */
+function colleagues(sheet: Sheet): Colleague[] { return sheet.colleagues.map((x) => ({ id: x.id, firstName: x.firstName, lastName: x.lastName, title: x.title })); }
 
 function StatusSelect({ value, list, onChange }: { value: string; list: ValueItem[]; onChange: (v: string) => void }) {
   const it = list.find((v) => v.value === value);
@@ -188,7 +205,7 @@ function NewForm({ contactId, users, me, textRef, onDone }: { contactId: string;
 }
 
 type Filter = "all" | "crm" | "gmail" | "notion" | "event";
-function History({ sheet, onChange }: { sheet: Sheet; onChange: () => void }) {
+function History({ sheet, onChange, onEditNote }: { sheet: Sheet; onChange: () => void; onEditNote: (ixId: string) => void }) {
   const { contact: c, interactions, notes, mails, events, colleagues, cfg } = sheet;
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<string | null>(null);
@@ -210,12 +227,12 @@ function History({ sheet, onChange }: { sheet: Sheet; onChange: () => void }) {
     ...mails.map((mail) => ({ k: "mail" as const, date: mail.date, mail })),
     ...standalone.map((ev) => ({ k: "event" as const, date: metDate(ev), ev })),
   ];
-  const keep = (it: Item) => filter === "all" ? true : filter === "crm" ? it.k === "ix" && !isEv(it.ix) : filter === "gmail" ? it.k === "mail" : filter === "notion" ? it.k === "note" || (it.k === "ix" && !!it.ix.notionUrl) : it.k === "event" || (it.k === "ix" && isEv(it.ix));
+  const keep = (it: Item) => filter === "all" ? true : filter === "crm" ? it.k === "ix" && !isEv(it.ix) : filter === "gmail" ? it.k === "mail" : filter === "notion" ? it.k === "note" || (it.k === "ix" && (!!it.ix.notionUrl || isNote(it.ix))) : it.k === "event" || (it.k === "ix" && isEv(it.ix));
   const items = all.filter(keep).sort((a, b) => b.date.localeCompare(a.date));
-  const counts: Record<Filter, number> = { all: all.length, crm: interactions.filter((i) => !isEv(i)).length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl).length, event: standalone.length + interactions.filter(isEv).length };
+  const counts: Record<Filter, number> = { all: all.length, crm: interactions.filter((i) => !isEv(i)).length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl || isNote(i)).length, event: standalone.length + interactions.filter(isEv).length };
   const rdvDates = interactions.filter((i) => i.type === "RDV").map((i) => i.date);
   const toValues = (ix: HistoryIx): IxValues => ({ id: ix.id, version: ix.version, date: ix.date, type: ix.type, text: ix.text, notionUrl: ix.notionUrl, callOutcome: ix.callOutcome ?? "", secondMeetingDate: ix.secondMeetingDate ?? "", approved: ix.approved, participantIds: ix.participants.map((p) => p.id) });
-  const LABEL: Record<Filter, string> = { all: "Tout", crm: "CRM", gmail: "Gmail", notion: "Notion", event: "Event" };
+  const LABEL: Record<Filter, string> = { all: "Tout", crm: "CRM", gmail: "Gmail", notion: "Notes", event: "Event" };
   return (
     <>
       <div className="sect">Historique <span className="muted font-normal">{counts.all}</span></div>
@@ -224,6 +241,7 @@ function History({ sheet, onChange }: { sheet: Sheet; onChange: () => void }) {
         {items.map((it) => {
           if (it.k === "ix") {
             const ix = it.ix;
+            if (isNote(ix)) return <li key={ix.id}><NoteItem ix={ix} contactId={c.id} accountName={c.accountName} compact onEdit={() => onEditNote(ix.id)} onChange={onChange} onDelete={() => { if (confirm("Supprimer cette note ?")) start(async () => { await deleteInteraction(ix.id); onChange(); }); }} /></li>;
             if (editing === ix.id) return <li key={ix.id}><InteractionForm contactId={c.id} colleagues={colleagues} types={cfg.types} initial={toValues(ix)} onDone={() => { setEditing(null); onChange(); }} /></li>;
             const others = ix.participants.filter((p) => p.id !== c.id);
             const ev = eventOfIx.get(ix.id);
@@ -248,7 +266,7 @@ function History({ sheet, onChange }: { sheet: Sheet; onChange: () => void }) {
               </li>
             );
           }
-          if (it.k === "note") return <li key={it.note.pageKey}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-zinc-800 text-white">Notion</span></div><div className="what">{it.note.url ? <a className="link" href={it.note.url} target="_blank" rel="noreferrer">{it.note.title} ↗</a> : it.note.title}</div></li>;
+          if (it.k === "note") return <li key={it.note.pageKey}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-zinc-800 text-white">Note Notion</span></div><div className="what">{it.note.url ? <a className="link" href={it.note.url} target="_blank" rel="noreferrer">{it.note.title} ↗</a> : it.note.title}</div></li>;
           if (it.k === "mail") return <li key={it.mail.key}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-amber-500 text-white">Gmail</span><span className="ml-auto">{ownerName(it.mail.by)}</span></div><div className="what">{it.mail.dir === "out" ? "Email envoyé" : "Email reçu"} · {it.mail.n} message{it.mail.n > 1 ? "s" : ""} <a className="link ml-1 text-xs" href={`https://mail.google.com/mail/u/0/#all/${it.mail.threadId}`} target="_blank" rel="noreferrer">Ouvrir ↗</a></div></li>;
           return <li key={it.ev.eventId}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-orange-500 text-white">Événement</span><span className="font-medium text-[var(--navy)]">{it.ev.label}</span>{it.ev.met?.oc && <span className="pill pill-navy">{EV_OUTCOME[it.ev.met.oc] ?? it.ev.met.oc}</span>}<span className="ml-auto">{ownerName(it.ev.met?.by)}</span></div>{it.ev.met?.nt && <div className="what whitespace-pre-wrap">{it.ev.met.nt}</div>}</li>;
         })}

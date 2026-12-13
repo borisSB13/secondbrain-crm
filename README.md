@@ -155,6 +155,21 @@ Décisions techniques : Next.js 16 avec `cacheComponents: false` (toutes les pag
 - **Mode développement** : `AUTH_DEV_BYPASS=1` remplace la connexion par le sélecteur « moi = », uniquement quand l'hôte est `localhost` / `127.0.0.1`.
 - **Accès ouvert (provisoire)** : `AUTH_OPEN_ACCESS=1` fait de même quel que soit l'hôte : l'app est alors accessible à quiconque a l'URL (pastille « accès ouvert » dans l'en-tête). Le déploiement l'active tant que `AUTH_GOOGLE_ID` n'est pas fourni ; la variable GitHub `AUTH_OPEN_ACCESS` (`1` / `0`) force le choix.
 
+## Notes de RDV dans le CRM (remplacement de Notion, lot 1)
+
+Les notes de réunion vivent dans le CRM, dans le **panneau contact** (le bandeau de droite qui s'ouvre depuis les listes) : plus de page Notion à créer.
+
+- **Modèle** : une note est une interaction `RDV` avec `title`, `body` (Markdown) et `brief` (section « Contexte » générée par l'IA). Les interactions courtes (voice note, LinkedIn, email, call) ne changent pas. Une interaction est affichée comme note dès qu'elle a un titre ou un corps (`isNote`).
+- **Éditeur** (`NoteEditor`) : le bandeau s'élargit à 760 px, « ← Retour à la fiche » en tête. Titre, date, participants cochés parmi les collègues du compte (pas de champ type : une note est toujours un RDV), case « Brief Contexte » (prompt `nnBrief` existant, usage IA `note_context`, inséré en tête et repliable), barre d'outils Markdown (H2, H3, gras, italique, listes, tâches, citation), dictée vocale, aperçu. 
+- **Sauvegarde automatique** : chaque modification est envoyée au serveur 1,2 s après la dernière frappe, à la perte de focus et à la fermeture de l'onglet (`note_drafts`, une ligne par contact, utilisateur et note modifiée). L'état est affiché (« Brouillon enregistré à 14:32 »). Fermer le bandeau ne perd rien : le bouton du bandeau devient « Reprendre le brouillon → ». « Enregistrer la note » publie (création ou mise à jour de l'interaction, participants compris) et supprime le brouillon ; « Abandonner » le supprime après confirmation.
+- **Historique** (bandeau, fiche complète et fil du compte) : une note est repliée (titre, participants, aperçu de deux lignes) ou dépliée (Contexte repliable, Markdown rendu sans HTML brut, cases à cocher modifiables en place, Modifier, Exporter .md, Copier le lien vers `/contacts/<id>#ix-<note>`). Le filtre « Notion » devient « Notes » et compte les notes CRM, les notes Granola et les anciennes notes Notion (toujours affichées avec leur lien).
+- **Granola** : la synchronisation remplit désormais le titre et le corps de la note (résumé Granola) au lieu de créer une page Notion.
+- **IA** : les synthèses contact / compte, le brief salon et les suggestions lisent le corps des notes (texte brut, 3 500 caractères par note) en plus des interactions courtes.
+- **Markdown** : `packages/core/src/md.ts` (`mdParse`, `mdInline`, `mdPlain`, `mdToggleTask`, `mdExport`), testé dans `tests/md.test.ts` ; rendu par `components/Markdown.tsx`. Liens limités à `https`, `mailto` et `tel`.
+- **Tests** : `tests/e2e/notes.spec.ts` (brouillon automatique, reprise après fermeture, publication, cases à cocher, modification, visibilité chez le participant, suppression).
+
+Restent pour les lots suivants : import unique des anciennes pages Notion dans `body`, pipeline (table `deals`) à la place de la base Notion « Pipe ».
+
 ## Admin (étape (e), partie 2)
 
 Toutes les pages sont sous `/admin` (sidebar Données / Intégrations / Listes de valeurs / Réglages ; masqué sur mobile dans la navigation, mais utilisable). Les actions serveur sont dans `apps/web/src/app/actions/{admin,merge,integrations}.ts`, la logique pure (sans base) dans `packages/core/src/import.ts` et `merge.ts` (testés dans `tests/import-core.test.ts`).

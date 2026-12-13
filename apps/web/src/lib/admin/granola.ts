@@ -92,11 +92,11 @@ export async function attachMeeting(me: string, m: { id: string; title: string; 
     const sameDay = contactIds.length ? await tx.interaction.findMany({ where: { deletedAt: null, accountId: m.accountId, date, source: "manual", granolaId: null }, include: { participants: { select: { contactId: true } } } }) : [];
     const dup = sameDay.find((i) => { const s = new Set(i.participants.map((p) => p.contactId)); return contactIds.length === s.size && contactIds.every((c) => s.has(c)); });
     if (dup) {
-      await tx.interaction.update({ where: { id: dup.id }, data: { granolaId: m.id, text: dup.text.trim() ? dup.text : text, editedAt: new Date(), version: { increment: 1 } } });
+      await tx.interaction.update({ where: { id: dup.id }, data: { granolaId: m.id, text: dup.text.trim() ? dup.text : text, title: dup.title || m.title, body: dup.body.trim() ? dup.body : m.summary.slice(0, 60000), editedAt: new Date(), version: { increment: 1 } } });
       await audit(tx, { userCode: me, entity: "interaction", entityId: dup.id, action: "granola-attach", after: { granolaId: m.id } }); result = "attached";
     } else {
       const id = uid("x-");
-      const ix = await tx.interaction.create({ data: { id, accountId: m.accountId, date, type: "RDV", text, authorCode: me, source: "granola", granolaId: m.id, participants: { create: contactIds.map((contactId, i) => ({ contactId, isPrimary: i === 0 })) } } });
+      const ix = await tx.interaction.create({ data: { id, accountId: m.accountId, date, type: "RDV", text: (m.title || "Réunion Granola").slice(0, 300), title: (m.title || "Réunion Granola").slice(0, 300), body: m.summary.slice(0, 60000), authorCode: me, source: "granola", granolaId: m.id, participants: { create: contactIds.map((contactId, i) => ({ contactId, isPrimary: i === 0 })) } } });
       await audit(tx, { userCode: me, entity: "interaction", entityId: id, action: "create", after: ix });
     }
     await tx.granolaMeeting.upsert({ where: { id: m.id }, create: { id: m.id, status: "done", accountId: m.accountId, contactIds, title: m.title, date, summary: m.summary.slice(0, 20000), externalEmails: m.emails, ownerCode: me, fetchedAt: new Date(), processedAt: new Date() }, update: { status: "done", accountId: m.accountId, contactIds, processedAt: new Date(), reason: "" } });

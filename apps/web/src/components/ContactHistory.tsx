@@ -4,8 +4,9 @@ import Link from "next/link";
 import { fmtDate, ownerName } from "@/lib/format";
 import { deleteInteraction } from "@/app/actions/interactions";
 import InteractionForm, { type Colleague, type IxValues } from "./InteractionForm";
+import NoteItem, { isNote } from "./NoteItem";
 
-export type HistoryIx = { id: string; version: number; date: string; type: string; text: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; isPrimary: boolean }[] };
+export type HistoryIx = { id: string; version: number; date: string; type: string; text: string; title: string; body: string; brief: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; isPrimary: boolean }[] };
 export type HistoryNote = { pageKey: string; date: string; title: string; url: string };
 export type HistoryMail = { key: string; date: string; dir: string; by: string; n: number };
 export type HistoryEvent = { eventId: string; label: string; met: { at?: number; by?: string; nt?: string; oc?: string; ix?: string } | null };
@@ -13,9 +14,11 @@ export type HistoryEvent = { eventId: string; label: string; met: { at?: number;
 const OUTCOME_LABEL: Record<string, string> = { rdv: "RDV fixé", disc: "Discussion", int: "Intéressé", nr: "Pas de réponse", cb: "Rappeler", no: "Pas intéressé", bad: "Mauvais numéro" };
 const EV_OUTCOME: Record<string, string> = { rdv: "RDV pris", int: "Intéressé", chat: "Simple échange", no: "Pas intéressé" };
 type Filter = "all" | "gmail" | "notion" | "event";
+/** Ouvre le bandeau contact en mode note (nouvelle note ou modification). */
+const openNote = (id: string, note: string) => window.dispatchEvent(new CustomEvent("sb:open-contact", { detail: { id, note } }));
 
 /** Historique d'un contact : interactions CRM, fils Gmail, notes Notion, rencontres en évènement. */
-export default function ContactHistory({ contactId, interactions, notes, mails, events, colleagues, types, typeColors }: { contactId: string; interactions: HistoryIx[]; notes: HistoryNote[]; mails: HistoryMail[]; events: HistoryEvent[]; colleagues: Colleague[]; types: string[]; typeColors: Record<string, string> }) {
+export default function ContactHistory({ contactId, accountName, interactions, notes, mails, events, colleagues, types, typeColors }: { contactId: string; accountName: string; interactions: HistoryIx[]; notes: HistoryNote[]; mails: HistoryMail[]; events: HistoryEvent[]; colleagues: Colleague[]; types: string[]; typeColors: Record<string, string> }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -38,23 +41,25 @@ export default function ContactHistory({ contactId, interactions, notes, mails, 
     ...notes.map((note) => ({ kind: "note" as const, date: note.date, note })),
     ...mails.map((mail) => ({ kind: "mail" as const, date: mail.date, mail })),
     ...standaloneEvents.map((ev) => ({ kind: "event" as const, date: metDate(ev), ev })),
-  ].filter((it) => filter === "all" ? true : filter === "gmail" ? it.kind === "mail" : filter === "notion" ? it.kind === "note" || (it.kind === "ix" && !!it.ix.notionUrl) : it.kind === "event" || (it.kind === "ix" && it.ix.type === "Événement"))
+  ].filter((it) => filter === "all" ? true : filter === "gmail" ? it.kind === "mail" : filter === "notion" ? it.kind === "note" || (it.kind === "ix" && (!!it.ix.notionUrl || isNote(it.ix))) : it.kind === "event" || (it.kind === "ix" && it.ix.type === "Événement"))
    .sort((a, b) => b.date.localeCompare(a.date));
-  const counts = { all: interactions.length + notes.length + mails.length + standaloneEvents.length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl).length, event: standaloneEvents.length + interactions.filter((i) => i.type === "Événement").length };
+  const counts = { all: interactions.length + notes.length + mails.length + standaloneEvents.length, gmail: mails.length, notion: notes.length + interactions.filter((i) => i.notionUrl || isNote(i)).length, event: standaloneEvents.length + interactions.filter((i) => i.type === "Événement").length };
   const toValues = (ix: HistoryIx): IxValues => ({ id: ix.id, version: ix.version, date: ix.date, type: ix.type, text: ix.text, notionUrl: ix.notionUrl, callOutcome: ix.callOutcome ?? "", secondMeetingDate: ix.secondMeetingDate ?? "", approved: ix.approved, participantIds: ix.participants.map((p) => p.id) });
   return (
     <section className="card" id="nouvelle">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">Historique <span className="text-sm font-normal text-zinc-500">{counts.all}</span></h2>
-        {(["all", "gmail", "notion", "event"] as Filter[]).map((f) => <button key={f} type="button" className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>{{ all: "Tout", gmail: "Gmail", notion: "Notion", event: "Event" }[f]} <span className="opacity-60">{counts[f]}</span></button>)}
+        {(["all", "gmail", "notion", "event"] as Filter[]).map((f) => <button key={f} type="button" className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>{{ all: "Tout", gmail: "Gmail", notion: "Notes", event: "Event" }[f]} <span className="opacity-60">{counts[f]}</span></button>)}
         <span className="flex-1" />
-        {!adding && <button type="button" className="btn-primary" onClick={() => setAdding(true)}>+ Interaction</button>}
+        {!adding && <button type="button" className="btn" onClick={() => setAdding(true)}>+ Interaction</button>}
+        <button type="button" className="btn-primary" onClick={() => openNote(contactId, "new")}>+ Note de RDV</button>
       </div>
       {adding && <div className="mb-3"><InteractionForm contactId={contactId} colleagues={colleagues} types={types} onDone={() => setAdding(false)} /></div>}
       <ul className="divide-y divide-zinc-100">
         {items.map((it) => {
           if (it.kind === "ix") {
             const ix = it.ix;
+            if (isNote(ix)) return <li key={ix.id} className="tl-one py-2"><NoteItem ix={ix} contactId={contactId} accountName={accountName} onEdit={() => openNote(contactId, ix.id)} onChange={() => {}} onDelete={() => { if (confirm("Supprimer cette note ?")) start(() => { deleteInteraction(ix.id); }); }} /></li>;
             if (editing === ix.id) return <li key={ix.id} className="py-2"><InteractionForm contactId={contactId} colleagues={colleagues} types={types} initial={toValues(ix)} onDone={() => setEditing(null)} /></li>;
             const others = ix.participants.filter((p) => p.id !== contactId);
             return (
@@ -80,7 +85,7 @@ export default function ContactHistory({ contactId, interactions, notes, mails, 
               </li>
             );
           }
-          if (it.kind === "note") return <li key={it.note.pageKey} className="flex gap-3 py-2 text-sm"><div className="w-20 shrink-0 text-zinc-500">{fmtDate(it.date)}</div><div><span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-white">Notion</span> {it.note.url ? <a className="link ml-1" href={it.note.url} target="_blank" rel="noreferrer">{it.note.title} ↗</a> : <span className="ml-1">{it.note.title}</span>}</div></li>;
+          if (it.kind === "note") return <li key={it.note.pageKey} className="flex gap-3 py-2 text-sm"><div className="w-20 shrink-0 text-zinc-500">{fmtDate(it.date)}</div><div><span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-white">Note Notion</span> {it.note.url ? <a className="link ml-1" href={it.note.url} target="_blank" rel="noreferrer">{it.note.title} ↗</a> : <span className="ml-1">{it.note.title}</span>}</div></li>;
           if (it.kind === "mail") return <li key={it.mail.key} className="flex gap-3 py-2 text-sm"><div className="w-20 shrink-0 text-zinc-500">{fmtDate(it.date)}</div><div><span className="rounded bg-amber-500 px-1.5 py-0.5 text-xs text-white">Gmail</span> <span className="ml-1 text-zinc-700">{it.mail.dir === "out" ? "Email envoyé" : "Email reçu"} · {it.mail.n} message{it.mail.n > 1 ? "s" : ""}</span><span className="ml-2 text-xs text-zinc-400">{ownerName(it.mail.by)}</span></div></li>;
           return <li key={it.ev.eventId} className="flex gap-3 py-2 text-sm"><div className="w-20 shrink-0 text-zinc-500">{fmtDate(it.date)}</div><div className="min-w-0"><span className="rounded bg-orange-500 px-1.5 py-0.5 text-xs text-white">Événement</span> <span className="ml-1 font-medium">{it.ev.label}</span>{it.ev.met?.oc && <span className="ml-2 rounded bg-zinc-100 px-1.5 text-xs">{EV_OUTCOME[it.ev.met.oc] ?? it.ev.met.oc}</span>}<span className="ml-2 text-xs text-zinc-400">{ownerName(it.ev.met?.by)}</span>{it.ev.met?.nt && <div className="mt-0.5 whitespace-pre-wrap text-zinc-700">{it.ev.met.nt}</div>}</div></li>;
         })}

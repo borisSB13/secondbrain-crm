@@ -219,6 +219,10 @@ model Interaction {
   date              DateTime  @db.Date
   type              String
   text              String    @default("")
+  /// Note de RDV : titre, corps (Markdown) et brief « Contexte » généré par l'IA
+  title             String    @default("")
+  body              String    @default("")
+  brief             String    @default("")
   notionUrl         String    @default("") @map("notion_url")
   authorCode        String    @default("") @map("author_code")
   callOutcome       String?   @map("call_outcome")
@@ -256,6 +260,27 @@ model InteractionParticipant {
   @@id([interactionId, contactId])
   @@index([contactId])
   @@map("interaction_participants")
+}
+
+/// Brouillon d'une note de RDV (sauvegarde automatique pendant la saisie) : une ligne par contact, utilisateur et note éditée.
+model NoteDraft {
+  id             String    @id
+  contactId      String    @map("contact_id")
+  accountId      String    @map("account_id")
+  userCode       String    @map("user_code")
+  /// Note existante en cours de modification (null = nouvelle note)
+  interactionId  String?   @map("interaction_id")
+  title          String    @default("")
+  date           DateTime  @db.Date
+  participantIds String[]  @default([]) @map("participant_ids")
+  body           String    @default("")
+  brief          String    @default("")
+  withBrief      Boolean   @default(true) @map("with_brief")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([contactId, userCode])
+  @@map("note_drafts")
 }
 
 /// Rattachement d'une note Notion (pageKey) à un compte et à des contacts.

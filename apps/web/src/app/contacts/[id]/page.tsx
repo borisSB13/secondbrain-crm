@@ -26,7 +26,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
   const types = (cfg.constants.interactionTypes as string[] | undefined) ?? ["Voice note", "LinkedIn", "Email", "Call", "RDV", "Événement", "Relance", "Note"];
   const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : "");
-  const history = c.interactions.map((ix) => ({ id: ix.id, version: ix.version, date: d(ix.date), type: ix.type, text: ix.text, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome, secondMeetingDate: ix.secondMeetingDate ? d(ix.secondMeetingDate) : null, approved: ix.approved, source: ix.source, participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), isPrimary: p.isPrimary })) }));
+  const history = c.interactions.map((ix) => ({ id: ix.id, version: ix.version, date: d(ix.date), type: ix.type, text: ix.text, title: ix.title, body: ix.body, brief: ix.brief, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome, secondMeetingDate: ix.secondMeetingDate ? d(ix.secondMeetingDate) : null, approved: ix.approved, source: ix.source, participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), isPrimary: p.isPrimary })) }));
   const events = c.contactEvents.map((e) => ({ eventId: e.eventId, label: e.event.label, met: e.met as { at?: number; by?: string; nt?: string; oc?: string; ix?: string } | null }));
   const formValues = { id: c.id, version: c.version, accountId: c.accountId, firstName: c.firstName, lastName: c.lastName, title: c.title, email: c.email, phone: c.phone, phone2: c.phone2, linkedinUrl: c.linkedinUrl, status: c.status, approachChannel: c.approachChannel, approachedBy: c.approachedBy, jobCategory: c.jobCategory, isKeyPeople: c.isKeyPeople, campaign: c.campaign, country: c.country, city: c.city, cityCountry: c.cityCountry, managerId: c.managerId ?? "", notes: c.notes, events: c.contactEvents.map((e) => e.eventId) };
   const myCalls = c.callListEntries;
@@ -68,7 +68,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         }
       />
       <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={summaryRecord(c.aiSummary)} newSince={newSince(c.aiSummary, c.interactions)} enabled={aiEnabled()} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion de ce contact." />
-      <ContactHistory contactId={c.id} interactions={history} notes={c.notionNotes} mails={c.gmail} events={events} colleagues={colleagues} types={types} typeColors={typeColors} />
+      <ContactHistory contactId={c.id} accountName={c.account.name} interactions={history} notes={c.notionNotes} mails={c.gmail} events={events} colleagues={colleagues} types={types} typeColors={typeColors} />
       <div className="flex justify-end"><DangerButton label="Supprimer ce contact" confirmText={`Supprimer ${c.firstName} ${c.lastName} ? (suppression logique, annulable dans Admin)`} action={deleteContact.bind(null, c.id)} /></div>
     </div>
   );

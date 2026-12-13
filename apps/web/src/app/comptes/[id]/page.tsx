@@ -33,7 +33,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     onCallList: c.callListEntries.some((e) => e.ownerCode === me), managerId: c.managerId, nIx: a.contactStats[c.id]?.n ?? 0, last: a.contactStats[c.id]?.last ?? "", nNotes: notesByContact.get(c.id) ?? 0,
   }));
   const interactions = a.interactions.map((ix) => ({
-    id: ix.id, version: ix.version, date: ix.date.toISOString().slice(0, 10), type: ix.type, text: ix.text, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome,
+    id: ix.id, version: ix.version, date: ix.date.toISOString().slice(0, 10), type: ix.type, text: ix.text, title: ix.title, body: ix.body, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome,
     secondMeetingDate: ix.secondMeetingDate ? ix.secondMeetingDate.toISOString().slice(0, 10) : null, approved: ix.approved, source: ix.source,
     participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), title: a.contacts.find((c) => c.id === p.contactId)?.title ?? "", isPrimary: p.isPrimary })),
   }));
