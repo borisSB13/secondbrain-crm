@@ -3,7 +3,7 @@ import { getDb } from "../db";
 import { getConfig, labelOf, type AppConfig } from "../config";
 import { ownerName } from "../format";
 import { readNotionPages } from "../notion/pages";
-import { fullName, mdPlain, notionPageKey, metInfo, CALL_OUTCOMES, EVENT_OUTCOMES, type Met } from "@sbcrm/core";
+import { fullName, notePlain, notionPageKey, metInfo, CALL_OUTCOMES, EVENT_OUTCOMES, type Met } from "@sbcrm/core";
 import {
   CONTACT_SUMMARY_LIMITS, ACCOUNT_SUMMARY_LIMITS, EVENT_BRIEF_LIMITS, SUGGESTIONS_LIMITS, NOTE_CONTEXT_LIMITS, SUG_FIELD_KEYS,
   type ContactSummaryInput, type AccountSummaryInput, type EventBriefInput, type SuggestionsInput, type NoteContextInput, type AccountFields, type IxLine, type OrgPerson, type SugField,
@@ -19,7 +19,7 @@ const outcomeLabel = (type: string, oc: string | null) => (oc && oc in CALL_OUTC
 
 function ixLine(i: IxRow): IxLine {
   const prim = i.participants.find((p) => p.isPrimary) ?? i.participants[0];
-  return { date: iso(i.date), type: i.type, outcomeLabel: outcomeLabel(i.type, i.callOutcome), secondMeetingDate: iso(i.secondMeetingDate) || undefined, contactName: prim ? fullName(prim.contact) : undefined, byName: i.authorCode ? ownerName(i.authorCode) : undefined, text: i.body ? `${i.title || i.text}\n${mdPlain(i.body, 3500)}` : i.text };
+  return { date: iso(i.date), type: i.type, outcomeLabel: outcomeLabel(i.type, i.callOutcome), secondMeetingDate: iso(i.secondMeetingDate) || undefined, contactName: prim ? fullName(prim.contact) : undefined, byName: i.authorCode ? ownerName(i.authorCode) : undefined, text: i.body ? `${i.title || i.text}\n${notePlain(i.body, 3500)}` : i.text };
 }
 
 function accountFields(a: { name: string; status: string; ownerCode: string; region: string; country: string; industry: string; employees: number | null; fieldReps: number | null; crmInPlace: string; nbaTool: string; rfpTool: string; voiceReporting: string; marketingTool: string; notes: string }, cfg: AppConfig): AccountFields {

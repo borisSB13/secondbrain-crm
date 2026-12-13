@@ -1,4 +1,5 @@
 "use client";
+import PhoneIcon from "@/components/PhoneIcon";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,11 +73,11 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
                 <h2><span>{c.fn} {c.ln}</span>{li && <a href={li} target="_blank" rel="noreferrer" className="inline-flex" title="Profil LinkedIn" aria-label="LinkedIn">{LI}</a>}</h2>
                 <div className="muted mt-0.5 text-[14px]">{c.ti || "Poste non renseigné"} · <Link className="font-semibold text-[var(--navy)] hover:underline" href={`/comptes/${c.a}`}>{c.an}</Link></div>
               </div>
-              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-xl text-[var(--navy)] hover:bg-[var(--red-soft)] hover:text-[var(--red)] disabled:opacity-60" disabled={pending} title="Dans ta liste d'appels — cliquer pour retirer (sans logguer d'appel) et passer au suivant" aria-label="Retirer de la liste d'appels" onClick={() => start(async () => { await removeFromCallList(c.id); next(); })}>☎</button>
+              <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-white hover:bg-[var(--red-soft)] hover:text-[var(--red)] disabled:opacity-60" disabled={pending} title="Dans ta liste d'appels — cliquer pour retirer (sans logguer d'appel) et passer au suivant" aria-label="Retirer de la liste d'appels" onClick={() => start(async () => { await removeFromCallList(c.id); next(); })}><PhoneIcon size={20} /></button>
             </div>
             <div className="phonebox">
               {c.te ? <>
-                <span className="text-xl">☎</span><a className="num" href={`tel:${telHref(c.te)}`}>{c.te}</a>
+                <span className="inline-flex text-[var(--green-dark)]"><PhoneIcon size={20} /></span><a className="num" href={`tel:${telHref(c.te)}`}>{c.te}</a>
                 {c.badTe && <span className="pill pill-red">signalé faux</span>}
                 <a className="btn-primary ml-auto" href={`tel:${telHref(c.te)}`}>📞 Appeler</a>
               </> : <span className="muted">Pas de numéro : passe par LinkedIn ou l'email</span>}

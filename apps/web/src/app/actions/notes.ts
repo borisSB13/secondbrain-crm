@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { noteContextPrompt, noteContextSchema, formatNoteContext } from "@sbcrm/ai";
-import { isoDateOrNull, mdPlain } from "@sbcrm/core";
+import { isoDateOrNull, notePlain } from "@sbcrm/core";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
@@ -76,7 +76,7 @@ export async function publishNote(input: NoteDraftInput): Promise<NoteResult<{ i
   const primary = await db.contact.findUnique({ where: { id: d.contactId }, select: { accountId: true } });
   if (!primary) return { ok: false, error: "Contact introuvable" };
   const others = [...new Set(d.participantIds.filter((x) => x && x !== d.contactId))];
-  const title = d.title.trim() || mdPlain(d.body, 80) || "Note de RDV";
+  const title = d.title.trim() || notePlain(d.body, 80) || "Note de RDV";
   const brief = d.withBrief ? d.brief : "";
   const text = title; // résumé court affiché dans les listes et les prompts
   let id = d.interactionId ?? "";

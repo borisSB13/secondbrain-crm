@@ -76,6 +76,104 @@ export function mdToggleTask(src: string, n: number, done: boolean): string {
 export function mdExport(n: { title: string; date: string; account: string; participants: string[]; author: string; brief: string; body: string }): string {
   const L = [`# ${n.title || "Note de RDV"}`, "", `${n.date} · ${n.account}${n.participants.length ? " · " + n.participants.join(", ") : ""}${n.author ? " · " + n.author : ""}`, ""];
   if (n.brief.trim()) L.push(n.brief.trim(), "");
-  L.push(n.body.trim(), "");
+  L.push((isHtmlNote(n.body) ? htmlToMd(n.body) : n.body).trim(), "");
   return L.join("\n");
+}
+
+/* ---------- Notes HTML (éditeur WYSIWYG) ---------- */
+/**
+ * Depuis l'éditeur WYSIWYG, le corps d'une note est stocké en HTML (sous-ensemble produit par Tiptap : titres, paragraphes,
+ * listes, cases à cocher, gras, italique, citations, liens). Les notes plus anciennes restent en Markdown : isHtmlNote() les distingue.
+ */
+export const isHtmlNote = (src: string): boolean => /^\s*<(p|h[1-6]|ul|ol|blockquote|hr|div)\b/i.test(src ?? "");
+
+const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+export const htmlEscape = (s: string): string => s.replace(/[&<>"]/g, (c) => ESC[c]);
+const UNESC: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+export const htmlUnescape = (s: string): string => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => (e[0] === "#" ? String.fromCodePoint(parseInt(e[1] === "x" || e[1] === "X" ? e.slice(2) : e.slice(1), e[1] === "x" || e[1] === "X" ? 16 : 10)) : UNESC[e.toLowerCase()] ?? m));
+
+function inlHtml(inl: MdInline[]): string {
+  return inl.map((x) => x.t === "b" ? `<strong>${htmlEscape(x.v)}</strong>` : x.t === "i" ? `<em>${htmlEscape(x.v)}</em>` : x.t === "code" ? `<code>${htmlEscape(x.v)}</code>` : x.t === "a" ? `<a href="${htmlEscape(x.href)}" target="_blank" rel="noopener noreferrer">${htmlEscape(x.v)}</a>` : htmlEscape(x.v)).join("");
+}
+/** Convertit une note Markdown (ancien format) en HTML pour l'éditeur WYSIWYG. */
+export function mdToHtml(src: string): string {
+  if (!src?.trim()) return "";
+  return mdParse(src).map((b) => {
+    if (b.t === "h") return `<h${b.level + 1}>${inlHtml(b.inl)}</h${b.level + 1}>`;
+    if (b.t === "p") return `<p>${inlHtml(b.inl)}</p>`;
+    if (b.t === "quote") return `<blockquote><p>${inlHtml(b.inl)}</p></blockquote>`;
+    if (b.t === "hr") return "<hr>";
+    if (b.t === "ol") return `<ol>${b.items.map((it) => `<li><p>${inlHtml(it.inl)}</p></li>`).join("")}</ol>`;
+    if (b.items.some((it) => it.task)) return `<ul data-type="taskList">${b.items.map((it) => `<li data-checked="${it.done ? "true" : "false"}" data-type="taskItem"><label><input type="checkbox"${it.done ? ' checked="checked"' : ""}><span></span></label><div><p>${inlHtml(it.inl)}</p></div></li>`).join("")}</ul>`;
+    return `<ul>${b.items.map((it) => `<li><p>${inlHtml(it.inl)}</p></li>`).join("")}</ul>`;
+  }).join("");
+}
+
+/** Texte brut d'une note HTML (aperçu, titre par défaut, prompts IA). */
+export function htmlPlain(src: string, max = 0): string {
+  const txt = htmlUnescape((src ?? "").replace(/<(br|\/p|\/li|\/h[1-6]|\/div|\/blockquote|\/tr)\b[^>]*>/gi, " ").replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+  return max && txt.length > max ? txt.slice(0, max - 1).trimEnd() + "…" : txt;
+}
+/** Texte brut d'une note, quel que soit son format (HTML ou Markdown). */
+export const notePlain = (src: string, max = 0): string => (isHtmlNote(src) ? htmlPlain(src, max) : mdPlain(src, max));
+
+/** Coche / décoche la n-ième case d'une note HTML (n à partir de 0, dans l'ordre du document). */
+export function htmlToggleTask(src: string, n: number, done: boolean): string {
+  let k = -1;
+  return (src ?? "").replace(/<li\b[^>]*data-type="taskItem"[^>]*>\s*<label>\s*<input\b[^>]*>/gi, (li) => {
+    k++;
+    if (k !== n) return li;
+    let out = /data-checked="[^"]*"/.test(li) ? li.replace(/data-checked="[^"]*"/, `data-checked="${done}"`) : li.replace("<li", `<li data-checked="${done}"`);
+    out = out.replace(/<input\b[^>]*>/i, done ? '<input type="checkbox" checked="checked">' : '<input type="checkbox">');
+    return out;
+  });
+}
+/** Coche / décoche la n-ième case d'une note (HTML ou Markdown). */
+export const noteToggleTask = (src: string, n: number, done: boolean): string => (isHtmlNote(src) ? htmlToggleTask(src, n, done) : mdToggleTask(src, n, done));
+
+/** Markdown d'une note HTML (export .md). Titres, listes, cases, gras, italique, code, liens, citations. */
+export function htmlToMd(src: string): string {
+  const s = src ?? "";
+  const re = /<\/?([a-z0-9]+)\b([^>]*)>|[^<]+/gi;
+  const out: string[] = []; const stack: { tag: string; attrs: string }[] = [];
+  let line = ""; let listStack: { kind: "ul" | "ol" | "task"; n: number }[] = [];
+  const flush = () => { out.push(line.replace(/\s+$/, "")); line = ""; };
+  const attr = (a: string, name: string) => a.match(new RegExp(`${name}="([^"]*)"`, "i"))?.[1] ?? "";
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    if (!m[1]) { line += htmlUnescape(m[0].replace(/\s+/g, " ")); continue; }
+    const tag = m[1].toLowerCase(); const closing = m[0][1] === "/"; const attrs = m[2] ?? "";
+    if (!closing) {
+      if (/^h[1-6]$/.test(tag)) { if (line.trim()) flush(); line = "#".repeat(Math.max(2, Math.min(4, +tag[1]))) + " "; }
+      else if (tag === "p") { const inBlock = stack.some((x) => x.tag === "li" || x.tag === "blockquote"); if (!inBlock && line.trim()) flush(); }
+      else if (tag === "ul" || tag === "ol") { if (line.trim()) flush(); listStack.push({ kind: attr(attrs, "data-type") === "taskList" ? "task" : tag, n: 0 }); }
+      else if (tag === "li") {
+        if (line.trim()) flush();
+        const l = listStack[listStack.length - 1] ?? { kind: "ul" as const, n: 0 }; l.n++;
+        const pad = "  ".repeat(Math.max(0, listStack.length - 1));
+        line = pad + (l.kind === "ol" ? `${l.n}. ` : l.kind === "task" ? `- [${attr(attrs, "data-checked") === "true" ? "x" : " "}] ` : "- ");
+      }
+      else if (tag === "blockquote") { if (line.trim()) flush(); line = "> "; }
+      else if (tag === "br") line += "\n";
+      else if (tag === "hr") { if (line.trim()) flush(); out.push("---"); }
+      else if (tag === "strong" || tag === "b") line += "**";
+      else if (tag === "em" || tag === "i") line += "_";
+      else if (tag === "code") line += "`";
+      else if (tag === "a") line += "[";
+      else if (tag === "input" || tag === "span" || tag === "label" || tag === "div") { /* structure taskItem */ }
+      if (tag !== "br" && tag !== "hr" && tag !== "input") stack.push({ tag, attrs });
+    } else {
+      let i = stack.length - 1; while (i >= 0 && stack[i].tag !== tag) i--;
+      const opened = i >= 0 ? stack.splice(i)[0] : null;
+      if (/^h[1-6]$/.test(tag) || tag === "p" && !stack.some((x) => x.tag === "li") || tag === "li" || tag === "blockquote") { if (line.trim()) flush(); if (/^h[1-6]$/.test(tag) || tag === "blockquote") out.push(""); }
+      else if (tag === "ul" || tag === "ol") { listStack.pop(); if (!listStack.length) out.push(""); }
+      else if (tag === "strong" || tag === "b") line += "**";
+      else if (tag === "em" || tag === "i") line += "_";
+      else if (tag === "code") line += "`";
+      else if (tag === "a") line += `](${attr(opened?.attrs ?? "", "href")})`;
+      else if (tag === "p" && stack.some((x) => x.tag === "li")) line += " ";
+    }
+  }
+  if (line.trim()) flush();
+  return out.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }

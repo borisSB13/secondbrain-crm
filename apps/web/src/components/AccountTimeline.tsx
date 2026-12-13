@@ -1,22 +1,24 @@
 "use client";
-import { mdPlain } from "@sbcrm/core";
+import { notePlain } from "@sbcrm/core";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fmtDate, ownerName, todayISO } from "@/lib/format";
 import { createInteraction, updateInteraction, deleteInteraction } from "@/app/actions/interactions";
+import NoteModal from "./NoteModal";
 
-export type TlIx = { id: string; version: number; date: string; type: string; text: string; title?: string; body?: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; title: string; isPrimary: boolean }[] };
+export type TlIx = { id: string; version: number; date: string; type: string; text: string; title?: string; body?: string; brief?: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; title: string; isPrimary: boolean }[] };
 export type TlNote = { pageKey: string; date: string; title: string; url: string; contacts: { id: string; name: string }[]; partner?: string };
 export type TlContact = { id: string; name: string };
 const IX_NEW = ["Voice note", "LinkedIn", "Email", "Call", "RDV"];
 const pageKey = (u: string) => u.replace(/[?#].*$/, "").replace(/-/g, "").slice(-32);
 
 /** Fil du compte (artefact d'origine) : interactions CRM et notes Notion dans une seule liste, du plus récent au plus ancien, avec ajout et édition en ligne. */
-export default function AccountTimeline({ accountId, interactions, notes, contacts, users, me, types, notionToolbar }: { accountId: string; interactions: TlIx[]; notes: TlNote[]; contacts: TlContact[]; users: { code: string; name: string }[]; me: string; types: string[]; notionToolbar?: React.ReactNode }) {
+export default function AccountTimeline({ accountId, accountName, interactions, notes, contacts, users, me, types, notionToolbar }: { accountId: string; accountName?: string; interactions: TlIx[]; notes: TlNote[]; contacts: TlContact[]; users: { code: string; name: string }[]; me: string; types: string[]; notionToolbar?: React.ReactNode }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "notion">("all");
   const [editing, setEditing] = useState<string | null>(null);
+  const [reading, setReading] = useState<TlIx | null>(null);
   const [pending, start] = useTransition();
   const [err, setErr] = useState("");
   const have = new Set(interactions.filter((x) => x.notionUrl).map((x) => pageKey(x.notionUrl)));
@@ -61,7 +63,7 @@ export default function AccountTimeline({ accountId, interactions, notes, contac
                 </div>
                 {primary && <div><Link className="who" href={`/contacts/${primary.id}`}>{primary.name}</Link>{others.map((p) => <span key={p.id}>, <Link className="who" href={`/contacts/${p.id}`}>{p.name}</Link></span>)}{primary.title && !others.length && <span className="muted"> · {primary.title}</span>}</div>}
                 {ix.body || ix.title
-                  ? <div className="what"><b className="text-[var(--navy)]">{ix.title || ix.text}</b>{ix.body && <div className="noteprev">{mdPlain(ix.body, 220)}</div>}{primary && <Link className="link text-xs" href={`/contacts/${primary.id}#ix-${ix.id}`}>Ouvrir la note</Link>}</div>
+                  ? <button type="button" className="what block w-full text-left" onClick={() => setReading(ix)} aria-haspopup="dialog"><b className="text-[var(--navy)]">{ix.title || ix.text}</b>{ix.body && <div className="noteprev">{notePlain(ix.body, 220)}</div>}<span className="text-[11.5px] text-[var(--green-dark)]">↗ Ouvrir la note</span></button>
                   : ix.text && <div className="what whitespace-pre-wrap">{ix.text}</div>}
                 {ix.secondMeetingDate && <div className="mt-1"><span className="pill pill-ok">📅 RDV obtenu en 2 temps · {fmtDate(ix.secondMeetingDate)}</span></div>}
               </li>
@@ -70,6 +72,10 @@ export default function AccountTimeline({ accountId, interactions, notes, contac
         </ul>
       ) : <div className="muted py-4 text-center text-sm"><b className="block text-[var(--ink)]">Aucune interaction</b>Les échanges ajoutés apparaîtront ici.</div>}
       {items.length > 200 && <div className="muted mt-2 text-xs">200 plus récentes sur {items.length}</div>}
+      {reading && (() => { const primary = reading.participants.find((p) => p.isPrimary) ?? reading.participants[0]; return (
+        <NoteModal note={{ id: reading.id, title: reading.title ?? "", date: reading.date, body: reading.body ?? "", brief: reading.brief, authorCode: reading.authorCode, source: reading.source, participants: reading.participants }}
+          contactId={primary?.id ?? ""} accountName={accountName ?? ""} onClose={() => setReading(null)} onChange={() => router.refresh()}
+          onEdit={primary ? () => { setReading(null); window.dispatchEvent(new CustomEvent("sb:open-contact", { detail: { id: primary.id, note: reading.id } })); } : undefined} />); })()}
     </section>
   );
 }

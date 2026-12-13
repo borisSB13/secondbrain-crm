@@ -26,6 +26,8 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   const tr = page.locator("tr").filter({ has: page.getByRole("link", { name, exact: true }) });
   await expect(tr).toBeVisible();
   await expect(tr.getByText("Choisir une date")).toBeVisible();
+  // « Choisir une date » ouvre le calendrier et un champ de saisie manuelle.
+  await tr.getByRole("button", { name: "Date de rappel" }).click();
   await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.ok()), tr.getByLabel("Date de rappel").fill("2026-01-05")]);
   await expect(page.locator("tr").filter({ has: page.getByRole("link", { name, exact: true }) }).getByText("En retard · 05/01/2026")).toBeVisible();
 
@@ -43,15 +45,16 @@ test("cold call : ajout depuis la liste des contacts, date de rappel, session av
   await dlg.getByRole("button", { name: "Terminer" }).click();
 
   // 4. l'interaction Call est dans l'historique du contact ; il reste dans la liste (pas de délai automatique)
-  await page.goto(`/contacts/${c.id}`);
-  await expect(page.getByText("Messagerie / pas de réponse · test e2e messagerie")).toBeVisible();
-  await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`/contacts?c=${c.id}`);
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText("Messagerie / pas de réponse · test e2e messagerie")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "true");
 
   // 5. nettoyage : retrait de la liste + suppression de l'interaction de test
   page.once("dialog", (d) => d.accept());
-  await clickAction(page, page.locator("li").filter({ hasText: "test e2e messagerie" }).first().getByRole("button", { name: "Supprimer" }));
-  await clickAction(page, page.getByRole("button", { name: "À appeler" }));
-  await expect(page.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "false");
+  await clickAction(page, drawer.locator("li").filter({ hasText: "test e2e messagerie" }).first().getByRole("button", { name: "Supprimer" }));
+  await clickAction(page, drawer.getByRole("button", { name: "À appeler" }));
+  await expect(drawer.getByRole("button", { name: "À appeler" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("cold call : liste de l'autre utilisateur et vue Chasse", async ({ page }) => {

@@ -10,21 +10,23 @@ import { createInteraction, deleteInteraction } from "@/app/actions/interactions
 import AiSummary from "./AiSummary";
 import CallListButton from "./CallListButton";
 import InteractionForm, { type Colleague, type IxValues } from "./InteractionForm";
-import type { HistoryIx, HistoryNote, HistoryEvent } from "./ContactHistory";
+import type { HistoryIx, HistoryNote, HistoryEvent } from "./history";
 import NoteEditor, { type NoteInitial } from "./NoteEditor";
 import NoteItem, { isNote } from "./NoteItem";
+import EnrichButton from "./EnrichButton";
+import type { EnrichMeta } from "@/app/actions/enrich";
 import type { NoteDraftData } from "@/app/actions/notes";
 
 type SheetContact = {
   id: string; version: number; accountId: string; accountName: string; firstName: string; lastName: string; title: string; email: string; phone: string; phone2: string; linkedinUrl: string;
   status: string; approachChannel: string; approachedBy: string; jobCategory: string; isKeyPeople: boolean; campaign: string; country: string; city: string; managerId: string; notes: string;
-  badPhones: string[]; badEmails: string[]; events: string[]; reports: { id: string; name: string; title: string }[]; inCallList: boolean; lastDate: string | null; lastSource: string | null;
+  badPhones: string[]; badEmails: string[]; events: string[]; reports: { id: string; name: string; title: string }[]; inCallList: boolean; lastDate: string | null; lastSource: string | null; enrich: EnrichMeta;
 };
 type SheetMail = { key: string; threadId: string; date: string; dir: string; by: string; n: number };
 type Sheet = {
   contact: SheetContact; interactions: HistoryIx[]; notes: HistoryNote[]; mails: SheetMail[]; events: HistoryEvent[]; colleagues: (Colleague & { managerId: string | null })[];
   cfg: { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[]; types: string[]; typeColors: Record<string, string> };
-  me: string; drafts: NoteDraftData[]; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean };
+  me: string; drafts: NoteDraftData[]; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean }; fe: { enabled: boolean };
 };
 /** Mode « note de RDV » du bandeau : nouvelle note (ixId null) ou modification d'une note existante. */
 type NoteMode = { ixId: string | null };
@@ -45,7 +47,7 @@ function liUrl(v: string): string { if (!v) return ""; return /^https?:\/\//.tes
 
 /**
  * Bandeau latéral « fiche contact » : s'ouvre au clic sur n'importe quel lien /contacts/<id> du CRM
- * (sauf clic modifié ou lien marqué data-full), ou via openContact(id). L'id est reflété dans ?c=<id>.
+ * (sauf clic modifié), ou via openContact(id). L'id est reflété dans ?c=<id>. Il n'y a plus de page contact dédiée.
  */
 export default function ContactDrawer() {
   const [id, setId] = useState<string | null>(null);
@@ -96,7 +98,7 @@ export default function ContactDrawer() {
   useEffect(() => { if (sheet && focusNew && !loading) { newRef.current?.focus(); setFocusNew(false); } }, [sheet, focusNew, loading]);
 
   const reload = useCallback(() => { if (id) load(id, true); router.refresh(); }, [id, load, router]);
-  const flash = (t: string) => { setMsg(t); window.setTimeout(() => setMsg(""), 1800); };
+  const flash = (t: string, ms = 1800) => { setMsg(t); window.setTimeout(() => setMsg(""), ms); };
 
   if (!id) return null;
   const c = sheet?.contact;
@@ -158,8 +160,7 @@ export default function ContactDrawer() {
               <History sheet={sheet} onChange={reload} onEditNote={(ixId) => { setNote({ ixId }); bodyRef.current?.scrollTo(0, 0); }} />
               <div className="sect">Fiche</div>
               <Fields sheet={sheet} onChange={reload} flash={flash} />
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <Link className="btn-sm" href={`/contacts/${c.id}`} data-full>Fiche complète ↗</Link>
+              <div className="mt-4 flex items-center justify-end gap-2">
                 <button type="button" className="btn-sm btn-danger" onClick={async () => { if (!confirm(`Supprimer ${name} ? (suppression logique, annulable dans Admin)`)) return; const r = await deleteContactInline(c.id); if (!r.ok) { flash(r.error); return; } close(); router.refresh(); }}>Supprimer le contact</button>
               </div>
             </>
@@ -287,7 +288,7 @@ function Sel({ label, field, value, options, onSave, wide }: { label: string; fi
   return <div className={`fld ${wide ? "wide" : ""}`}><label htmlFor={`cf-${field}`}>{label}</label><select id={`cf-${field}`} className="input" value={value} onChange={(e) => onSave(field, e.target.value)}><option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>;
 }
 
-function Fields({ sheet, onChange, flash }: { sheet: Sheet; onChange: () => void; flash: (t: string) => void }) {
+function Fields({ sheet, onChange, flash }: { sheet: Sheet; onChange: () => void; flash: (t: string, ms?: number) => void }) {
   const { contact: c, colleagues, cfg } = sheet;
   const [notes, setNotes] = useState(c.notes);
   useEffect(() => setNotes(c.notes), [c.notes]);
@@ -297,6 +298,7 @@ function Fields({ sheet, onChange, flash }: { sheet: Sheet; onChange: () => void
   while (frontier.length) { const next = colleagues.filter((x) => x.managerId && frontier.includes(x.managerId) && !below.has(x.id)).map((x) => x.id); next.forEach((x) => below.add(x)); frontier = next; }
   const mgrOpts = colleagues.filter((x) => x.id !== c.id && !below.has(x.id)).sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, "fr"));
   const wrongEmail = !!c.email && c.badEmails.includes(c.email);
+  const wrongPhone = !!c.phone && c.badPhones.includes(c.phone);
   return (
     <div className="fields tight">
       <Txt label="Prénom" field="firstName" value={c.firstName} onSave={save} />
@@ -317,10 +319,13 @@ function Fields({ sheet, onChange, flash }: { sheet: Sheet; onChange: () => void
         </div>
       </div>
       <Txt label="Email" field="email" value={c.email} type="email" onSave={save} extra={<>
-        <button type="button" className="feb" disabled title="Rechercher l'email avec FullEnrich (intégration à venir)">✦</button>
+        <EnrichButton contactId={c.id} kind="em" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} blocked={wrongEmail ? "Email signalé faux : recherche FullEnrich bloquée (retirez le signalement pour relancer)" : undefined} onResult={(m) => { flash(m, 8000); onChange(); }} />
         {c.email && <button type="button" className={`feb wrong ${wrongEmail ? "on" : ""}`} title={wrongEmail ? "Annuler le signalement « wrong email »" : "Wrong email : signaler cet email comme faux"} aria-label="Signaler l'email comme faux" onClick={async () => { await flagBad(c.id, "email", c.email, !wrongEmail); onChange(); }}>✕</button>}
       </>} />
-      <Txt label="Téléphone" field="phone" value={c.phone} onSave={save} extra={<button type="button" className="feb" disabled title="Rechercher le numéro avec FullEnrich (intégration à venir)">✦</button>} />
+      <Txt label="Téléphone" field="phone" value={c.phone} onSave={save} extra={<>
+        <EnrichButton contactId={c.id} kind="te" meta={c.enrich ?? {}} enabled={sheet.fe.enabled} onResult={(m) => { flash(m, 8000); onChange(); }} />
+        {c.phone && <button type="button" className={`feb wrong ${wrongPhone ? "on" : ""}`} title={wrongPhone ? "Annuler le signalement" : "Signaler un mauvais numéro"} aria-label={wrongPhone ? "Annuler le signalement du numéro" : "Signaler le numéro comme faux"} onClick={async () => { await flagBad(c.id, "phone", c.phone, !wrongPhone); onChange(); }}>✕</button>}
+      </>} />
       {(c.badEmails.length > 0 || c.badPhones.length > 0) && <div className="fld wide text-xs text-[var(--red)]">{c.badEmails.length > 0 && <div>✉✕ Wrong email : {c.badEmails.join(", ")} · recherche FullEnrich bloquée</div>}{c.badPhones.length > 0 && <div>☎✕ Numéro{c.badPhones.length > 1 ? "s" : ""} signalé{c.badPhones.length > 1 ? "s" : ""} faux : {c.badPhones.join(", ")}</div>}</div>}
       <Txt label="Tél. secondaire" field="phone2" value={c.phone2} onSave={save} />
       <Txt label="Pays" field="country" value={c.country} onSave={save} />

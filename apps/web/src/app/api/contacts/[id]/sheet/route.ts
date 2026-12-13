@@ -4,6 +4,7 @@ import { getMe } from "@/lib/me";
 import { aiEnabled } from "@/lib/ai";
 import { summaryRecord, newSince } from "@/lib/ai/summary";
 import { noteDrafts } from "@/app/actions/notes";
+import { feEnabled } from "@/lib/fullenrich";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       linkedinUrl: c.linkedinUrl, status: c.status, approachChannel: c.approachChannel, approachedBy: c.approachedBy, jobCategory: c.jobCategory, isKeyPeople: c.isKeyPeople, campaign: c.campaign,
       country: c.country, city: c.city, managerId: c.managerId ?? "", notes: c.notes, badPhones: c.badPhones, badEmails: c.badEmails, events: c.contactEvents.map((e) => e.eventId),
       reports: c.reports.map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}`.trim(), title: r.title })),
-      inCallList: c.callListEntries.some((e) => e.ownerCode === me), lastDate: c.last.date, lastSource: c.last.source,
+      inCallList: c.callListEntries.some((e) => e.ownerCode === me), lastDate: c.last.date, lastSource: c.last.source, enrich: c.enrichMeta ?? {},
     },
     interactions: c.interactions.map((ix) => ({ id: ix.id, version: ix.version, date: d(ix.date), type: ix.type, text: ix.text, title: ix.title, body: ix.body, brief: ix.brief, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome, secondMeetingDate: ix.secondMeetingDate ? d(ix.secondMeetingDate) : null, approved: ix.approved, source: ix.source, participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), isPrimary: p.isPrimary })) })),
     notes: c.notionNotes,
@@ -32,6 +33,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     cfg: { ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users, types, typeColors },
     me, drafts,
     ai: { record: summaryRecord(c.aiSummary), newSince: newSince(c.aiSummary, c.interactions), enabled: aiEnabled() },
+    fe: { enabled: feEnabled() },
   };
   return Response.json(sheet, { headers: { "Cache-Control": "no-store" } });
 }

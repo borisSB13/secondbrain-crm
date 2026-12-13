@@ -1,5 +1,6 @@
 "use client";
 import { openContact } from "@/components/openContact";
+import PhoneIcon from "@/components/PhoneIcon";
 import { useEffect, useMemo, useState, useTransition, useDeferredValue } from "react";
 import Link from "next/link";
 import { norm, telHref } from "@sbcrm/core";
@@ -155,7 +156,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
         </div>
         <div className="flex flex-wrap gap-1.5 px-4 pb-3 pt-2.5">
           <button type="button" className={`chip ${kp ? "on" : ""}`} title="N'afficher que les key people" onClick={() => setKp(!kp)}>★ Key people<span className="c">{counts.kp}</span></button>
-          <button type="button" className={`chip ${call ? "on" : ""}`} title="Contacts dans ma liste d'appels" onClick={() => setCall(!call)}>☎ Ma liste d&apos;appels<span className="c">{counts.call}</span></button>
+          <button type="button" className={`chip ${call ? "on" : ""}`} title="Contacts dans ma liste d'appels" onClick={() => setCall(!call)}><PhoneIcon size={12} /> Ma liste d&apos;appels<span className="c">{counts.call}</span></button>
           {cfg.ct.map((s) => <button key={s.value} type="button" className={`chip ${st.includes(s.value) ? "on-navy" : ""}`} onClick={() => setSt(st.includes(s.value) ? st.filter((x) => x !== s.value) : [...st, s.value])}>{s.label}<span className="c">{(counts.st.get(s.value) ?? 0).toLocaleString("fr-FR")}</span></button>)}
         </div>
         {(sel.size > 0 || msg) && (
@@ -164,7 +165,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
               <b>{sel.size} sélectionné{sel.size > 1 ? "s" : ""}</b><span className="flex-1" />
               <label className="text-xs">Passer en</label>
               <select className="os w-auto" aria-label="Nouveau statut" value="" onChange={(e) => bulkStatus(e.target.value)}><option value="">Choisir un statut…</option>{cfg.ct.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
-              <button type="button" className="btn-sm border-[var(--green)] bg-[var(--green)] text-[var(--navy)]" onClick={() => bulkCall(true)}>☎ Ajouter à ma liste d&apos;appels</button>
+              <button type="button" className="btn-sm border-[var(--green)] bg-[var(--green)] text-white" onClick={() => bulkCall(true)}><PhoneIcon size={12} /> Ajouter à ma liste d&apos;appels</button>
               <button type="button" className="btn-sm bg-white text-[var(--navy)]" onClick={() => bulkCall(false)}>Retirer de ma liste</button>
               <button type="button" className="btn-sm bg-white text-[var(--navy)]" onClick={() => setSel(new Set())}>Désélectionner</button>
             </> : <span>{msg}</span>}
@@ -194,7 +195,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
                             <span className="flex items-center gap-1 whitespace-nowrap">
                               <button type="button" className={`star ${r.kp ? "on" : ""}`} title="Key people" aria-label={`Key people : ${name}`} aria-pressed={r.kp} onClick={() => onStar(r)}>★</button>
                               <button type="button" className={`telbtn ${inList ? "on" : ""} ${r.badTe && !inList ? "bad" : ""}`} aria-pressed={inList} aria-label="À appeler" title={inList ? "Dans ta liste d'appels · cliquer pour retirer" : r.badTe ? "Numéro signalé faux · ajouter à ta liste d'appels" : "Ajouter à ta liste d'appels"} onClick={() => onCall(r)}>
-                                <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 006 6L15 14l5 2v3a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+                                <PhoneIcon />
                               </button>
                               <button type="button" className={`ixbtn ${r.nix ? "has" : ""}`} title="Historique et nouvelle interaction" aria-label={`Interactions de ${name}`} onClick={() => openContact(r.id, { focusNew: true })}>
                                 <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>

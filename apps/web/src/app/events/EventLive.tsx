@@ -1,4 +1,5 @@
 "use client";
+import PhoneIcon from "@/components/PhoneIcon";
 import { useMemo, useState, useTransition, useDeferredValue } from "react";
 import EventBriefModal from "./EventBriefModal";
 import Link from "next/link";
@@ -68,7 +69,7 @@ export default function EventLive({ data }: { data: EventData }) {
         <div className="muted text-xs">{p.ti || p.jcl}{p.co && <span className="ml-1 rounded bg-zinc-100 px-1">{p.co}</span>}{p.met && ` · vu ${p.met.by ? "par " + ownerName(p.met.by) + " " : ""}à ${metTime(p.met)}${p.met.oc ? " · " + EVENT_OUTCOMES[metOutcome(p.met)] : ""}`}</div>
       </div>
       <FollowupLabel p={p} eventId={E} />
-      <button type="button" className={`telbtn ${p.cl ? "on" : ""}`} aria-pressed={p.cl} title={p.cl ? "Dans ta liste d'appels" : "Ajouter à ta liste d'appels"} onClick={() => start(async () => { await toggleCallList(p.id); router.refresh(); })}>☎</button>
+      <button type="button" className={`telbtn ${p.cl ? "on" : ""}`} aria-pressed={p.cl} title={p.cl ? "Dans ta liste d'appels" : "Ajouter à ta liste d'appels"} onClick={() => start(async () => { await toggleCallList(p.id); router.refresh(); })}><PhoneIcon /></button>
     </div>
   );
   const People = ({ a }: { a: EvAccount }) => {
@@ -103,14 +104,14 @@ export default function EventLive({ data }: { data: EventData }) {
         <button type="button" className={rdvOnly ? "on" : ""} aria-pressed={rdvOnly} onClick={() => setRdvOnly(!rdvOnly)} title="Uniquement les personnes déjà rencontrées en RDV par Boris ou Paul">📅 RDV</button>
       </div>
       <div className="flex flex-col gap-2.5">
-        {list.map((a) => { const isOpen = searching || open.has(a.id); const who = ["BL", "PM"].filter((o) => accSeenBy(a, o)).map(ownerName); const seen = a.people.filter((p) => p.met).length; const nRdv = [...a.people, ...a.others].filter((p) => p.rdv).length;
+        {list.map((a) => { const isOpen = searching || open.has(a.id); const who = ["BL", "PM"].filter((o) => accSeenBy(a, o)).map(ownerName); const seen = a.people.filter((p) => p.met).length; const nMet = [...a.people, ...a.others].filter((p) => p.rdv).length;
           return (
             <section key={a.id} className={`card evacc ${isOpen ? "open" : ""}`}>
               <div className="flex items-center gap-3">
                 <span className={`evcheck ${accSeen(a) ? "on" : ""}`} title={accSeen(a) ? "Vu : au moins une personne rencontrée" : "Pas encore vu"}>{accSeen(a) ? "✓" : ""}</span>
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => toggle(a.id)} aria-expanded={isOpen}><div className="nm">{a.n}</div><div className="muted text-xs">{ownerName(ownerOf(a))} · {a.people.length} inscrit{a.people.length > 1 ? "s" : ""}{seen ? ` · ${seen} rencontré${seen > 1 ? "s" : ""}` : ""}{who.length ? ` · vu par ${who.join(" et ")}` : ""}</div></button>
                 <button type="button" className={`aibtn ${a.brief ? "on" : ""}`} onClick={() => setBrief({ id: a.id, name: a.n, has: a.brief })} title={a.brief ? "Brief IA prêt : CRM, suggestions, voice assistant, sales team" : "Générer le brief IA du compte"} aria-label={`Brief IA ${a.n}`}>✦</button>
-                {nRdv > 0 && <Link className="rdvpill" href={`/comptes/${a.id}`} title={`${nRdv} contact${nRdv > 1 ? "s" : ""} de ${a.n} déjà rencontré${nRdv > 1 ? "s" : ""} en RDV`}>📅 {nRdv}</Link>}
+                {(a.nRdv > 0 || nMet > 0) && <Link className="rdvpill" href={`/comptes/${a.id}`} title={`${a.nRdv} RDV au total avec ${a.n}${nMet ? ` · ${nMet} contact${nMet > 1 ? "s" : ""} déjà rencontré${nMet > 1 ? "s" : ""}` : ""}`} aria-label={`${a.nRdv} RDV avec ${a.n}`}>📅 {a.nRdv || nMet}</Link>}
                 <button type="button" className="caret" onClick={() => toggle(a.id)} aria-label={isOpen ? "Replier" : "Déplier"}>{isOpen ? "▴" : "▾"}</button>
               </div>
               {isOpen && <div className="mt-2 border-t border-[var(--line)] pt-1"><People a={a} /></div>}

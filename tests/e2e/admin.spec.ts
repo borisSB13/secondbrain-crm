@@ -49,9 +49,14 @@ test("import Excel : mapping automatique, doublon détecté, import puis annulat
   await page.goto("/admin/import");
   await page.getByLabel("Fichier Excel ou CSV").setInputFiles({ name: `e2e-${tag}.xlsx`, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: buf });
   await expect(page.getByText("Mapping des colonnes")).toBeVisible();
-  await expect(page.getByLabel("Champ CRM pour Email")).toHaveValue("em");
-  await expect(page.getByLabel("Champ CRM pour Société")).toHaveValue("acc");
-  await expect(page.getByLabel("Champ CRM pour Pays")).toHaveValue("lo");
+  // Listes déroulantes cherchables : le champ affiche le libellé du champ CRM choisi.
+  await expect(page.getByLabel("Champ CRM pour Email")).toHaveValue("Email");
+  await expect(page.getByLabel("Champ CRM pour Société")).toHaveValue(/Compte/);
+  await expect(page.getByLabel("Champ CRM pour Pays")).toHaveValue("Pays");
+  // Recherche plein texte dans la liste : « lin » → LinkedIn
+  await page.getByLabel("Champ CRM pour Poste").fill("lin");
+  await expect(page.getByRole("option", { name: /LinkedIn/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Vérifier les doublons →" }).click();
   await expect(page.getByText("1 doublon détecté")).toBeVisible();
   const dupRow = page.locator("tr", { hasText: ex.em });

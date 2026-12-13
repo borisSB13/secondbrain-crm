@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { notionReadAvailable } from "@/lib/notion/pages";
 import { Prisma } from "@sbcrm/db";
+import { feCredits, feEnabled } from "@/lib/fullenrich";
 
 export const dynamic = "force-dynamic";
 const dt = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "jamais");
@@ -20,7 +21,8 @@ export default async function IntegrationsPage() {
   ]);
   const users = await db.user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true, googleScope: true, googleConnectedAt: true } });
   const gmailUsers = users.map((u) => ({ ...u, gmail: u.googleScope.includes("gmail.readonly") }));
-  const fe = { key: !!(process.env.FULLENRICH_API_KEY ?? "").trim(), found: feStats.find((s) => s.st === "found")?.n ?? 0, none: feStats.filter((s) => s.st === "none" || s.st === "badrepeat").reduce((a, s) => a + s.n, 0), pending: feStats.find((s) => s.st === "pending")?.n ?? 0, err: feStats.find((s) => s.st === "err")?.n ?? 0 };
+  const credits = await feCredits();
+  const fe = { key: feEnabled(), credits, found: feStats.find((s) => s.st === "found")?.n ?? 0, none: feStats.filter((s) => s.st === "none" || s.st === "badrepeat").reduce((a, s) => a + s.n, 0), pending: feStats.find((s) => s.st === "pending")?.n ?? 0, err: feStats.find((s) => s.st === "err")?.n ?? 0 };
   const notionOk = notionReadAvailable();
   const Pill = ({ ok, on, off }: { ok: boolean; on: string; off: string }) => <span className={`pill ${ok ? "pill-ok" : "pill-warn"}`}>{ok ? on : off}</span>;
   return (
@@ -48,12 +50,12 @@ export default async function IntegrationsPage() {
       <section className="card">
         <h2 className="flex items-center gap-2 font-semibold text-[var(--navy)]">✦ FullEnrich <Pill ok={fe.key} on="clé API configurée" off="FULLENRICH_API_KEY manquante" /></h2>
         <div className="kpis mt-3">
-          <div className="kpi accent"><div className="lab">Crédits restants</div><div className="val">—</div><div className="det">{fe.key ? "lecture des crédits à l'activation des recherches" : "clé d'équipe à ajouter dans la configuration de l'app"}</div></div>
+          <div className="kpi accent"><div className="lab">Crédits restants</div><div className="val">{"balance" in fe.credits ? fe.credits.balance.toLocaleString("fr-FR") : "—"}</div><div className="det">{"balance" in fe.credits ? "lus à l'instant sur la clé d'équipe · 1 crédit par email, 10 par mobile" : fe.key ? `lecture impossible : ${fe.credits.error}` : "clé d'équipe à ajouter dans la configuration de l'app (Key Vault)"}</div></div>
           <div className="kpi"><div className="lab">Trouvés</div><div className="val" style={{ color: "var(--green-dark)" }}>{fe.found}</div><div className="det">emails et numéros</div></div>
           <div className="kpi"><div className="lab">Sans résultat</div><div className="val">{fe.none}</div><div className="det">étincelles bloquées en rouge</div></div>
           <div className="kpi"><div className="lab">En cours</div><div className="val">{fe.pending}</div><div className="det">{fe.err} erreur{fe.err > 1 ? "s" : ""} · {feAll} contacts avec recherche</div></div>
         </div>
-        <div className="muted text-xs">Les recherches se lancent avec l'étincelle ✦ à côté des champs Email et Téléphone (fiche contact, liste des contacts, cold call) : elles seront actives une fois la clé configurée. Coût indicatif : ≈ 1 crédit par email, jusqu'à 10 par mobile. Un email signalé faux bloque la recherche pour ne pas repayer de crédits.</div>
+        <div className="muted text-xs">Les recherches se lancent avec l'étincelle ✦ à côté des champs Email et Téléphone du panneau contact : FullEnrich cherche à partir du prénom, du nom, du domaine email du compte et du profil LinkedIn ; le résultat (email pro le plus probable, mobile le plus probable) arrive en quelques dizaines de secondes et remplit le champ s'il est vide. Coût : ≈ 1 crédit par email trouvé, ≈ 10 par mobile, rien sans résultat. Un email signalé faux bloque la recherche pour ne pas repayer de crédits.</div>
       </section>
     </div>
   );

@@ -64,8 +64,9 @@ test("events : rencontre (Live) → résumé → modification → retrait, expor
   await page.getByPlaceholder("Je viens de parler à").fill(pname);
   page.once("dialog", (d) => d.accept());
   await clickAction(page, page.getByRole("button", { name: "Rencontré", exact: true }).first());
-  await page.goto(href!);
+  await page.goto(href!); // /contacts/<id> → page du compte avec le panneau ouvert
+  const drawer = page.getByRole("dialog");
   page.once("dialog", (d) => d.accept());
-  await clickAction(page, page.locator("li").filter({ hasText: marker }).first().getByRole("button", { name: "Supprimer" }));
-  await expect(page.getByText(marker)).toHaveCount(0);
+  await clickAction(page, drawer.locator("li").filter({ hasText: marker }).first().getByRole("button", { name: "Supprimer" }));
+  await expect(drawer.getByText(marker)).toHaveCount(0);
 });

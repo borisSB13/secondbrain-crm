@@ -1,4 +1,5 @@
 "use client";
+import { openContact } from "./openContact";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setManager } from "@/app/actions/contacts";
@@ -52,7 +53,7 @@ export default function OrgChart({ contacts, onClose }: { contacts: OrgContact[]
     return (
       <div className={`orgp otc ${mini ? "mini" : ""} ${hidden.has(c.team) ? "dim" : ""} ${over === c.id && drag && drag !== c.id ? "dropok" : ""}`} draggable
         style={{ ["--tc" as string]: col, borderLeftColor: c.statusColor }} title={`${c.name} · ${c.title} · ${c.team} — glisser sur une carte pour définir son responsable`}
-        onClick={() => router.push(`/contacts/${c.id}`)}
+        onClick={() => openContact(c.id)}
         onDragStart={(e) => { dragRef.current = c.id; setDrag(c.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }}
         onDragEnd={() => { dragRef.current = null; setDrag(null); setOver(null); }}
         onDragOver={(e) => { if (dragRef.current && dragRef.current !== c.id) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(c.id); } }}

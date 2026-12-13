@@ -14,8 +14,8 @@ test.describe("couche IA", () => {
     const c = contacts[0];
 
     // Contact : génération puis affichage des sections et du pied « Généré le … ».
-    await page.goto(`/contacts/${c.id}`);
-    const box = page.getByRole("region", { name: "Résumé IA" });
+    await page.goto(`/contacts?c=${c.id}`);
+    const box = page.getByRole("dialog").getByRole("region", { name: "Résumé IA" });
     await box.getByRole("button", { name: /Générer le résumé|Mettre à jour/ }).click();
     await expect(box.getByText(/Généré le/)).toBeVisible({ timeout: 30_000 });
     await expect(box.getByRole("listitem").first()).toBeVisible();

@@ -1,4 +1,5 @@
 "use client";
+import { openContact } from "./openContact";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import AccountTimeline, { type TlIx, type TlNote } from "./AccountTimeline";
 export type BodyContact = { id: string; name: string; title: string; jobCategory: string; status: string; isKeyPeople: boolean; phone: string; badPhone: boolean; onCallList: boolean; managerId: string | null; nIx: number; last: string; nNotes: number };
 
 /** Corps de la fiche compte : organigramme (optionnel, pleine largeur), puis contacts à gauche et fil interactions + Notion à droite. */
-export default function AccountBody({ accountId, contacts, interactions, notes, cfg, me, types, notionToolbar, aside }: { accountId: string; contacts: BodyContact[]; interactions: TlIx[]; notes: TlNote[]; cfg: ContactCfg; me: string; types: string[]; notionToolbar?: React.ReactNode; aside?: React.ReactNode }) {
+export default function AccountBody({ accountId, accountName, contacts, interactions, notes, cfg, me, types, notionToolbar, aside }: { accountId: string; accountName?: string; contacts: BodyContact[]; interactions: TlIx[]; notes: TlNote[]; cfg: ContactCfg; me: string; types: string[]; notionToolbar?: React.ReactNode; aside?: React.ReactNode }) {
   const router = useRouter();
   const [, start] = useTransition();
   const [orgOn, setOrgOn] = useState(false); const [creating, setCreating] = useState(false);
@@ -53,7 +54,7 @@ export default function AccountBody({ accountId, contacts, interactions, notes, 
                   <thead><tr><th>Nom</th><th>Poste</th><th>Catégorie</th><th>Statut</th><th>Dernier contact</th><th>Interactions</th></tr></thead>
                   <tbody>
                     {list.slice(0, 300).map((c) => { const it = cfg.ct.find((x) => x.value === c.status); return (
-                      <tr key={c.id} className={`cursor-pointer ${c.nIx ? "" : ""}`} onClick={() => router.push(`/contacts/${c.id}`)}>
+                      <tr key={c.id} className={`cursor-pointer ${c.nIx ? "" : ""}`} onClick={() => openContact(c.id)}>
                         <td className="whitespace-nowrap font-medium text-[var(--navy)]"><button type="button" className={`star mr-1 ${c.isKeyPeople ? "on" : ""}`} title="Key people" aria-label="Key people" aria-pressed={c.isKeyPeople} onClick={(e) => { e.stopPropagation(); star(c); }}>★</button>{c.name}{c.nNotes > 0 && <span className="ml-1.5 rounded-full border border-[var(--navy)] px-1.5 text-[10px] font-semibold text-[var(--navy)]" title={`${c.nNotes} note${c.nNotes > 1 ? "s" : ""} Notion`}>N {c.nNotes}</span>}</td>
                         <td className="muted">{c.title}</td>
                         <td>{c.jobCategory ? jcLabel(c.jobCategory) : ""}</td>
@@ -70,7 +71,7 @@ export default function AccountBody({ accountId, contacts, interactions, notes, 
           ) : <div className="muted py-6 text-center text-sm"><b className="block text-[var(--ink)]">Pas encore de contact</b>Ajoutez le premier interlocuteur de ce compte.</div>}
         </section>
         <div className="flex flex-col gap-4">
-          <AccountTimeline accountId={accountId} interactions={interactions} notes={notes} contacts={contacts.map((c) => ({ id: c.id, name: c.name }))} users={cfg.users} me={me} types={types} notionToolbar={notionToolbar} />
+          <AccountTimeline accountId={accountId} accountName={accountName} interactions={interactions} notes={notes} contacts={contacts.map((c) => ({ id: c.id, name: c.name }))} users={cfg.users} me={me} types={types} notionToolbar={notionToolbar} />
           {aside}
         </div>
       </div>

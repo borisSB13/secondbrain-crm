@@ -7,6 +7,7 @@ import { setCallback, removeFromCallList, reorderCallList } from "@/app/actions/
 import { fmtDate } from "@/lib/format";
 import { telHref } from "@sbcrm/core";
 import { openContact } from "@/components/openContact";
+import DatePill from "@/components/DatePill";
 
 /**
  * Liste d'appels : rappels en retard / du jour, à appeler (key people d'abord, puis ordre manuel par
@@ -49,9 +50,7 @@ export default function CallList({ owner, late, nodate, later, canReorder }: { o
           {r.badTe && <span className="pill pill-red ml-1">faux</span>}
         </td>
         <td className="c-date whitespace-nowrap">
-          <label className={`datepill ${cls}`} title="Modifier la date de rappel">📅 {txt}
-            <input type="date" value={r.callbackDate ?? ""} onChange={(e) => start(async () => { await setCallback(r.id, owner, e.target.value); router.refresh(); })} aria-label="Date de rappel" />
-          </label>
+          <DatePill value={r.callbackDate ?? ""} cls={cls} text={txt} title={r.callbackDate ? "Modifier la date de rappel" : "Choisir une date de rappel : calendrier ou saisie au clavier"} label="Date de rappel" onChange={(v) => start(async () => { await setCallback(r.id, owner, v); router.refresh(); })} />
           {r.callbackDate && <button type="button" className="ml-1 text-[var(--muted)] hover:text-[var(--navy)]" title="Retirer la date" onClick={() => start(async () => { await setCallback(r.id, owner, ""); router.refresh(); })}>×</button>}
         </td>
         <td className="c-last muted truncate md:max-w-[360px]" title={r.lastLine}>{r.lastLine}</td>

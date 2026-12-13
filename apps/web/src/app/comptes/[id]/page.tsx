@@ -33,7 +33,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     onCallList: c.callListEntries.some((e) => e.ownerCode === me), managerId: c.managerId, nIx: a.contactStats[c.id]?.n ?? 0, last: a.contactStats[c.id]?.last ?? "", nNotes: notesByContact.get(c.id) ?? 0,
   }));
   const interactions = a.interactions.map((ix) => ({
-    id: ix.id, version: ix.version, date: ix.date.toISOString().slice(0, 10), type: ix.type, text: ix.text, title: ix.title, body: ix.body, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome,
+    id: ix.id, version: ix.version, date: ix.date.toISOString().slice(0, 10), type: ix.type, text: ix.text, title: ix.title, body: ix.body, brief: ix.brief, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome,
     secondMeetingDate: ix.secondMeetingDate ? ix.secondMeetingDate.toISOString().slice(0, 10) : null, approved: ix.approved, source: ix.source,
     participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), title: a.contacts.find((c) => c.id === p.contactId)?.title ?? "", isPrimary: p.isPrimary })),
   }));
@@ -48,7 +48,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <Suggestions accountId={a.id} items={sug} current={sugCurrent} last={sugRaw?.t ? { t: sugRaw.t, by: sugRaw.by ?? "" } : null} enabled={ai} />
       </AccountHeader>
       <AiSummary kind="account_summary" entityId={a.id} title="Résumé IA du compte" record={summaryRecord(a.summary)} newSince={newSince(a.summary, a.interactions)} enabled={ai} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion du compte." />
-      <AccountBody accountId={a.id} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
+      <AccountBody accountId={a.id} accountName={a.name} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
         aside={<>
           {a.eventTracking.length > 0 && (
             <section className="card">

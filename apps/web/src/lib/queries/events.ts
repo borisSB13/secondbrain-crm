@@ -12,7 +12,7 @@ export type EvPerson = {
   /** « déjà rencontré en RDV » */ rdv: { why: string[]; who: string[]; rdvDate: string } | null;
   /** dans ma liste de cold call */ cl: boolean;
 };
-export type EvAccount = { id: string; n: string; o: string; who: string; added: boolean; people: EvPerson[]; others: EvPerson[]; brief: boolean };
+export type EvAccount = { id: string; n: string; o: string; who: string; added: boolean; people: EvPerson[]; others: EvPerson[]; brief: boolean; nRdv: number };
 export type EventData = {
   me: string; ai: boolean; event: EventItem; events: EventItem[]; accounts: EvAccount[];
   jc: AppConfig["jc"]; ct: AppConfig["ct"]; registrations: Record<string, number>;
@@ -48,12 +48,17 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
   const cids = contacts.map((c) => c.id);
   // « déjà rencontré en RDV » : RDV loggués + notes Notion (interactions avec URL Notion et liens de notes)
   const [ixs, links] = await Promise.all([
-    db.interactionParticipant.findMany({ where: { contactId: { in: cids }, interaction: { deletedAt: null, OR: [{ type: "RDV" }, { notionUrl: { not: "" } }] } }, select: { contactId: true, interaction: { select: { type: true, date: true, authorCode: true, notionUrl: true } } } }),
+    db.interactionParticipant.findMany({ where: { contactId: { in: cids }, interaction: { deletedAt: null, OR: [{ type: "RDV" }, { notionUrl: { not: "" } }] } }, select: { contactId: true, interaction: { select: { id: true, accountId: true, type: true, date: true, authorCode: true, notionUrl: true } } } }),
     db.notionNoteLink.findMany({ where: { accountId: { in: [...accIds] } }, select: { pageKey: true, contactIds: true } }),
   ]);
   const rdvBy = new Map<string, { date: string; by: string }[]>(), notesBy = new Map<string, Set<string>>();
+  // Nombre total de RDV par compte (une interaction RDV = un RDV, quel que soit le nombre de participants)
+  const rdvOfAcc = new Map<string, Set<string>>();
   for (const p of ixs) {
-    if (p.interaction.type === "RDV") (rdvBy.get(p.contactId) ?? rdvBy.set(p.contactId, []).get(p.contactId)!).push({ date: p.interaction.date.toISOString().slice(0, 10), by: p.interaction.authorCode });
+    if (p.interaction.type === "RDV") {
+      (rdvBy.get(p.contactId) ?? rdvBy.set(p.contactId, []).get(p.contactId)!).push({ date: p.interaction.date.toISOString().slice(0, 10), by: p.interaction.authorCode });
+      (rdvOfAcc.get(p.interaction.accountId) ?? rdvOfAcc.set(p.interaction.accountId, new Set()).get(p.interaction.accountId)!).add(p.interaction.id);
+    }
     if (p.interaction.notionUrl) (notesBy.get(p.contactId) ?? notesBy.set(p.contactId, new Set()).get(p.contactId)!).add(notionPageKey(p.interaction.notionUrl));
   }
   for (const l of links) for (const cid of l.contactIds) (notesBy.get(cid) ?? notesBy.set(cid, new Set()).get(cid)!).add(l.pageKey);
@@ -76,7 +81,7 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
   const out: EvAccount[] = accounts.map((a) => {
     const all = (byAcc.get(a.id) ?? []).sort((x, y) => Number(y.reg) - Number(x.reg) || Number(!!y.met) - Number(!!x.met) || Number(!!y.rdv) - Number(!!x.rdv) || full(`${x.fn} ${x.ln}`, `${y.fn} ${y.ln}`));
     const t = trackBy.get(a.id);
-    return { id: a.id, n: a.name, o: a.ownerCode, who: t?.who ?? "", added: !!t?.addedManually, people: all.filter((p) => p.reg), others: all.filter((p) => !p.reg), brief: briefs.has(a.id) };
+    return { id: a.id, n: a.name, o: a.ownerCode, who: t?.who ?? "", added: !!t?.addedManually, people: all.filter((p) => p.reg), others: all.filter((p) => !p.reg), brief: briefs.has(a.id), nRdv: rdvOfAcc.get(a.id)?.size ?? 0 };
   }).sort((x, y) => full(x.n, y.n));
   return { me, ai: aiEnabled(), event, events: cfg.events, accounts: out, jc: cfg.jc, ct: cfg.ct, registrations: regs };
 }

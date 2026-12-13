@@ -21,18 +21,37 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   // Pas de sélecteur de type : une note est toujours un RDV.
   await expect(editor.locator("select")).toHaveCount(0);
 
-  // Brouillon : titre, participant, corps ; la sauvegarde automatique se déclenche sans clic.
-  await editor.getByLabel("Titre").fill(`Note ${marker}`);
-  await editor.getByRole("button", { name: new RegExp(`${other.fn} ${other.ln}`) }).click();
-  await editor.getByLabel("Contenu de la note").fill(`## Compte rendu\n- Point **important** ${marker}\n\n## Prochaines étapes\n- [ ] Envoyer la proposition\n- [x] One-pager`);
+  // Brouillon : titre, participant (recherche dans les contacts du compte), corps WYSIWYG ; la sauvegarde automatique se déclenche sans clic.
+  await editor.getByRole("textbox", { name: "Titre" }).fill(`Note ${marker}`);
+  await editor.getByLabel("Ajouter un participant").fill(other.ln);
+  await editor.getByRole("option", { name: new RegExp(`${other.fn} ${other.ln}`) }).click();
+  await expect(editor.getByRole("button", { name: `Retirer ${other.fn} ${other.ln}` })).toBeVisible();
+  const content = editor.getByLabel("Contenu de la note");
+  await content.click();
+  await editor.getByRole("button", { name: "Titre (H2)" }).click();
+  await content.pressSequentially("Compte rendu");
+  await content.press("Enter");
+  await content.pressSequentially("Point ");
+  await editor.getByRole("button", { name: "Gras" }).click();
+  await content.pressSequentially("important");
+  await editor.getByRole("button", { name: "Gras" }).click();
+  await content.pressSequentially(` ${marker}`);
+  await content.press("Enter");
+  await editor.getByRole("button", { name: "Tâche" }).click();
+  await content.pressSequentially("Envoyer la proposition");
+  await content.press("Enter");
+  await content.pressSequentially("One-pager");
+  await content.getByRole("checkbox").nth(1).check();
   await expect(editor.getByTestId("note-save-state")).toHaveText(/Brouillon enregistré à \d{2}:\d{2}/, { timeout: 10_000 });
 
   // Retour à la fiche : le bandeau propose de reprendre le brouillon, et l'éditeur revient avec le contenu.
   await editor.getByRole("button", { name: "← Retour à la fiche" }).click();
   await drawer.getByRole("button", { name: "Reprendre le brouillon →" }).click();
-  await expect(editor.getByLabel("Titre")).toHaveValue(`Note ${marker}`);
-  await expect(editor.getByLabel("Contenu de la note")).toHaveValue(new RegExp(`important\\*\\* ${marker}`));
-  await expect(editor.getByRole("button", { name: new RegExp(`${other.fn} ${other.ln}`) })).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.getByRole("textbox", { name: "Titre" })).toHaveValue(`Note ${marker}`);
+  await expect(editor.locator("h2", { hasText: "Compte rendu" })).toBeVisible();
+  await expect(editor.locator("strong", { hasText: "important" })).toBeVisible();
+  await expect(editor.getByLabel("Contenu de la note")).toContainText(`important ${marker}`);
+  await expect(editor.getByRole("button", { name: `Retirer ${other.fn} ${other.ln}` })).toBeVisible();
 
   // Publication : la note apparaît dans l'historique, repliée, avec le participant.
   await editor.getByRole("button", { name: "Enregistrer la note" }).click();
@@ -41,26 +60,31 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   await expect(item).toBeVisible();
   await expect(item.getByText("Note de RDV")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Nouvelle note →" })).toBeVisible();
-  await item.getByRole("button", { name: /Déplier/ }).click();
-  await expect(item.getByRole("heading", { name: "Compte rendu" })).toBeVisible();
-  await expect(item.locator("strong", { hasText: "important" })).toBeVisible();
-  const boxes = item.getByRole("checkbox");
+  // Lecture en pop-up (les comptes rendus sont longs) : titres, gras, cases à cocher modifiables.
+  await item.getByRole("button", { name: /Ouvrir la note/ }).click();
+  const modal = page.locator(".modal.notemodal");
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole("heading", { name: "Compte rendu" })).toBeVisible();
+  await expect(modal.locator("strong", { hasText: "important" })).toBeVisible();
+  const boxes = modal.getByRole("checkbox");
   await expect(boxes).toHaveCount(2);
   await expect(boxes.nth(1)).toBeChecked();
   await boxes.nth(0).check();
   await expect(boxes.nth(0)).toBeChecked({ timeout: 10_000 });
 
-  // Modification depuis l'historique : l'éditeur rouvre la note, l'enregistrement met à jour le titre.
-  await item.getByRole("button", { name: "Modifier", exact: true }).click();
-  await expect(editor.getByLabel("Titre")).toHaveValue(`Note ${marker}`);
-  await editor.getByLabel("Titre").fill(`Note modifiée ${marker}`);
+  // Modification depuis la pop-up : l'éditeur rouvre la note, l'enregistrement met à jour le titre.
+  await modal.getByRole("button", { name: "Modifier", exact: true }).click();
+  await expect(modal).toBeHidden();
+  await expect(editor.getByRole("textbox", { name: "Titre" })).toHaveValue(`Note ${marker}`);
+  await editor.getByRole("textbox", { name: "Titre" }).fill(`Note modifiée ${marker}`);
   await expect(editor.getByTestId("note-save-state")).toHaveText(/Brouillon enregistré/, { timeout: 10_000 });
   await editor.getByRole("button", { name: "Enregistrer la note" }).click();
   await expect(drawer.getByTestId("note-item").filter({ hasText: `Note modifiée ${marker}` })).toBeVisible();
 
-  // Visible aussi chez le participant secondaire, puis suppression (logique).
+  // Visible aussi chez le participant secondaire (l'ancienne URL /contacts/<id> ouvre le panneau sur la page du compte), puis suppression (logique).
   await page.goto(`/contacts/${other.id}`);
-  await expect(page.getByText(`Note modifiée ${marker}`)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/comptes/.*[?&]c=${other.id}`));
+  await expect(drawer.getByText(`Note modifiée ${marker}`)).toBeVisible();
   await page.goto(`/contacts?c=${main.id}`);
   page.once("dialog", (d) => d.accept());
   await drawer.getByTestId("note-item").filter({ hasText: `Note modifiée ${marker}` }).getByRole("button", { name: "Supprimer la note" }).click();
