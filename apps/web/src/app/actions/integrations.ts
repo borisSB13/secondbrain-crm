@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
 import { gsyncSettings, saveGsyncSettings, newToken } from "@/lib/admin/gsync";
 import { syncGranola, attachMeeting, appendToInteraction, type SyncReport } from "@/lib/admin/granola";
+import { syncGmail, type GmailReport } from "@/lib/admin/gmail";
 import { undoImport as undoImportRun } from "@/lib/admin/import";
 import type { ActionResult } from "./contacts";
 
@@ -25,6 +26,12 @@ export async function setGsyncOnRemove(v: string): Promise<ActionResult> {
 export async function syncGranolaNow(): Promise<SyncReport> {
   const me = await getMe(); const r = await syncGranola(me);
   for (const p of ["/admin/granola", "/contacts", "/comptes"]) revalidatePath(p, "layout");
+  return r;
+}
+/** Admin › Intégrations : scan Gmail immédiat de ma boîte. */
+export async function syncGmailNow(): Promise<GmailReport> {
+  const me = await getMe(); const r = await syncGmail(me);
+  for (const p of ["/admin/integrations", "/contacts", "/comptes"]) revalidatePath(p, "layout");
   return r;
 }
 /** Réunion en attente ou proposée → RDV séparé sur le compte choisi (participants reconnus). */

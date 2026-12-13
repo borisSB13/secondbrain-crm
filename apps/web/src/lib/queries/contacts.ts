@@ -92,7 +92,7 @@ export async function contactDetail(id: string) {
   const links = await db.notionNoteLink.findMany({ where: { accountId: c.accountId, contactIds: { has: c.id } } });
   const cache = (c.account.notionNotesCache as NotionCache)?.n ?? [];
   const notes = links.filter((l) => !linked.has(l.pageKey)).map((l) => { const n = cache.find((x) => notionPageKey(x.u ?? "") === l.pageKey); return { pageKey: l.pageKey, date: n?.d ?? "", title: n?.t ?? "(note Notion)", url: n?.u ?? "" }; });
-  const gmail = Object.entries((c.gmailMeta as Record<string, { by?: string; dir?: string; dt?: string; n?: number } | null>) ?? {}).filter(([, v]) => v).map(([k, v]) => ({ key: k, threadId: k.slice(k.indexOf("_") + 1), by: v!.by ?? "", dir: v!.dir ?? "", date: v!.dt ?? "", n: v!.n ?? 1 }));
+  const gmail = Object.entries((c.gmailMeta as Record<string, { by?: string; dir?: string; dt?: string; n?: number; s?: string } | null>) ?? {}).filter(([, v]) => v).map(([k, v]) => ({ key: k, threadId: k.slice(k.indexOf("_") + 1), by: v!.by ?? "", dir: v!.dir ?? "", date: v!.dt ?? "", n: v!.n ?? 1, subject: v!.s ?? "" }));
   const seenThreads = new Set<string>();
   const gmailUniq = gmail.filter((g) => !seenThreads.has(g.threadId) && seenThreads.add(g.threadId));
   const last = lastContactOf({ crm: interactions.map((i) => i.date.toISOString().slice(0, 10)), notion: notes.map((n) => n.date), gmail: gmailUniq.map((g) => g.date) });

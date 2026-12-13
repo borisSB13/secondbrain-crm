@@ -2,6 +2,9 @@ import { getDb } from "@/lib/db";
 import { notionReadAvailable } from "@/lib/notion/pages";
 import { Prisma } from "@sbcrm/db";
 import { feCredits, feEnabled } from "@/lib/fullenrich";
+import { gmailSettings } from "@/lib/admin/gmail";
+import { getMe } from "@/lib/me";
+import GmailSync from "./GmailSync";
 
 export const dynamic = "force-dynamic";
 const dt = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "jamais");
@@ -19,8 +22,8 @@ export default async function IntegrationsPage() {
     db.contact.count({ where: { deletedAt: null, enrichMeta: { not: Prisma.DbNull } } }),
     db.$queryRaw<{ last: string | null }[]>`SELECT max(v->>'dt') AS last FROM contacts, jsonb_each(coalesce(gmail_meta,'{}'::jsonb)) AS g(k, v) WHERE deleted_at IS NULL`,
   ]);
-  const users = await db.user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true, googleScope: true, googleConnectedAt: true } });
-  const gmailUsers = users.map((u) => ({ ...u, gmail: u.googleScope.includes("gmail.readonly") }));
+  const [users, gm, me] = await Promise.all([db.user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true, googleScope: true, googleConnectedAt: true, googleRefreshTokenEnc: true } }), gmailSettings(), getMe()]);
+  const gmailUsers = users.map((u) => ({ ...u, gmail: !!u.googleRefreshTokenEnc && u.googleScope.includes("gmail.readonly"), last: gm.last?.[u.code], report: gm.report?.[u.code] }));
   const credits = await feCredits();
   const fe = { key: feEnabled(), credits, found: feStats.find((s) => s.st === "found")?.n ?? 0, none: feStats.filter((s) => s.st === "none" || s.st === "badrepeat").reduce((a, s) => a + s.n, 0), pending: feStats.find((s) => s.st === "pending")?.n ?? 0, err: feStats.find((s) => s.st === "err")?.n ?? 0 };
   const notionOk = notionReadAvailable();
@@ -41,11 +44,12 @@ export default async function IntegrationsPage() {
       <section className="card">
         <h2 className="flex items-center gap-2 font-semibold text-[var(--navy)]">✉ Gmail <Pill ok={gmailUsers.some((u) => u.gmail)} on={`${gmailUsers.filter((u) => u.gmail).length} compte(s) connecté(s)`} off="aucun compte connecté" /></h2>
         <div className="kpis mt-3">
-          {gmailUsers.map((u, i) => <div key={u.code} className={`kpi ${i === 0 ? "accent" : ""}`}><div className="lab">{u.name}</div><div className="val text-base">{u.gmail ? "Lecture accordée" : u.googleConnectedAt ? "Sans accès Gmail" : "Non connecté"}</div><div className="det">{u.googleConnectedAt ? `Google connecté le ${dt(u.googleConnectedAt)}` : "se connecter avec Google depuis Mon profil"}</div></div>)}
-          <div className="kpi"><div className="lab">Contacts avec échanges</div><div className="val">{gmailStats[0]?.n ?? 0}</div><div className="det">{gmailStats[0]?.threads ?? 0} fils (import de l'ancienne app)</div></div>
-          <div className="kpi"><div className="lab">Dernier échange connu</div><div className="val text-base">{lastGmail[0]?.last ? new Date(lastGmail[0].last).toLocaleDateString("fr-FR") : "—"}</div><div className="det">scan automatique : à venir (job planifié)</div></div>
+          {gmailUsers.map((u, i) => <div key={u.code} className={`kpi ${i === 0 ? "accent" : ""}`}><div className="lab">{u.name}</div><div className="val text-base">{u.gmail ? "Scan actif" : u.googleConnectedAt ? "Sans accès Gmail" : "Non connecté"}</div><div className="det" style={u.report?.error ? { color: "var(--red)" } : undefined}>{u.report?.error ? u.report.error : u.last ? `dernier scan ${dt(u.last)}${u.report ? ` · ${u.report.matched} fil${u.report.matched > 1 ? "s" : ""} rattaché${u.report.matched > 1 ? "s" : ""}` : ""}` : u.gmail ? "pas encore scanné (au prochain passage)" : "se connecter avec Google depuis Mon profil en acceptant « Gmail (lecture) »"}</div></div>)}
+          <div className="kpi"><div className="lab">Contacts avec échanges</div><div className="val">{gmailStats[0]?.n ?? 0}</div><div className="det">{gmailStats[0]?.threads ?? 0} fils (scan + import de l'ancienne app)</div></div>
+          <div className="kpi"><div className="lab">Dernier échange connu</div><div className="val text-base">{lastGmail[0]?.last ? new Date(lastGmail[0].last).toLocaleDateString("fr-FR") : "—"}</div><div className="det">scan automatique toutes les 15 min à l'usage</div></div>
         </div>
-        <div className="muted text-xs">Le scan des échanges (sujet, date, sens, nombre de messages ; jamais le corps des emails) utilise le jeton Google de chaque personne, accordé à la connexion avec l'accès « Gmail (lecture) ». Les échanges comptent dans le dernier contact des fiches.</div>
+        <GmailSync connected={gmailUsers.some((u) => u.code === me && u.gmail)} />
+        <div className="muted mt-2 text-xs">Le scan lit les fils de la boîte de chaque personne avec son jeton Google (accès « Gmail (lecture) » accordé à la connexion) et les rattache aux contacts dont l'adresse email figure dans les en-têtes : sujet, date, sens, nombre de messages ; jamais le corps des emails. Premier passage sur 90 jours, puis les nouveautés depuis le dernier scan. Les échanges comptent dans le dernier contact des fiches.</div>
       </section>
       <section className="card">
         <h2 className="flex items-center gap-2 font-semibold text-[var(--navy)]">✦ FullEnrich <Pill ok={fe.key} on="clé API configurée" off="FULLENRICH_API_KEY manquante" /></h2>

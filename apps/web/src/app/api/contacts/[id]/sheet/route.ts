@@ -28,7 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     },
     interactions: c.interactions.map((ix) => ({ id: ix.id, version: ix.version, date: d(ix.date), type: ix.type, text: ix.text, title: ix.title, body: ix.body, brief: ix.brief, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome, secondMeetingDate: ix.secondMeetingDate ? d(ix.secondMeetingDate) : null, approved: ix.approved, source: ix.source, participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), isPrimary: p.isPrimary })) })),
     notes: c.notionNotes,
-    mails: c.gmail.map((g) => ({ key: g.key, threadId: g.threadId, date: g.date, dir: g.dir, by: g.by, n: g.n })),
+    mails: c.gmail.map((g) => ({ key: g.key, threadId: g.threadId, date: g.date, dir: g.dir, by: g.by, n: g.n, subject: g.subject })),
     events: c.contactEvents.map((e) => ({ eventId: e.eventId, label: e.event.label, met: e.met as { at?: number; by?: string; nt?: string; oc?: string; ix?: string } | null })),
     colleagues: colleagues.map((x) => ({ id: x.id, firstName: x.firstName, lastName: x.lastName, title: x.title, managerId: x.managerId })),
     cfg: { ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users, types, typeColors },

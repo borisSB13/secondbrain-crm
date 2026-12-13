@@ -23,7 +23,7 @@ type SheetContact = {
   status: string; approachChannel: string; approachedBy: string; jobCategory: string; isKeyPeople: boolean; campaign: string; country: string; city: string; managerId: string; notes: string;
   badPhones: string[]; badEmails: string[]; events: string[]; reports: { id: string; name: string; title: string }[]; inCallList: boolean; lastDate: string | null; lastSource: string | null; enrich: EnrichMeta;
 };
-type SheetMail = { key: string; threadId: string; date: string; dir: string; by: string; n: number };
+type SheetMail = { key: string; threadId: string; date: string; dir: string; by: string; n: number; subject?: string };
 type Sheet = {
   contact: SheetContact; interactions: HistoryIx[]; notes: HistoryNote[]; mails: SheetMail[]; events: HistoryEvent[]; colleagues: (Colleague & { managerId: string | null })[];
   cfg: { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[]; types: string[]; typeColors: Record<string, string> };
@@ -269,7 +269,7 @@ function History({ sheet, onChange, onEditNote }: { sheet: Sheet; onChange: () =
             );
           }
           if (it.k === "note") return <li key={it.note.pageKey}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-zinc-800 text-white">Note Notion</span></div><div className="what">{it.note.url ? <a className="link" href={it.note.url} target="_blank" rel="noreferrer">{it.note.title} ↗</a> : it.note.title}</div></li>;
-          if (it.k === "mail") return <li key={it.mail.key}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-amber-500 text-white">Gmail</span><span className="ml-auto">{ownerName(it.mail.by)}</span></div><div className="what">{it.mail.dir === "out" ? "Email envoyé" : "Email reçu"} · {it.mail.n} message{it.mail.n > 1 ? "s" : ""} <a className="link ml-1 text-xs" href={`https://mail.google.com/mail/u/0/#all/${it.mail.threadId}`} target="_blank" rel="noreferrer">Ouvrir ↗</a></div></li>;
+          if (it.k === "mail") return <li key={it.mail.key}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-amber-500 text-white">Gmail</span><span className="ml-auto">{ownerName(it.mail.by)}</span></div><div className="what">{it.mail.dir === "out" ? "Email envoyé" : "Email reçu"}{it.mail.subject ? <> · <span className="font-medium">{it.mail.subject}</span></> : null} · {it.mail.n} message{it.mail.n > 1 ? "s" : ""} <a className="link ml-1 text-xs" href={`https://mail.google.com/mail/u/0/#all/${it.mail.threadId}`} target="_blank" rel="noreferrer">Ouvrir ↗</a></div></li>;
           return <li key={it.ev.eventId}><div className="when"><span>{fmtDate(it.date)}</span><span className="pill bg-orange-500 text-white">Événement</span><span className="font-medium text-[var(--navy)]">{it.ev.label}</span>{it.ev.met?.oc && <span className="pill pill-navy">{EV_OUTCOME[it.ev.met.oc] ?? it.ev.met.oc}</span>}<span className="ml-auto">{ownerName(it.ev.met?.by)}</span></div>{it.ev.met?.nt && <div className="what whitespace-pre-wrap">{it.ev.met.nt}</div>}</li>;
         })}
         {!items.length && <li className="muted">Aucun élément.</li>}
