@@ -20,9 +20,9 @@ export default function EventDuel({ data }: { data: EventData }) {
   const days = new Map<string, { BL: number; PM: number }>(); for (const x of met) { const d = metDate(x.m); if (!d) continue; const v = days.get(d) ?? { BL: 0, PM: 0 }; if (x.m.by === "BL" || x.m.by === "PM") v[x.m.by]++; days.set(d, v); }
   const Row = ({ l, a, b, hint }: { l: string; a: number; b: number; hint?: string }) => { const t = a + b, pa = t ? (a / t) * 100 : 50; return (
     <div className="grid grid-cols-[60px_1fr_60px] items-center gap-3 py-1">
-      <div className={`text-right text-lg font-semibold ${a > b ? "text-[var(--navy)]" : "text-zinc-400"}`}>{a}</div>
-      <div><div className="text-center text-xs">{l}{hint && <span className="muted"> {hint}</span>}</div><div className="flex h-2 overflow-hidden rounded bg-zinc-100"><span className="bg-[var(--navy)]" style={{ width: `${pa}%` }} /><span className="bg-violet-500" style={{ width: `${100 - pa}%` }} /></div></div>
-      <div className={`text-lg font-semibold ${b > a ? "text-violet-700" : "text-zinc-400"}`}>{b}</div>
+      <div className={`text-right text-lg font-semibold ${a > b ? "text-[var(--navy)]" : "text-[var(--muted)] opacity-60"}`}>{a}</div>
+      <div><div className="text-center text-xs">{l}{hint && <span className="muted"> {hint}</span>}</div><div className="flex h-2 overflow-hidden rounded bg-[var(--line)]"><span className="bg-[var(--navy)]" style={{ width: `${pa}%` }} /><span className="bg-[var(--purple)]" style={{ width: `${100 - pa}%` }} /></div></div>
+      <div className={`text-lg font-semibold ${b > a ? "text-[var(--purple)]" : "text-[var(--muted)] opacity-60"}`}>{b}</div>
     </div>); };
   return (
     <div className="flex flex-col gap-4">
@@ -30,7 +30,7 @@ export default function EventDuel({ data }: { data: EventData }) {
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-2 text-lg font-semibold text-[var(--navy)]"><span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--navy)] text-sm text-white">B</span>{ownerName("BL")}<b className="ml-auto text-3xl">{pts.BL}</b></div>
           <div className="text-center"><div className="font-semibold">{lead}</div><div className="muted text-[11px]">manches gagnées sur 6 : conversations, sociétés, Key People, RDV, intéressés, follow up</div></div>
-          <div className="flex items-center gap-2 text-lg font-semibold text-violet-700"><b className="mr-auto text-3xl">{pts.PM}</b>{ownerName("PM")}<span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-violet-600 text-sm text-white">P</span></div>
+          <div className="flex items-center gap-2 text-lg font-semibold text-[var(--purple)]"><b className="mr-auto text-3xl">{pts.PM}</b>{ownerName("PM")}<span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--purple)] text-sm text-white">P</span></div>
         </div>
         <div className="label mt-4">Score</div>
         {metrics.map(([l, k, h]) => <Row key={k} l={l} a={S.BL[k]} b={S.PM[k]} hint={h} />)}

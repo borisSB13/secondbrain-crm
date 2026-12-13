@@ -65,6 +65,9 @@ export function demoReply(feature: string): unknown {
       return { conversations: ["Dernier échange : voir les interactions du compte" + tag], crm: "", reps: "", ta: [], org: [] };
     case "account_suggestions":
       return { suggestions: [] };
+    case "import_categories":
+    case "import_regions":
+      return { items: [] };
     default:
       return {};
   }

@@ -6,7 +6,7 @@ import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const FEATURES: Record<string, string> = { contact_summary: "Synthèse contact", account_summary: "Synthèse compte", event_brief: "Brief salon", note_context: "Brief « Contexte » de note", account_suggestions: "Suggestions de champs" };
+const FEATURES: Record<string, string> = { contact_summary: "Synthèse contact", account_summary: "Synthèse compte", event_brief: "Brief salon", note_context: "Brief « Contexte » de note", account_suggestions: "Suggestions de champs", import_categories: "Import : catégories de poste", import_regions: "Import : régions des comptes" };
 
 /** Admin › IA : fournisseur configuré, modèles, et journal `ai_runs` (jamais le contenu des prompts). */
 export default async function AdminAiPage() {

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { IMP_FIELDS, importColumns, guessHeaderRow, autoMap, buildRecords, countryOf, accKey, type ImportField, type ImportDefaults, type ImportRecord, type ImportDup } from "@sbcrm/core";
+import { IMP_FIELDS, REGIONS, importColumns, guessHeaderRow, autoMap, buildRecords, countryOf, accKey, type ImportField, type ImportDefaults, type ImportRecord, type ImportDup } from "@sbcrm/core";
 import MultiSelect from "@/components/MultiSelect";
 import AccountPicker from "@/components/AccountPicker";
 import { countBy } from "@/components/useIndex";
@@ -10,7 +10,7 @@ import { relDate } from "@/lib/format";
 import { undoImport } from "@/app/actions/integrations";
 
 type Lists = { ct: { value: string; label: string; color: string }[]; jc: { value: string; label: string }[]; ap: { value: string; label: string }[]; events: { id: string; label: string; date: string; n: number }[]; users: { code: string; name: string }[]; campaigns: string[]; countries: string[]; aliases: Record<string, string> };
-type Rec = ImportRecord & { accId: string | null; accVia: string; ok: boolean; err: string; dup: ImportDup | null; accName: string; dupAct?: "merge" | "new" };
+type Rec = ImportRecord & { accId: string | null; accVia: string; ok: boolean; err: string; dup: ImportDup | null; accName: string; dupAct?: "merge" | "new"; jcAi?: boolean; regAi?: boolean };
 type Existing = Record<string, { name: string; account: string; last: string }>;
 type Step = "drop" | "map" | "review" | "done";
 type Result = { id: string; nC: number; nM: number; nA: number; ev: string; evNew: boolean };
@@ -30,6 +30,7 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
   const [fCty, setFCty] = useState<string[]>([]); const [fAcc, setFAcc] = useState<string[]>([]); const [fJc, setFJc] = useState<string[]>([]);
   const [bulk, setBulk] = useState(false); const [bsel, setBsel] = useState<Set<number>>(new Set()); const [bulkLo, setBulkLo] = useState("");
   const [res, setRes] = useState<Result | null>(null); const [drag, setDrag] = useState(false);
+  const [ai, setAi] = useState<{ on: boolean; jc: number; reg: number } | null>(null);
 
   const rows = file?.sheets[sheet]?.rows ?? [];
   const cols = useMemo(() => importColumns(rows, hdr), [rows, hdr]);
@@ -68,8 +69,26 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
       const r = await fetch("/api/admin/import/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ records, defAcc: def.acc }) }); const j = await r.json();
       if (!j.ok) { setErr(j.error); return; }
       const R: Rec[] = j.records; setRecs(R); setExisting(j.existing); setSel(new Set(R.filter((x) => x.ok && !x.dup).map((x) => x.i)));
-      setFlt("all"); setLimit(200); setFCty([]); setFAcc([]); setFJc([]); setBulk(false); setBsel(new Set()); setStep("review"); window.scrollTo(0, 0);
+      setFlt("all"); setLimit(200); setFCty([]); setFAcc([]); setFJc([]); setBulk(false); setBsel(new Set()); setAi(null); setStep("review"); window.scrollTo(0, 0);
+      await classify(R);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  };
+
+  /** IA : catégorie de poste pour les lignes sans catégorie explicite dans le fichier, région pour les nouveaux comptes au pays inconnu. */
+  const classify = async (R: Rec[]) => {
+    const explicitJc = map.includes("jc");
+    const titles = [...new Set(R.filter((r) => r.ok && r.ti && (!explicitJc || !r.jc)).map((r) => r.ti))];
+    const countries = [...new Set(R.filter((r) => r.ok && !r.accId && r.lo && !r.reg).map((r) => r.lo))];
+    if (!titles.length && !countries.length) return;
+    setBusy("✦ L'IA classe les intitulés de poste et les régions…");
+    try {
+      const r = await fetch("/api/admin/import/classify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titles, countries }) }); const j = await r.json();
+      if (!j.ok) return;
+      const cats: Record<string, string> = j.categories ?? {}, regs: Record<string, string> = j.regions ?? {};
+      let nJ = 0, nR = 0;
+      setRecs((cur) => cur.map((x) => { const n = { ...x }; const c = x.ti && (!explicitJc || !x.jc) ? cats[x.ti] : ""; if (c && c !== x.jc) { n.jc = c; n.jcAi = true; nJ++; } const g = !x.accId && !x.reg ? regs[x.lo] : ""; if (g) { n.reg = g; n.regAi = true; nR++; } return n; }));
+      setAi({ on: !!j.enabled, jc: nJ, reg: nR });
+    } catch { /* l'IA est facultative : on garde les règles par mots-clés */ } finally { setBusy(""); }
   };
 
   /* ---- étape 3 : vérification ---- */
@@ -177,7 +196,7 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
           <div className="fld"><label>Statut</label><select className={`ps ${lists.ct.find((s) => s.value === def.st)?.color || "s-grey"}`} value={def.st} onChange={(e) => setDef({ ...def, st: e.target.value })}>{lists.ct.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
           <div className="fld"><label>Approché par</label><select className="input" value={def.q} onChange={(e) => setDef({ ...def, q: e.target.value })}><option value="">—</option>{lists.users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}</select></div>
           <div className="fld"><label>Owner des nouveaux comptes</label><select className="input" value={def.owner} onChange={(e) => setDef({ ...def, owner: e.target.value })}>{lists.users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}<option value="">Non attribué</option></select></div>
-          <div className="fld"><label>Région des nouveaux comptes</label><select className="input" value={def.region} onChange={(e) => setDef({ ...def, region: e.target.value })}><option value="auto">Auto (selon le pays)</option><option>France</option><option>EMEA</option></select></div>
+          <div className="fld"><label>Région des nouveaux comptes</label><select className="input" value={def.region} onChange={(e) => setDef({ ...def, region: e.target.value })}><option value="auto">Auto (IA selon le pays)</option>{REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
         </div>
         <div className="mt-4 flex justify-end"><button type="button" className="btn btn-primary" disabled={!!busy || (!hasName && !hasEm) || (def.evOn && !def.ev.trim())} onClick={check}>Vérifier les doublons →</button></div>
       </section>
@@ -196,6 +215,7 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
           <MultiSelect label="Pays" allLabel="Tous pays" unit="pays" options={countBy(recs, (r) => r.lo)} value={fCty} onChange={setFCty} />
           <MultiSelect label="Compte" allLabel="Tous comptes" unit="comptes" options={countBy(recs, (r) => r.accName)} value={fAcc} onChange={setFAcc} />
           <MultiSelect label="Catégorie" allLabel="Toutes catégories" unit="catégories" options={countBy(recs, (r) => r.jc).map((o) => ({ ...o, label: o.value ? lab("jc", o.value) : "(vide)" }))} value={fJc} onChange={setFJc} />
+          {ai && <span className={`pill ${ai.on ? "pill-purple" : "pill-navy"}`} title={ai.on ? "Catégories de poste et régions proposées par l'IA (modifiables)" : "IA désactivée : catégories par mots-clés, régions par table des pays"}>✦ {ai.on ? "IA" : "Règles"} : {ai.jc} catégorie{ai.jc > 1 ? "s" : ""} · {ai.reg} région{ai.reg > 1 ? "s" : ""}</span>}
           <span className="flex-1" />
           <button type="button" className={`btn-sm ${bulk ? "btn-primary" : ""}`} onClick={() => { setBulk(!bulk); setBsel(new Set()); }} title="Sélectionner plusieurs lignes pour changer leur société, pays, catégorie ou statut d'un coup">✎ Modifier plusieurs lignes</button>
           <button type="button" className="btn-sm" onClick={() => setSel(new Set(recs.filter((r) => r.ok).map((r) => r.i)))}>Tout cocher</button><button type="button" className="btn-sm" onClick={() => setSel(new Set())}>Tout décocher</button>
@@ -206,6 +226,7 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
             <span className="min-w-[220px]"><AccountPicker value={null} placeholder="Société…" onPick={(id, n) => { for (const i of bsel) setAcc(i, id, n); }} onNew={(n) => { for (const i of bsel) setAcc(i, null, n); }} /></span>
             <span className="flex items-center gap-1"><input className="input w-32 py-1 text-[var(--ink)]" list="impb-colist" placeholder="Pays" value={bulkLo} onChange={(e) => setBulkLo(e.target.value)} disabled={!bsel.size} /><datalist id="impb-colist">{lists.countries.map((c) => <option key={c} value={c} />)}</datalist><button type="button" className="btn-sm" disabled={!bsel.size || !bulkLo} onClick={() => applyBulk({ lo: bulkLo })}>Appliquer</button></span>
             <select className="input w-auto py-1 text-[var(--ink)]" disabled={!bsel.size} value="" onChange={(e) => { if (e.target.value) applyBulk({ jc: e.target.value }); }}><option value="">Catégorie…</option>{lists.jc.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}</select>
+            <select className="input w-auto py-1 text-[var(--ink)]" disabled={!bsel.size} value="" onChange={(e) => { if (e.target.value) applyBulk({ reg: e.target.value, regAi: false }); }}><option value="">Région…</option>{REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}</select>
             <select className="input w-auto py-1 text-[var(--ink)]" disabled={!bsel.size} value="" onChange={(e) => { if (e.target.value) applyBulk({ st: e.target.value }); }}><option value="">Statut…</option>{lists.ct.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
             <span className="flex-1" /><button type="button" className="btn-sm" disabled={!bsel.size} onClick={() => setBsel(new Set())}>Désélectionner</button><button type="button" className="btn-sm" onClick={() => { setBulk(false); setBsel(new Set()); }}>Terminer</button>
           </div>
@@ -213,7 +234,7 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
         <div className="mt-3 overflow-x-auto"><table className="ctable w-full min-w-[1300px]"><thead><tr>
           {bulk && <th className="w-8 bg-[var(--navy)]"><input type="checkbox" checked={list.length > 0 && list.every((r) => bsel.has(r.i))} onChange={(e) => setBsel(e.target.checked ? new Set(list.map((r) => r.i)) : new Set())} aria-label="Sélectionner toutes les lignes affichées pour modification" /></th>}
           <th className="w-8"><input type="checkbox" checked={allVisSel} onChange={(e) => setSel((S) => { const n = new Set(S); for (const r of allVisOk) { if (e.target.checked) n.add(r.i); else n.delete(r.i); } return n; })} aria-label="Tout cocher (lignes affichées)" /></th>
-          <th>Statut</th><th>Prénom</th><th>Nom</th><th>Email</th><th>Poste</th><th>Catégorie</th><th>Compte</th><th>Pays</th><th>Doublon</th></tr></thead>
+          <th>Statut</th><th>Prénom</th><th>Nom</th><th>Email</th><th>Poste</th><th>Catégorie</th><th>Compte</th><th>Pays</th><th>Région</th><th>Doublon</th></tr></thead>
           <tbody>{vis.length ? vis.map((r) => { const k = kind(r); const c = r.dup?.cid ? existing[r.dup.cid] : null; return (
             <tr key={r.i} className={`${sel.has(r.i) ? "sel" : ""} ${k === "bad" ? "opacity-60" : ""}`}>
               {bulk && <td className="bg-[var(--blue-soft)]"><input type="checkbox" checked={bsel.has(r.i)} onChange={() => setBsel((S) => { const n = new Set(S); if (n.has(r.i)) n.delete(r.i); else n.add(r.i); return n; })} aria-label="Sélectionner pour modification groupée" /></td>}
@@ -223,13 +244,14 @@ export default function ImportWizard({ lists, me }: { lists: Lists; me: string }
               <td className="ed"><input className="ci name w-32" value={r.ln} onChange={(e) => upd(r.i, { ln: e.target.value })} aria-label="Nom" /></td>
               <td className="muted max-w-[200px] truncate">{r.em}</td>
               <td className="max-w-[200px] truncate" title={r.ti}>{r.ti}</td>
-              <td className="ed"><select className={`ci ${r.jc ? "" : "text-[var(--muted)]"}`} value={r.jc} onChange={(e) => upd(r.i, { jc: e.target.value })} aria-label="Catégorie"><option value="">—</option>{lists.jc.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}</select></td>
+              <td className="ed"><span className="flex items-center gap-1"><select className={`ci ${r.jc ? "" : "text-[var(--muted)]"}`} value={r.jc} onChange={(e) => upd(r.i, { jc: e.target.value, jcAi: false })} aria-label="Catégorie"><option value="">—</option>{lists.jc.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}</select>{r.jcAi && <span className="text-[var(--purple)]" title="Proposé par l'IA d'après l'intitulé de poste">✦</span>}</span></td>
               <td className="ed min-w-[230px]"><div className="flex items-center gap-1"><AccountPicker value={r.accId} name={r.accName} onPick={(id, n) => setAcc(r.i, id, n)} onNew={(n) => setAcc(r.i, null, n)} />{r.accId ? <span className="pill pill-navy whitespace-nowrap" title={r.accVia === "domaine email" ? "Compte existant trouvé via le domaine email" : "Compte existant"}>existant{r.accVia === "domaine email" ? " · email" : ""}</span> : r.acc ? <span className="pill pill-warn whitespace-nowrap">nouveau compte</span> : null}</div></td>
               <td className="ed"><input className="ci w-28" value={r.lo} onChange={(e) => upd(r.i, { lo: e.target.value })} placeholder="Pays" aria-label="Pays" /></td>
+              <td className="ed">{!r.accId && r.acc ? <span className="flex items-center gap-1"><select className={`ci ${r.reg ? "" : "text-[var(--muted)]"}`} value={r.reg} onChange={(e) => upd(r.i, { reg: e.target.value, regAi: false })} aria-label="Région du nouveau compte"><option value="">{def.region === "auto" ? "—" : def.region}</option>{REGIONS.map((g) => <option key={g} value={g}>{g}</option>)}</select>{r.regAi && <span className="text-[var(--purple)]" title="Proposée par l'IA d'après le pays">✦</span>}</span> : <span className="muted text-xs" title="Compte existant : région inchangée">—</span>}</td>
               <td className="min-w-[230px] whitespace-normal">{r.dup ? (r.dup.infile ? <span className="muted">Même personne que la ligne {r.dup.row}</span> : c ? <div className="text-xs"><b>{c.name}</b> · {c.account} <span className="muted">(par {r.dup.type}{c.last ? `, dernier contact ${relDate(c.last)}` : ""})</span>
                 <select className="input mt-1 w-auto py-0.5 text-[11.5px]" value={r.dupAct ?? "merge"} onChange={(e) => upd(r.i, { dupAct: e.target.value as "merge" | "new" })}><option value="merge">Compléter le contact existant</option><option value="new">Créer un nouveau contact</option></select>
                 {(r.dupAct ?? "merge") === "merge" && <div className="mt-1 flex flex-wrap gap-1">{r.ev.map((e) => <span key={e} className="pill pill-ok">+ Événement : {evLab(e)}</span>)}{r.nt && <span className="pill pill-navy">+ Note</span>}{!r.ev.length && !r.nt && <span className="muted">Champs vides complétés</span>}</div>}</div> : null) : null}</td>
-            </tr>); }) : <tr><td colSpan={bulk ? 11 : 10} className="muted py-6 text-center">Aucune ligne</td></tr>}</tbody></table></div>
+            </tr>); }) : <tr><td colSpan={bulk ? 12 : 11} className="muted py-6 text-center">Aucune ligne</td></tr>}</tbody></table></div>
         {list.length > limit && <div className="muted mt-2 text-center text-xs">{limit} sur {list.length} <button type="button" className="btn-sm ml-2" onClick={() => setLimit(limit + 200)}>Afficher plus</button></div>}
       </section>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-[var(--line)] bg-white px-4 py-3 shadow-[var(--shadow)]">

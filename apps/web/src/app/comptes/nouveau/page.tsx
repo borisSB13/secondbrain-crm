@@ -1,12 +1,4 @@
-import { getConfig } from "@/lib/config";
-import AccountForm from "@/components/AccountForm";
+import { redirect } from "next/navigation";
 
-export default async function NewAccountPage() {
-  const cfg = await getConfig();
-  return (
-    <div className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">Nouveau compte</h1>
-      <AccountForm cfg={cfg} initial={{ name: "", region: "", country: "", ownerCode: "", isTarget: false, isQualified: false, employees: null, fieldReps: null, segment: "", status: "0. Unknown", industry: "", crmInPlace: "", nbaTool: "", rfpTool: "", voiceReporting: "", marketingTool: "", notes: "" }} />
-    </div>
-  );
-}
+/** Ancienne page « Nouveau compte » : la création se fait désormais en pop-up depuis la liste. */
+export default function NewAccountPage() { redirect("/comptes?nouveau=1"); }

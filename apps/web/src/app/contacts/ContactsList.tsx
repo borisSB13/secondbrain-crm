@@ -7,6 +7,7 @@ import type { ContactRow } from "@/lib/queries/contacts";
 import type { ValueItem, EventItem } from "@/lib/config";
 import { useIndex, countBy } from "@/components/useIndex";
 import MultiSelect from "@/components/MultiSelect";
+import NewContactModal from "@/components/NewContactModal";
 import { fmtDate, relDate, ownerName, todayISO } from "@/lib/format";
 import { toggleKeyPeople, setContactField, setStatusMany, type SheetField } from "@/app/actions/contacts";
 import { toggleCallList, setCallListMany } from "@/app/actions/coldcall";
@@ -35,7 +36,8 @@ const liUrl = (u: string) => (/^https?:\/\//.test(u) ? u : "https://" + u.replac
  * puces (key people, ma liste d'appels, statuts), tableau éditable en ligne (prénom, nom, poste, statut,
  * email, téléphone, canal, pays, catégorie), ★ key people, ☎ liste d'appels, sélection + actions groupées.
  */
-export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: string; initial: { q: string; travel: boolean } }) {
+export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: string; initial: { q: string; travel: boolean; nouveau?: boolean; compte?: string } }) {
+  const [creating, setCreating] = useState(!!initial.nouveau);
   const { rows, isLoading, error, mutate } = useIndex<ContactRow>("/api/contacts/index");
   const [, start] = useTransition();
   const [owner, setOwner] = useState<Owner>("all");
@@ -122,9 +124,10 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
         </span>
         <span className="flex flex-1 flex-wrap justify-end gap-2">
           <button type="button" className={`btn ${travel ? "border-[var(--green)] bg-[var(--green-soft)] text-[var(--green-dark)]" : ""}`} title="Préparer un déplacement : contacts d'une ville" onClick={() => { setTravel(!travel); if (travel) setCity(""); }}>✈ Mode déplacement{travel && " ✕"}</button>
-          <Link href="/contacts/nouveau" className="btn-primary">+ Nouveau contact</Link>
+          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>+ Nouveau contact</button>
         </span>
       </div>
+      {creating && <NewContactModal cfg={cfg} accountId={initial.compte || undefined} onClose={() => setCreating(false)} onCreated={() => mutate()} />}
       <div className="bigsearch">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" strokeLinecap="round" /></svg>
         <input type="search" placeholder="Rechercher un contact : nom, compte, poste, email…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un contact" />

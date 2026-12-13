@@ -70,7 +70,7 @@ test("import Excel : mapping automatique, doublon détecté, import puis annulat
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Annuler cet import" }).first().click();
   await expect(page.getByText("Glissez-déposez un fichier Excel ou CSV ici")).toBeVisible();
-  await expect(page.getByText(/annulé le/)).toBeVisible();
+  await expect(page.getByText(/annulé le/).first()).toBeVisible();
   const undone = await contactsIndex(request);
   expect(undone.some((r) => r.ln === `Import${tag}`)).toBe(false);
 });

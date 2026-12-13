@@ -7,6 +7,7 @@ import type { AccountRow } from "@/lib/queries/accounts";
 import type { ValueItem } from "@/lib/config";
 import { useIndex, countBy } from "@/components/useIndex";
 import MultiSelect from "@/components/MultiSelect";
+import NewAccountModal from "@/components/NewAccountModal";
 import ValuePicker from "@/components/ValuePicker";
 import type { Column } from "@/components/VirtualTable";
 import { relDate, fmtDate, ownerName } from "@/lib/format";
@@ -18,8 +19,9 @@ const DEF_IND_EXCL = ["CDMO", "CRO"];
 const fmtN = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("fr-FR"));
 
 /** Vue liste des comptes, reprise de l'artefact : sélecteur owner, KPI, grande recherche, filtres, puces de statut, tableau éditable en ligne. */
-export default function AccountsList({ cfg }: { cfg: { acc: ValueItem[]; users: { code: string; name: string }[] } }) {
+export default function AccountsList({ cfg, nouveau }: { cfg: { acc: ValueItem[]; users: { code: string; name: string }[] }; nouveau?: boolean }) {
   const router = useRouter();
+  const [creating, setCreating] = useState(!!nouveau);
   const { rows, isLoading, error, mutate } = useIndex<AccountRow>("/api/accounts/index");
   const [, start] = useTransition();
   const [owner, setOwner] = useState<Owner>("all");
@@ -95,8 +97,9 @@ export default function AccountsList({ cfg }: { cfg: { acc: ValueItem[]; users: 
         <span className="seg" title="Filtrer par owner du compte">
           {([["all", "Tous"], ["BL", "Boris"], ["PM", "Paul"]] as [Owner, string][]).map(([k, l]) => <button key={k} type="button" className={owner === k ? "on" : ""} aria-pressed={owner === k} onClick={() => pickOwner(k)}>{l}</button>)}
         </span>
-        <span className="flex flex-1 justify-end"><Link href="/comptes/nouveau" className="btn-primary">+ Nouveau compte</Link></span>
+        <span className="flex flex-1 justify-end"><button type="button" className="btn-primary" onClick={() => setCreating(true)}>+ Nouveau compte</button></span>
       </div>
+      {creating && <NewAccountModal cfg={cfg} onClose={() => setCreating(false)} onCreated={() => mutate()} />}
       <div className="kpis">
         <div className="kpi accent"><div className="lab">Comptes</div><div className="val">{isLoading && !rows.length ? "…" : fmtN(kpi.n)}</div><div className="det">{kpi.met} rencontrés au moins une fois</div></div>
         <div className="kpi"><div className="lab">En pipe</div><div className="val">{kpi.pipe}</div><div className="det">{kpi.cust} client{kpi.cust > 1 ? "s" : ""}</div></div>

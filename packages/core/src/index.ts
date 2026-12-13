@@ -6,5 +6,6 @@ export * from "./export-schema";
 export * from "./coldcall";
 export * from "./events";
 export * from "./import";
+export * from "./regions";
 export * from "./merge";
 export * from "./md";

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { audit, ConflictError } from "@/lib/audit";
 import { getMe } from "@/lib/me";
-import { norm } from "@sbcrm/core";
+import { norm, regionOf } from "@sbcrm/core";
 import type { ActionResult } from "./contacts";
 
 const Input = z.object({
@@ -25,6 +25,7 @@ function parse(fd: FormData) {
   const p = Input.safeParse(o);
   if (!p.success) return { ok: false as const, error: p.error.issues.map((i) => i.message).join(", ") };
   const { employees, fieldReps, ...rest } = p.data;
+  if (!rest.region) rest.region = regionOf(rest.country);
   const int = (s: string) => (/^\d+$/.test(s) ? parseInt(s, 10) : null);
   return { ok: true as const, data: { ...rest, employees: int(employees), fieldReps: int(fieldReps) } };
 }
@@ -42,7 +43,7 @@ export async function createAccount(_prev: ActionResult | null, fd: FormData): P
     await audit(tx, { userCode: me, entity: "account", entityId: id, action: "create", after: a });
   });
   revalidatePath("/comptes");
-  redirect(`/comptes/${id}`);
+  return { ok: true, id };
 }
 
 export async function updateAccount(id: string, version: number, _prev: ActionResult | null, fd: FormData): Promise<ActionResult> {

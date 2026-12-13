@@ -1,4 +1,5 @@
 import { norm } from "./text";
+import { regionOfCountry, type Region } from "./regions";
 
 /**
  * Import de contacts (Excel / CSV) : champs cibles, synonymes d'en-têtes, mapping automatique,
@@ -115,6 +116,19 @@ export function countryOf(raw: unknown): string {
   return segs.length === 1 ? segs[0] : segs[segs.length - 1];
 }
 
+/** Région déduite d'un lieu libre (« Royaume-Uni », « Paris », « USA »…) via `countryOf`. */
+export const regionOf = (country: string | null | undefined): Region | "" => regionOfCountry(countryOf(country));
+
+/** Ancienne valeur libre de région (France, EMEA, pays…) → région actuelle, sinon d'après le pays. */
+export function migrateRegion(old: string | null | undefined, country?: string | null): Region | "" {
+  const o = norm(old ?? "").replace(/[^a-z0-9]+/g, " ").trim();
+  if (o === "france" || o === "emea" || o === "europe") return "Europe";
+  if (o === "noram" || o === "na" || o === "north america" || o === "amerique du nord") return "NORAM";
+  if (o === "latam") return "LATAM";
+  if (o === "japac" || o === "apac" || o === "asia") return "JAPAC";
+  return regionOf(old) || regionOf(country);
+}
+
 export type ImportColumn = { name: string; samples: string[]; vals: string[]; filled: number };
 
 /** Ligne d'en-tête la plus probable parmi les 15 premières (celle avec le plus de textes non email / non téléphone). */
@@ -159,6 +173,8 @@ export function autoMap(cols: ImportColumn[]): ImportField[] {
 export type ImportDefaults = { evOn: boolean; ev: string; evDate: string; cp: string; ap: string; st: string; q: string; owner: string; region: string; acc: string };
 export type ImportRecord = {
   i: number; row: number; fn: string; ln: string; em: string; te: string; t2: string; ti: string; jc: string; acc: string; lo: string; ci: string; li: string; cp: string; ev: string[]; nt: string; st: string; ap: string;
+  /** Région du compte s'il est créé (déduite du pays, complétée par l'IA ; vide = laisser l'IA / le défaut trancher). */
+  reg: string;
 };
 export type ImportLists = { ct: { value: string; label: string }[]; jc: { value: string; label: string }[]; ap: { value: string; label: string }[]; events: { id: string; label: string }[]; jcAlias?: (v: string) => string };
 
@@ -184,7 +200,7 @@ export function buildRecords(rows: string[][], hdr: number, map: ImportField[], 
     const apv = g.ap ? findVal(L.ap, g.ap) || g.ap : d.ap;
     const evArr = [...(g.ev ? g.ev.split(/\s*[|;]\s*/).filter(Boolean).map(evMatch) : []), ...(defEv ? [defEv] : [])];
     const ev = evArr.filter((v, i) => evArr.findIndex((w) => norm(w) === norm(v)) === i);
-    out.push({ i: out.length, row: ri + hdr + 2, fn: g.fn ?? "", ln: g.ln ?? "", em: (g.em ?? "").toLowerCase().replace(/^mailto:/, ""), te: g.te ?? "", t2: g.t2 ?? "", ti: g.ti ?? "", jc: jcv, acc: g.acc ?? "", lo: g.lo ?? "", ci: g.ci ?? "", li, cp: g.cp ?? d.cp, ev, nt: g.nt ?? "", st: stv || d.st, ap: apv });
+    out.push({ i: out.length, row: ri + hdr + 2, fn: g.fn ?? "", ln: g.ln ?? "", em: (g.em ?? "").toLowerCase().replace(/^mailto:/, ""), te: g.te ?? "", t2: g.t2 ?? "", ti: g.ti ?? "", jc: jcv, acc: g.acc ?? "", lo: g.lo ?? "", ci: g.ci ?? "", li, cp: g.cp ?? d.cp, ev, nt: g.nt ?? "", st: stv || d.st, ap: apv, reg: regionOf(g.lo ?? "") });
   });
   return out;
 }

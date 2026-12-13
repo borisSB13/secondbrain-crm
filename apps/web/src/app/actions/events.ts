@@ -5,10 +5,8 @@ import { getDb } from "@/lib/db";
 import { Prisma } from "@sbcrm/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
-import { storePhoto, deletePhotoBlob, parseDataUrl } from "@/lib/photos";
-import { EVENT_OUTCOMES, STATUS_RANK, statusAfterEncounter, encounterText, photoWindow, photoExpiry, splitFiftyFifty, isKeyPeopleCategory, isoDateOrNull, evKey, type EventOutcome, type Met, type Followup } from "@sbcrm/core";
+import { EVENT_OUTCOMES, STATUS_RANK, statusAfterEncounter, encounterText, isoDateOrNull, evKey, type EventOutcome, type Met, type Followup } from "@sbcrm/core";
 import { todayISO } from "@/lib/format";
-import { getConfig, labelOf } from "@/lib/config";
 import type { ActionResult } from "./contacts";
 
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -156,58 +154,4 @@ export async function addFollowupsToCallList(eventId: string): Promise<ActionRes
     await audit(tx, { userCode: me, entity: "call_list", entityId: eventId, action: "create", after: { contactIds: ids } });
   });
   reval(eventId); return { ok: true, id: eventId, count: ids.length };
-}
-
-/** Répartition 50/50 des Key People (avec lien LinkedIn) entre Boris et Paul pour la récupération des photos. */
-export async function splitAssignments(eventId: string): Promise<ActionResult & { BL?: number; PM?: number }> {
-  const me = await getMe(); const db = getDb(); const cfg = await getConfig();
-  const ces = await db.contactEvent.findMany({ where: { eventId, contact: { deletedAt: null } }, select: { contact: { select: { id: true, jobCategory: true, linkedinUrl: true, accountId: true, account: { select: { ownerCode: true } } } } } });
-  const items = ces.map((x) => x.contact).filter((c) => isKeyPeopleCategory(c.jobCategory, (jc) => labelOf(cfg.jc, jc)) && /linkedin\.com\/in\//i.test(c.linkedinUrl)).map((c) => ({ contactId: c.id, accountId: c.accountId, ownerCode: c.account.ownerCode }));
-  const s = splitFiftyFifty(items);
-  await db.$transaction(async (tx) => {
-    for (const o of ["BL", "PM"] as const) await tx.eventAssignment.upsert({ where: { eventId_ownerCode: { eventId, ownerCode: o } }, create: { eventId, ownerCode: o, contactIds: s[o] }, update: { contactIds: s[o] } });
-    await audit(tx, { userCode: me, entity: "event_assignment", entityId: eventId, action: "upsert", after: { BL: s.BL.length, PM: s.PM.length } });
-  });
-  revalidatePath("/events"); return { ok: true, id: eventId, BL: s.BL.length, PM: s.PM.length };
-}
-
-async function putPhoto(contactId: string, eventId: string, dataUrl: string, source: string, by: string) {
-  const db = getDb();
-  const ev = await db.event.findUnique({ where: { id: eventId } }); if (!ev) throw new Error("Évènement introuvable");
-  const win = photoWindow(ev.dateFrom?.toISOString().slice(0, 10) ?? null, ev.dateTo?.toISOString().slice(0, 10) ?? null);
-  const ref = await storePhoto(dataUrl, `${evKey(eventId)}/${contactId}.jpg`);
-  const expiresAt = new Date(photoExpiry(win, Date.now()));
-  const prev = await db.eventPhoto.findUnique({ where: { contactId_eventId: { contactId, eventId } } });
-  if (prev && prev.blobUrl !== ref) await deletePhotoBlob(prev.blobUrl).catch(() => {});
-  await db.eventPhoto.upsert({ where: { contactId_eventId: { contactId, eventId } }, create: { contactId, eventId, blobUrl: ref, source, by, expiresAt }, update: { blobUrl: ref, source, by, expiresAt } });
-}
-
-/** Photo d'un participant (vignette JPEG 160 px produite côté client). */
-export async function savePhoto(contactId: string, eventId: string, dataUrl: string): Promise<ActionResult> {
-  const me = await getMe();
-  if (!parseDataUrl(dataUrl)) return { ok: false, error: "Image invalide" };
-  try { await putPhoto(contactId, eventId, dataUrl, "manuel", me); } catch (e) { return { ok: false, error: (e as Error).message }; }
-  revalidatePath("/events"); return { ok: true, id: contactId };
-}
-
-/** Import d'un fichier de photos { type: "sbcrm-evph", ev, by, photos: { contactId: dataUrl } }. */
-export async function importPhotos(eventId: string, payload: string): Promise<ActionResult & { count?: number }> {
-  const me = await getMe(); const db = getDb();
-  let j: { type?: string; ev?: string; by?: string; photos?: Record<string, string> };
-  try { j = JSON.parse(payload); } catch { return { ok: false, error: "Fichier illisible" }; }
-  if (!j || j.type !== "sbcrm-evph" || !j.photos) return { ok: false, error: "Ce fichier ne contient pas de photos du CRM" };
-  const target = j.ev && await db.event.findUnique({ where: { id: j.ev } }) ? j.ev! : eventId;
-  const known = new Set((await db.contact.findMany({ where: { id: { in: Object.keys(j.photos) }, deletedAt: null }, select: { id: true } })).map((c) => c.id));
-  let n = 0;
-  for (const [cid, d] of Object.entries(j.photos)) { if (!known.has(cid) || typeof d !== "string" || !parseDataUrl(d)) continue; try { await putPhoto(cid, target, d, "linkedin", j.by || me); n++; } catch { /* photo ignorée */ } }
-  revalidatePath("/events"); return n ? { ok: true, id: target, count: n } : { ok: false, error: "Aucune photo valide dans ce fichier" };
-}
-
-/** Supprime maintenant toutes les photos de l'évènement. */
-export async function deleteEventPhotos(eventId: string): Promise<ActionResult & { count?: number }> {
-  const me = await getMe(); const db = getDb();
-  const rows = await db.eventPhoto.findMany({ where: { eventId } });
-  for (const r of rows) await deletePhotoBlob(r.blobUrl).catch(() => {});
-  await db.$transaction(async (tx) => { await tx.eventPhoto.deleteMany({ where: { eventId } }); await audit(tx, { userCode: me, entity: "event_photo", entityId: eventId, action: "delete", before: { count: rows.length } }); });
-  revalidatePath("/events"); return { ok: true, id: eventId, count: rows.length };
 }

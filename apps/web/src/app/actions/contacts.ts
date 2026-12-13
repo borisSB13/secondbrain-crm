@@ -57,7 +57,7 @@ export async function createContact(_prev: ActionResult | null, fd: FormData): P
     await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "create", after: c });
   });
   revalidatePath("/contacts"); revalidatePath(`/comptes/${data.accountId}`);
-  redirect(`/contacts/${id}`);
+  return { ok: true, id };
 }
 
 export async function updateContact(id: string, version: number, _prev: ActionResult | null, fd: FormData): Promise<ActionResult> {

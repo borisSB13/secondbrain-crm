@@ -48,7 +48,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <Suggestions accountId={a.id} items={sug} current={sugCurrent} last={sugRaw?.t ? { t: sugRaw.t, by: sugRaw.by ?? "" } : null} enabled={ai} />
       </AccountHeader>
       <AiSummary kind="account_summary" entityId={a.id} title="Résumé IA du compte" record={summaryRecord(a.summary)} newSince={newSince(a.summary, a.interactions)} enabled={ai} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion du compte." />
-      <AccountBody accountId={a.id} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
+      <AccountBody accountId={a.id} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
         aside={<>
           {a.eventTracking.length > 0 && (
             <section className="card">

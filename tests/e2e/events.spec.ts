@@ -13,7 +13,7 @@ test("events : rencontre (Live) → résumé → modification → retrait, expor
 
   // un compte « À voir » : on le déplie et on marque la première personne rencontrée
   const card = page.locator("section.card").filter({ has: page.getByRole("button", { name: /inscrit/ }) }).first();
-  const accName = (await card.locator("div.font-medium").first().innerText()).trim();
+  const accName = (await card.locator(".nm").first().innerText()).trim();
   await card.getByRole("button", { name: "Déplier" }).click();
   const person = card.locator("a.font-medium").first();
   const pname = (await person.innerText()).trim();
@@ -55,11 +55,9 @@ test("events : rencontre (Live) → résumé → modification → retrait, expor
   expect(r.ok()).toBe(true);
   expect(await r.text()).toContain(`Note ${marker}`);
 
-  // Duel et Photos s'affichent
+  // Duel s'affiche
   await page.goto(`/events?ev=${encodeURIComponent(ev)}&mode=duel`);
   await expect(page.getByText("manches gagnées sur 6")).toBeVisible();
-  await page.goto(`/events?ev=${encodeURIComponent(ev)}&mode=photos`);
-  await expect(page.getByText("Photos des Key People")).toBeVisible();
 
   // nettoyage : retrait de la rencontre (Live), suppression de l'interaction, statut restauré non géré (test sur base de dev)
   await page.goto(`/events?ev=${encodeURIComponent(ev)}`);

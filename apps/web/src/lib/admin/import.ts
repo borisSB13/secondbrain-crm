@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getConfig } from "@/lib/config";
-import { norm, evKey, accKey, buildIndexes, resolveRecord, fileKey, type ImportRecord, type ImportDefaults, type Resolved } from "@sbcrm/core";
+import { norm, evKey, accKey, buildIndexes, resolveRecord, fileKey, regionOf, type ImportRecord, type ImportDefaults, type Resolved } from "@sbcrm/core";
 import { Prisma } from "@sbcrm/db";
 
 /** Lecture d'un fichier Excel / CSV : feuilles et lignes (texte brut, 5 000 lignes max par feuille). */
@@ -96,7 +96,7 @@ export async function runImport(me: string, input: RunInput): Promise<RunResult>
         if (!aid) {
           let id = norm(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "compte";
           if (existingIds.has(id) || await tx.account.findUnique({ where: { id } })) id = `${id}-${Date.now().toString(36)}`;
-          const region = d.region !== "auto" ? d.region : !r.lo || norm(r.lo) === "france" ? "France" : "EMEA";
+          const region = d.region !== "auto" ? d.region : r.reg || regionOf(r.lo) || "";
           const a = await tx.account.create({ data: { id, name, region, country: r.lo || "", ownerCode: d.owner, status: "0. Unknown", isStub: true, importId: impId } });
           await audit(tx, { userCode: me, entity: "account", entityId: id, action: "create", after: a, batchId: impId });
           newAcc.set(k, id); accNames.set(id, name); existingIds.add(id); aid = id; nA++;

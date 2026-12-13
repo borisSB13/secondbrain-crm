@@ -7,16 +7,17 @@ import type { ValueItem } from "@/lib/config";
 import { colorOf, relDate } from "@/lib/format";
 import { setContactField, toggleKeyPeople } from "@/app/actions/contacts";
 import CallListButton from "./CallListButton";
+import NewContactModal, { type ContactCfg } from "./NewContactModal";
 import OrgChart, { type OrgContact } from "./OrgChart";
 import AccountTimeline, { type TlIx, type TlNote } from "./AccountTimeline";
 
 export type BodyContact = { id: string; name: string; title: string; jobCategory: string; status: string; isKeyPeople: boolean; phone: string; badPhone: boolean; onCallList: boolean; managerId: string | null; nIx: number; last: string; nNotes: number };
 
 /** Corps de la fiche compte : organigramme (optionnel, pleine largeur), puis contacts à gauche et fil interactions + Notion à droite. */
-export default function AccountBody({ accountId, contacts, interactions, notes, cfg, me, types, notionToolbar, aside }: { accountId: string; contacts: BodyContact[]; interactions: TlIx[]; notes: TlNote[]; cfg: { ct: ValueItem[]; jc: ValueItem[]; users: { code: string; name: string }[] }; me: string; types: string[]; notionToolbar?: React.ReactNode; aside?: React.ReactNode }) {
+export default function AccountBody({ accountId, contacts, interactions, notes, cfg, me, types, notionToolbar, aside }: { accountId: string; contacts: BodyContact[]; interactions: TlIx[]; notes: TlNote[]; cfg: ContactCfg; me: string; types: string[]; notionToolbar?: React.ReactNode; aside?: React.ReactNode }) {
   const router = useRouter();
   const [, start] = useTransition();
-  const [orgOn, setOrgOn] = useState(false);
+  const [orgOn, setOrgOn] = useState(false); const [creating, setCreating] = useState(false);
   const [q, setQ] = useState(""); const [st, setSt] = useState("");
   const jcLabel = (v: string) => cfg.jc.find((x) => x.value === v)?.label ?? v;
   const counts = useMemo(() => { const m = new Map<string, number>(); for (const c of contacts) m.set(c.status, (m.get(c.status) ?? 0) + 1); return m; }, [contacts]);
@@ -32,12 +33,13 @@ export default function AccountBody({ accountId, contacts, interactions, notes, 
   return (
     <>
       {orgOn && contacts.length > 0 && <OrgChart contacts={orgContacts} onClose={() => setOrgOn(false)} />}
+      {creating && <NewContactModal cfg={cfg} accountId={accountId} onClose={() => setCreating(false)} onCreated={() => router.refresh()} />}
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className="card min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h2 className="font-semibold">Contacts <span className="muted text-sm font-normal">{contacts.length}</span></h2><span className="flex-1" />
             {contacts.length > 0 && <button type="button" className={orgOn ? "btn-sm btn-primary" : "btn-sm"} title="Afficher l'organigramme du compte" onClick={() => setOrgOn(!orgOn)}>⊞ Organigramme</button>}
-            <Link href={`/contacts/nouveau?compte=${accountId}`} className="btn-sm btn-primary">+ Contact</Link>
+            <button type="button" className="btn-sm btn-primary" onClick={() => setCreating(true)}>+ Contact</button>
           </div>
           {contacts.length ? (
             <>

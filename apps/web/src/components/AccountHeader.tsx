@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import ValuePicker from "./ValuePicker";
 import type { ValueItem } from "@/lib/config";
+import { REGIONS } from "@sbcrm/core";
 import type { FieldValues } from "@/lib/queries/accounts";
 import { setAccountField, type InlineField } from "@/app/actions/accounts";
 import { relDate } from "@/lib/format";
@@ -35,7 +36,7 @@ export default function AccountHeader({ a, cfg, values, children }: { a: Account
       </div>
       <div className="fields">
         <Text label="Nom du compte" value={a.name} onCommit={(v) => { if (v.trim()) save("name", v.trim()); }} />
-        <div className="fld"><label htmlFor="af-region">Région</label><select id="af-region" className="input" value={a.region} onChange={(e) => save("region", e.target.value)}>{[...new Set(["", "France", "EMEA", a.region])].map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select></div>
+        <div className="fld"><label htmlFor="af-region">Région</label><select id="af-region" className="input" value={a.region} onChange={(e) => save("region", e.target.value)}>{[...new Set(["", ...REGIONS, a.region])].map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select></div>
         <Pick label="Pays" value={a.country} options={values.country} closed onChange={(v) => save("country", v)} />
         <Pick label="Industrie" value={a.industry} options={values.industry} closed onChange={(v) => save("industry", v)} />
         <Text label="Employés" value={a.employees == null ? "" : String(a.employees)} numeric onCommit={(v) => save("employees", v ? parseInt(v, 10) : null)} />

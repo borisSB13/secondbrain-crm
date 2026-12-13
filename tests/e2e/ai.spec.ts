@@ -49,7 +49,7 @@ test.describe("couche IA", () => {
     await expect(dlg).toBeVisible();
     await expect(dlg.getByText(/Généré le/)).toBeVisible({ timeout: 30_000 });
     await expect(dlg.getByRole("button", { name: "↻ Régénérer" })).toBeVisible();
-    await dlg.getByRole("button", { name: "Fermer" }).click();
+    await dlg.getByRole("button", { name: "Fermer", exact: true }).click();
     await expect(dlg).toBeHidden();
   });
 });

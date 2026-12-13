@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { generateSummary, loadEventBrief, type SummaryRecord } from "@/app/actions/ai";
 import { AiSections, AiFooter } from "@/components/AiSummary";
+import Modal from "@/components/Modal";
 
 /**
  * Fenêtre « ✦ Brief » d'un compte présent sur le salon (usage n° 3) : charge le brief existant,
@@ -9,11 +10,11 @@ import { AiSections, AiFooter } from "@/components/AiSummary";
  */
 export default function EventBriefModal({ accountId, name, hasBrief, aiEnabled, onClose }: { accountId: string; name: string; hasBrief: boolean; aiEnabled: boolean; onClose: () => void }) {
   const [rec, setRec] = useState<SummaryRecord | null>(null);
-  const [stage, setStage] = useState(hasBrief ? "Chargement…" : aiEnabled ? "Lecture des notes Notion et rédaction du brief…" : "");
+  const [stage, setStage] = useState(hasBrief ? "Chargement…" : aiEnabled ? "Lecture des notes et rédaction du brief…" : "");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const gen = () => start(async () => {
-    setError(""); setStage("Lecture des notes Notion et rédaction du brief…");
+    setError(""); setStage("Lecture des notes et rédaction du brief…");
     const r = await generateSummary("event_brief", accountId);
     setStage("");
     if (r.ok) setRec(r.data); else setError(r.error);
@@ -29,14 +30,12 @@ export default function EventBriefModal({ accountId, name, hasBrief, aiEnabled, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId]);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-2 sm:items-center" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-lg bg-white p-4 shadow-xl" role="dialog" aria-label={`Brief ${name}`} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-2 flex items-center gap-2"><h2 className="font-semibold"><span className="text-violet-600">✦</span> Brief {name}</h2><span className="flex-1" /><button type="button" className="btn-sm" onClick={onClose}>Fermer</button></div>
-        {stage && <div className="muted flex items-center gap-2 text-sm"><span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-violet-300 border-t-violet-600" />{stage}</div>}
-        {rec && !stage && <><AiSections sections={rec.content.sections} /><div className="mt-2 flex items-center gap-2"><AiFooter r={rec} /><span className="flex-1" />{aiEnabled && <button type="button" className="btn-sm" onClick={gen} disabled={pending}>↻ Régénérer</button>}</div></>}
-        {!rec && !stage && !error && <div className="muted text-sm">Aucun brief pour l'instant.</div>}
-        {error && <div className="mt-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-sm text-red-700">{error}{aiEnabled && <button type="button" className="btn-sm ml-2" onClick={gen} disabled={pending}>Réessayer</button>}</div>}
-      </div>
-    </div>
+    <Modal label={`Brief ${name}`} title={<><span className="text-[#7b5ea7]">✦</span> Brief {name}</>} sub="CRM · suggestions / NBA · voice assistant · sales team · avec nous" onClose={onClose}
+      footer={<><span className="flex-1 text-left">{rec && !stage && <AiFooter r={rec} />}</span>{aiEnabled && rec && !stage && <button type="button" className="btn-sm" onClick={gen} disabled={pending}>↻ Régénérer</button>}<button type="button" className="btn-sm" onClick={onClose}>Fermer</button></>}>
+      {stage && <div className="muted flex items-center gap-2 text-sm"><span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-[#d9cdf0] border-t-[#7b5ea7]" />{stage}</div>}
+      {rec && !stage && <AiSections sections={rec.content.sections} />}
+      {!rec && !stage && !error && <div className="muted text-sm">Aucun brief pour l'instant.</div>}
+      {error && <div className="mt-2 rounded-lg border border-[#f6cfcd] bg-[var(--red-soft)] px-3 py-2 text-sm text-[var(--red)]">{error}{aiEnabled && <button type="button" className="btn-sm ml-2" onClick={gen} disabled={pending}>Réessayer</button>}</div>}
+    </Modal>
   );
 }

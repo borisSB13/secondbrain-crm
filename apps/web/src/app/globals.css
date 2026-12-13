@@ -2,7 +2,7 @@
 
 /* Charte SecondBrain (reprise de l'artifact crm-code.html) : Lexend, bleu marine, vert, cartes à ombre douce. */
 @theme {
-  --font-sans: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-lexend), "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Gris froids dérivés du bleu marine : les classes zinc-* existantes prennent la teinte de la charte. */
   --color-zinc-50: #f7fafc;
   --color-zinc-100: #eef2f7;
@@ -33,6 +33,8 @@
   --line: #e3e8ef;
   --bg: #f4f6f9;
   --card: #ffffff;
+  --purple: #7b5ea7;
+  --purple-soft: #efe9fb;
   --radius: 14px;
   --shadow: 0 1px 3px rgba(24, 52, 85, 0.08), 0 6px 18px rgba(24, 52, 85, 0.06);
 }
@@ -363,3 +365,79 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .tl-one .x { @apply ml-auto inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#f4f6f9] p-0 text-[15px] leading-none text-[#8a97a8] hover:bg-[var(--blue-soft)] hover:text-[var(--navy)]; }
 .tl-one .x + .x { @apply ml-1.5 hover:bg-[var(--red-soft)] hover:text-[var(--red)]; }
 .pill-purple { background: #efe9fb; color: #5b3fb0; }
+
+/* ---------- Finitions globales : transitions douces, focus visible ---------- */
+.btn, .btn-primary, .btn-sm, .btn-danger, .chip, .seg button, .evmode a, .evseg button, .telbtn, .aibtn, .evcheck, .xclose, .oc, .star, .ownbtn, .msbtn, .fpkbtn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease; }
+.btn:active, .btn-primary:active, .btn-sm:active, .chip:active, .aibtn:active, .evcheck:active { transform: translateY(1px); }
+.card { transition: box-shadow .2s ease; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 6px; }
+.input:focus-visible, .bigsearch input:focus-visible { outline: none; }
+.seg.sm button { padding: 5px 12px; font-size: 12.5px; }
+
+/* ---------- Pop-ups (ajout contact / compte, rencontre, brief IA…) ---------- */
+.modal-scrim { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px 12px; background: rgba(15, 36, 64, .42); backdrop-filter: blur(2px); overflow-y: auto; animation: fadein .15s ease; }
+.modal { width: 100%; max-height: 88vh; display: flex; flex-direction: column; background: #fff; border-radius: 18px; box-shadow: 0 20px 60px rgba(15, 36, 64, .3); animation: popin .18s ease; }
+.modal-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.modal-head h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--navy); }
+.modal-head .sub { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.modal-body { flex: 1; overflow: auto; padding: 16px 20px; }
+.modal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: #fafbfc; border-radius: 0 0 18px 18px; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popin { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- Events : en-tête ---------- */
+.evpick { position: relative; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; padding: 6px 12px 6px 12px; font-size: 15px; font-weight: 600; color: var(--navy); cursor: pointer; }
+.evpick:hover { border-color: var(--navy); }
+.evpick i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--green); flex: none; }
+.evpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: inherit; padding-right: 2px; cursor: pointer; outline: none; max-width: 60vw; }
+.evpick .caret { font-size: 12px; color: var(--muted); }
+.evdates { display: inline-flex; gap: 6px; }
+.evdate { position: relative; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--amber-soft); color: #9a6614; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; overflow: hidden; }
+.evdate.none { background: #f1f4f8; color: var(--muted); font-weight: 400; }
+.evdate input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.evmode { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 2px; }
+.evmode a { border-radius: 8px; padding: 6px 16px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.evmode a:hover { color: var(--navy); background: #f4f6f9; }
+.evmode a.on { background: var(--navy); color: #fff; }
+.evprog { display: grid; gap: 4px; padding-top: 2px; }
+.evprog > div:not(.bar) { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink); }
+.evprog > div:not(.bar) + .bar { margin-bottom: 6px; }
+.evprog b { font-size: 15px; font-weight: 600; color: var(--navy); }
+.evprog .r { margin-left: auto; font-size: 12px; color: var(--muted); }
+.evprog .bar { height: 8px; border-radius: 999px; background: #eef2f7; overflow: hidden; }
+.evprog .bar i { display: block; height: 100%; border-radius: 999px; background: var(--green); transition: width .4s ease; }
+.evprog .bar i.kp { background: var(--purple); }
+
+/* ---------- Events : Live ---------- */
+.evseg { display: flex; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 3px; }
+.evseg button { flex: 1; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.evseg button:hover { background: #f4f6f9; color: var(--navy); }
+.evseg button.on { background: var(--navy); color: #fff; }
+.evacc { padding: 12px 14px; }
+.evacc.open { box-shadow: 0 0 0 2px var(--green-soft), var(--shadow); }
+.evacc .nm { font-size: 15px; font-weight: 600; color: var(--navy); line-height: 1.25; }
+.evcheck { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border: 2px solid #cfd8e3; border-radius: 7px; background: #fff; font-size: 14px; font-weight: 700; color: #fff; }
+.evcheck.on { background: var(--green); border-color: var(--green); color: var(--navy); }
+.evcheck.sm { width: 20px; height: 20px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+button.evcheck:hover { border-color: var(--green); }
+.aibtn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--purple); background: #fff; color: var(--purple); font-size: 15px; }
+.aibtn:hover { background: var(--purple-soft); }
+.aibtn.on { background: var(--purple); color: #fff; }
+.rdvpill { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; background: var(--green-soft); color: var(--green-dark); padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rdvpill:hover { background: var(--green); color: var(--navy); }
+.caret { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); font-size: 13px; }
+button.caret:hover { background: #f4f6f9; color: var(--navy); }
+.evrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.evrow:first-child { border-top: 0; }
+
+/* ---------- Events : Résumé ---------- */
+.ownav { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; color: #fff; }
+.ownav.bl { background: var(--navy); }
+.ownav.pm { background: var(--purple); }
+.avtiny { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--blue-soft); color: var(--navy); font-size: 10.5px; font-weight: 600; letter-spacing: .3px; }
+.avtiny.lg { width: 30px; height: 30px; font-size: 11.5px; }
+.evtable thead th { padding: 9px 12px; font-size: 11.5px; }
+.evtable thead th:first-child, .evtable thead th:last-child { border-radius: 0; }
+.evtable tbody td { padding: 9px 12px; }
+.evtable tr.detail td { background: #fafbfc; padding: 4px 14px 10px 44px; }
+.evtable tr.detail:hover td { background: #fafbfc; }

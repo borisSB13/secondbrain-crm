@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { callOutcomeEffects, dueState, addDays, telHref, statusAfterEncounter, STATUS_RANK, encounterText, photoWindow, photoExpiry, defaultEventId, splitFiftyFifty, metInfo } from "@sbcrm/core";
+import { callOutcomeEffects, dueState, addDays, telHref, statusAfterEncounter, STATUS_RANK, encounterText, defaultEventId, metInfo } from "@sbcrm/core";
 
 const today = "2026-12-06";
 const base = { today, contact: { status: "Pas adressé", phone: "+33 6 11 22 33 44", phone2: "", badPhones: [], approachChannel: "" }, current: null };
@@ -54,25 +54,10 @@ describe("events", () => {
     expect(statusAfterEncounter("Contacté", "chat", STATUS_RANK)).toBeNull();
     expect(encounterText("Veeva Summit 2026", "int", " bla ")).toBe("Veeva Summit 2026 · Intéressé · bla");
   });
-  it("fenêtre des photos : J-7 → fin + 3 jours, sinon 14 jours", () => {
-    const w = photoWindow("2026-11-18", "2026-11-20")!;
-    expect(new Date(w.from).toISOString().slice(0, 10)).toBe("2026-11-11");
-    expect(new Date(w.to + 1).toISOString().slice(0, 10)).toBe("2026-11-24");
-    expect(photoWindow(null, null)).toBeNull();
-    expect(photoExpiry(null, Date.UTC(2026, 0, 1))).toBe(Date.UTC(2026, 0, 15));
-  });
   it("évènement courant par défaut", () => {
     const ev = [{ id: "old", dateFrom: "2026-01-01" }, { id: "soon", dateFrom: "2026-12-10" }, { id: "later", dateFrom: "2027-01-05" }, { id: "nodate", dateFrom: null }];
     expect(defaultEventId(ev, {}, today)).toBe("soon");
     expect(defaultEventId([ev[0], ev[3]], { nodate: 5, old: 2 }, today)).toBe("nodate");
-  });
-  it("répartition 50/50 par compte", () => {
-    const items = [...Array(6)].map((_, i) => ({ contactId: `a${i}`, accountId: "A", ownerCode: "BL" })).concat([{ contactId: "b1", accountId: "B", ownerCode: "BL" }, { contactId: "c1", accountId: "C", ownerCode: "BL" }, { contactId: "c2", accountId: "C", ownerCode: "BL" }, { contactId: "d1", accountId: "D", ownerCode: "PM" }]);
-    const s = splitFiftyFifty(items);
-    // les comptes restent entiers : A (6) ne peut pas être coupé, B et C passent chez Paul → 6 / 4
-    expect(s.BL.sort()).toEqual(["a0", "a1", "a2", "a3", "a4", "a5"]); expect(s.PM.sort()).toEqual(["b1", "c1", "c2", "d1"]);
-    const even = splitFiftyFifty([...Array(4)].map((_, i) => ({ contactId: `x${i}`, accountId: `X${i}`, ownerCode: "BL" })));
-    expect(even.BL.length).toBe(2); expect(even.PM.length).toBe(2);
   });
   it("déjà rencontré en RDV", () => {
     expect(metInfo({ rdvDates: [], notionNotes: 0, status: "Contacté", accountOwner: "BL" })).toBeNull();
