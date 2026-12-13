@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { writeFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { getMe } from "@/lib/me";
+import { apiUser, unauthorized } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { userEmailsFromEnv } from "@/lib/users";
 import { runImport, ImportMismatch } from "../../../../../../../scripts/import-export";
@@ -12,7 +12,7 @@ export const maxDuration = 600;
 
 /** Admin › Import : charge un export JSON de l'ancienne app (même moteur que `npm run import`). */
 export async function POST(req: Request) {
-  await getMe();
+  if (!(await apiUser())) return unauthorized();
   const fd = await req.formData();
   const file = fd.get("file");
   if (!(file instanceof File) || !file.name.endsWith(".json")) return NextResponse.json({ ok: false, error: "Fichier .json attendu" }, { status: 400 });

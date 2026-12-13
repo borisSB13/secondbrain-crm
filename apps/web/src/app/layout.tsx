@@ -7,6 +7,8 @@ import { currentUser } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { ensureUsersFromEnv } from "@/lib/users";
 import { callListCount } from "@/lib/queries/coldcall";
+import { after } from "next/server";
+import { syncIfStale } from "@/lib/admin/granola";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
   if (!users.length && me.bypass && (await ensureUsersFromEnv())) users = await getDb().user.findMany({ orderBy: { code: "asc" }, select: { code: true, name: true } });
   const calls = me.code === "BL" || me.code === "PM" ? await callListCount(me.code).catch(() => 0) : 0;
+  // Granola : lecture des nouvelles réunions en arrière-plan (au plus toutes les 15 min par utilisateur).
+  if (me.code) after(() => syncIfStale(me.code).catch(() => {}));
   return (
     <html lang="fr" className={lexend.variable}>
       <body className="min-h-screen antialiased">

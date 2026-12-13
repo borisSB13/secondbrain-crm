@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const [lists, events, pending, gs] = await Promise.all([
     db.valueList.groupBy({ by: ["kind"], _count: { _all: true } }),
     db.event.count(),
-    db.granolaMeeting.count({ where: { status: "pending" } }),
+    db.granolaMeeting.count({ where: { status: { in: ["pending", "proposed"] } } }),
     gsyncSettings(),
   ]);
   const n = (k: string) => lists.find((l) => l.kind === k)?._count._all ?? 0;

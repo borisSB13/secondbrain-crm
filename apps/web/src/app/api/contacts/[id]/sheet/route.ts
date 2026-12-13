@@ -1,6 +1,6 @@
 import { contactDetail, accountColleagues } from "@/lib/queries/contacts";
 import { getConfig } from "@/lib/config";
-import { getMe } from "@/lib/me";
+import { apiUser, unauthorized } from "@/lib/me";
 import { aiEnabled } from "@/lib/ai";
 import { summaryRecord, newSince } from "@/lib/ai/summary";
 import { noteDrafts } from "@/app/actions/notes";
@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 /** Fiche contact complète pour le bandeau latéral (JSON sérialisable). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [c, cfg, me] = await Promise.all([contactDetail(id), getConfig(), getMe()]);
+  const me = await apiUser(); if (!me) return unauthorized();
+  const [c, cfg] = await Promise.all([contactDetail(id), getConfig()]);
   if (!c) return Response.json({ error: "Contact introuvable" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   const [colleagues, drafts] = await Promise.all([accountColleagues(c.accountId), noteDrafts(id)]);
   const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : "");

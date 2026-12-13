@@ -1,4 +1,5 @@
 "use client";
+import CalendarIcon from "@/components/CalendarIcon";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -22,5 +23,5 @@ export default function DatePill({ value, cls, text, title, label, onChange }: {
         onKeyDown={(e) => { if (e.key === "Escape") setEdit(false); if (e.key === "Enter") { const v = (e.target as HTMLInputElement).value; if (v) onChange(v); setEdit(false); } }} />
     );
   }
-  return <button type="button" className={`datepill ${cls ?? ""}`} title={title} aria-label={label} onClick={() => setEdit(true)}>📅 {text}</button>;
+  return <button type="button" className={`datepill ${cls ?? ""}`} title={title} aria-label={label} onClick={() => setEdit(true)}><CalendarIcon /> {text}</button>;
 }

@@ -416,7 +416,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 
 /* ---------- Events : Live ---------- */
 .evseg { display: flex; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 3px; }
-.evseg button { flex: 1; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.evseg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .evseg button:hover { background: #f4f6f9; color: var(--navy); }
 .evseg button.on { background: var(--navy); color: #fff; }
 .evacc { padding: 12px 14px; }
@@ -431,6 +431,13 @@ button.evcheck:hover { border-color: var(--green); }
 .aibtn.on { background: var(--purple); color: #fff; }
 .rdvpill { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; background: var(--green-soft); color: var(--green-dark); padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .rdvpill:hover { background: var(--green); color: var(--navy); }
+.granprop { border-left: 4px solid var(--purple); display: flex; flex-direction: column; gap: 8px; }
+.granprop .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rdvlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rdvlist li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+.rdvlist li:first-child { border-top: 0; }
+.rdvlist .when { flex: none; width: 82px; font-size: 12px; font-weight: 600; color: var(--green-dark); padding-top: 1px; }
+.rdvlist .ttl { font-size: 13px; font-weight: 500; color: var(--navy); }
 .caret { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); font-size: 13px; }
 button.caret:hover { background: #f4f6f9; color: var(--navy); }
 .evrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
@@ -491,3 +498,4 @@ button.caret:hover { background: #f4f6f9; color: var(--navy); }
 .combo-list button.hi { background: var(--blue-soft); }
 .combo-list button.cur { font-weight: 600; color: var(--navy); }
 .combo.sm .input { padding-top: 3px; padding-bottom: 3px; font-size: 12px; }
+.combo.mapped .input { background: var(--green-soft); border-color: #bfe8d6; color: var(--green-dark); font-weight: 500; }

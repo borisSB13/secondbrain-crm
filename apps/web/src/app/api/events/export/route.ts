@@ -3,11 +3,13 @@ import { Prisma } from "@sbcrm/db";
 import { csv } from "@/lib/csv";
 import { EVENT_OUTCOMES, metOutcome, norm, type Met } from "@sbcrm/core";
 import { ownerName } from "@/lib/format";
+import { apiUser, unauthorized } from "@/lib/me";
 
 export const dynamic = "force-dynamic";
 
 /** Export CSV des rencontres d'un évènement (evExport de crm.html). */
 export async function GET(req: Request) {
+  if (!(await apiUser())) return unauthorized();
   const eventId = new URL(req.url).searchParams.get("ev") ?? "";
   const db = getDb();
   const ev = await db.event.findUnique({ where: { id: eventId } }); if (!ev) return new Response("Évènement introuvable", { status: 404 });

@@ -1,4 +1,5 @@
 "use client";
+import CalendarIcon from "@/components/CalendarIcon";
 import PhoneIcon from "@/components/PhoneIcon";
 import { useMemo, useState, useTransition, useDeferredValue } from "react";
 import EventBriefModal from "./EventBriefModal";
@@ -6,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import type { EventData, EvAccount, EvPerson } from "@/lib/queries/events";
+import { openContact } from "@/components/openContact";
+import { fmtDate } from "@/lib/format";
 import type { AccountRow } from "@/lib/queries/accounts";
 import { norm, EVENT_OUTCOMES, metOutcome } from "@sbcrm/core";
 import { accSeen, accSeenBy, metTime } from "@/lib/eventStats";
@@ -27,6 +30,7 @@ export default function EventLive({ data }: { data: EventData }) {
   const [flt, setFlt] = useState<"todo" | "done" | "all" | "mine">("todo");
   const [kp, setKp] = useState(false); const [rdvOnly, setRdvOnly] = useState(false);
   const [brief, setBrief] = useState<{ id: string; name: string; has: boolean } | null>(null);
+  const [rdvList, setRdvList] = useState<EvAccount | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [sheet, setSheet] = useState<Sheet>(null); const [toast, setToast] = useState("");
   const [addAcc, setAddAcc] = useState(false); const [quick, setQuick] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export default function EventLive({ data }: { data: EventData }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${p.id}`}>{p.fn} {p.ln}</Link>
           {p.kp && <span className="star on text-[13px]" title="Key people">★</span>}
-          {p.rdv && <span className="pill pill-navy" title={`Déjà rencontré : ${p.rdv.why.join(" · ")}`}>📅 RDV{p.rdv.who.length ? ` · ${p.rdv.who.map(ownerName).join(" + ")}` : ""}</span>}
+          {p.rdv && <span className="pill pill-navy" title={`Déjà rencontré : ${p.rdv.why.join(" · ")}`}><CalendarIcon /> RDV{p.rdv.who.length ? ` · ${p.rdv.who.map(ownerName).join(" + ")}` : ""}</span>}
           {p.reg && <span className="pill pill-warn">inscrit</span>}</div>
         <div className="muted text-xs">{p.ti || p.jcl}{p.co && <span className="ml-1 rounded bg-zinc-100 px-1">{p.co}</span>}{p.met && ` · vu ${p.met.by ? "par " + ownerName(p.met.by) + " " : ""}à ${metTime(p.met)}${p.met.oc ? " · " + EVENT_OUTCOMES[metOutcome(p.met)] : ""}`}</div>
       </div>
@@ -101,7 +105,7 @@ export default function EventLive({ data }: { data: EventData }) {
       <div className="evseg" role="group" aria-label="Personnes affichées">
         <button type="button" className={!kp ? "on" : ""} aria-pressed={!kp} onClick={() => setKp(false)}>Tous</button>
         <button type="button" className={kp ? "on" : ""} aria-pressed={kp} onClick={() => setKp(true)} title="Commercial excellence, Digital, IT et Sales ops">★ Key People</button>
-        <button type="button" className={rdvOnly ? "on" : ""} aria-pressed={rdvOnly} onClick={() => setRdvOnly(!rdvOnly)} title="Uniquement les personnes déjà rencontrées en RDV par Boris ou Paul">📅 RDV</button>
+        <button type="button" className={rdvOnly ? "on" : ""} aria-pressed={rdvOnly} onClick={() => setRdvOnly(!rdvOnly)} title="Uniquement les personnes déjà rencontrées en RDV par Boris ou Paul"><CalendarIcon /> RDV</button>
       </div>
       <div className="flex flex-col gap-2.5">
         {list.map((a) => { const isOpen = searching || open.has(a.id); const who = ["BL", "PM"].filter((o) => accSeenBy(a, o)).map(ownerName); const seen = a.people.filter((p) => p.met).length; const nMet = [...a.people, ...a.others].filter((p) => p.rdv).length;
@@ -111,7 +115,7 @@ export default function EventLive({ data }: { data: EventData }) {
                 <span className={`evcheck ${accSeen(a) ? "on" : ""}`} title={accSeen(a) ? "Vu : au moins une personne rencontrée" : "Pas encore vu"}>{accSeen(a) ? "✓" : ""}</span>
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => toggle(a.id)} aria-expanded={isOpen}><div className="nm">{a.n}</div><div className="muted text-xs">{ownerName(ownerOf(a))} · {a.people.length} inscrit{a.people.length > 1 ? "s" : ""}{seen ? ` · ${seen} rencontré${seen > 1 ? "s" : ""}` : ""}{who.length ? ` · vu par ${who.join(" et ")}` : ""}</div></button>
                 <button type="button" className={`aibtn ${a.brief ? "on" : ""}`} onClick={() => setBrief({ id: a.id, name: a.n, has: a.brief })} title={a.brief ? "Brief IA prêt : CRM, suggestions, voice assistant, sales team" : "Générer le brief IA du compte"} aria-label={`Brief IA ${a.n}`}>✦</button>
-                {(a.nRdv > 0 || nMet > 0) && <Link className="rdvpill" href={`/comptes/${a.id}`} title={`${a.nRdv} RDV au total avec ${a.n}${nMet ? ` · ${nMet} contact${nMet > 1 ? "s" : ""} déjà rencontré${nMet > 1 ? "s" : ""}` : ""}`} aria-label={`${a.nRdv} RDV avec ${a.n}`}>📅 {a.nRdv || nMet}</Link>}
+                {(a.nRdv > 0 || nMet > 0) && <button type="button" className="rdvpill" onClick={() => setRdvList(a)} title={`${a.nRdv} RDV au total avec ${a.n}${nMet ? ` · ${nMet} contact${nMet > 1 ? "s" : ""} déjà rencontré${nMet > 1 ? "s" : ""}` : ""} · cliquer pour la liste`} aria-label={`${a.nRdv} RDV avec ${a.n}`}><CalendarIcon /> {a.nRdv || nMet}</button>}
                 <button type="button" className="caret" onClick={() => toggle(a.id)} aria-label={isOpen ? "Replier" : "Déplier"}>{isOpen ? "▴" : "▾"}</button>
               </div>
               {isOpen && <div className="mt-2 border-t border-[var(--line)] pt-1"><People a={a} /></div>}
@@ -130,6 +134,23 @@ export default function EventLive({ data }: { data: EventData }) {
       {addAcc && <AddAccount accounts={accIdx?.rows ?? []} present={present} onPick={(id) => start(async () => { await addAccountToEvent(id, E); setAddAcc(false); router.refresh(); })} onClose={() => setAddAcc(false)} />}
       {quick && <QuickPerson accountId={quick} accountName={data.accounts.find((a) => a.id === quick)?.n ?? ""} eventId={E} jc={data.jc} onClose={() => setQuick(null)} onCreated={(id, fn, ln, ti) => { setQuick(null); setSheet({ id, fn, ln, ti, an: data.accounts.find((a) => a.id === quick)?.n ?? "" }); }} />}
       {brief && <EventBriefModal accountId={brief.id} name={brief.name} hasBrief={brief.has} aiEnabled={data.ai} onClose={() => setBrief(null)} />}
+      {rdvList && (
+        <Modal label={`RDV avec ${rdvList.n}`} width="max-w-xl" onClose={() => setRdvList(null)} title={<><CalendarIcon size={16} /> {rdvList.nRdv} RDV avec {rdvList.n}</>} sub={rdvList.nRdv ? "Du plus récent au plus ancien · cliquer sur un participant ouvre sa fiche" : "Aucun RDV loggé dans le CRM : les personnes ci-dessous sont marquées « déjà rencontrées » d'après les anciennes notes Notion ou leur statut."}
+          footer={<><Link className="btn" href={`/comptes/${rdvList.id}`}>Ouvrir le compte ↗</Link><span className="flex-1" /><button type="button" className="btn-primary" onClick={() => setRdvList(null)}>Fermer</button></>}>
+          {rdvList.rdvs.length > 0 && <ul className="rdvlist">
+            {rdvList.rdvs.map((r) => <li key={r.id}>
+              <div className="when">{fmtDate(r.date)}</div>
+              <div className="min-w-0 flex-1"><div className="ttl">{r.title || "RDV"}</div><div className="muted text-xs">par {ownerName(r.by)}{r.who.length ? " · avec " : ""}{r.who.map((w, i) => <span key={w.id}>{i > 0 && ", "}<button type="button" className="link" onClick={() => { setRdvList(null); openContact(w.id); }}>{w.name}</button></span>)}</div></div>
+            </li>)}
+          </ul>}
+          {rdvList.rdvs.length === 0 && <ul className="rdvlist">
+            {[...rdvList.people, ...rdvList.others].filter((p) => p.rdv).map((p) => <li key={p.id}>
+              <div className="when">{p.rdv?.rdvDate ? fmtDate(p.rdv.rdvDate) : "—"}</div>
+              <div className="min-w-0 flex-1"><button type="button" className="ttl link" onClick={() => { setRdvList(null); openContact(p.id); }}>{p.fn} {p.ln}</button><div className="muted text-xs">{p.ti}{p.ti ? " · " : ""}{p.rdv?.why.join(" · ")}{p.rdv?.who.length ? ` · ${p.rdv.who.map(ownerName).join(" + ")}` : ""}</div></div>
+            </li>)}
+          </ul>}
+        </Modal>
+      )}
     </div>
   );
 }

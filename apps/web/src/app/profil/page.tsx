@@ -34,7 +34,7 @@ export default async function ProfilePage() {
       </section>
       <section className="card">
         <h2 className="font-semibold">Granola</h2>
-        <p className="muted mb-2 text-sm">Dans Granola : Settings → Connectors → API keys → Create new key (clé personnelle, scope « Personal notes »). La clé est stockée chiffrée et sert à récupérer tes réunions.</p>
+        <p className="muted mb-2 text-sm">Dans Granola : Connect → Personal API keys → Create new key (clé personnelle, scope « Personal notes »). La clé est stockée chiffrée et sert à récupérer tes réunions.</p>
         <GranolaKeyForm connected={Boolean(u.granolaApiKeyEnc)} />
         {u.granolaApiKeyEnc && <div className="mt-1 text-sm text-emerald-700">Clé enregistrée.</div>}
       </section>

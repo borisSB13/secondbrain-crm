@@ -14,10 +14,12 @@ import DangerButton from "@/components/DangerButton";
 import { getMe } from "@/lib/me";
 import { deleteAccount } from "@/app/actions/accounts";
 import { fmtDate, ownerName } from "@/lib/format";
+import GranolaProposals from "@/components/GranolaProposals";
+import { proposalsFor } from "@/lib/admin/granola";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [a, cfg, me, values] = await Promise.all([accountDetail(id), getConfig(), getMe(), accountFieldValues()]);
+  const [a, cfg, me, values, proposals] = await Promise.all([accountDetail(id), getConfig(), getMe(), accountFieldValues(), proposalsFor(id)]);
   if (!a) notFound();
   const sugRaw = a.suggestions as { t?: number; by?: string; items?: SuggestionItem[] } | null;
   const sugCurrent = currentSugValues(a);
@@ -47,6 +49,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         a={{ id: a.id, name: a.name, region: a.region, country: a.country, ownerCode: a.ownerCode, isTarget: a.isTarget, isQualified: a.isQualified, isStub: a.isStub, employees: a.employees, fieldReps: a.fieldReps, segment: a.segment, status: a.status, industry: a.industry, crmInPlace: a.crmInPlace, nbaTool: a.nbaTool, rfpTool: a.rfpTool, voiceReporting: a.voiceReporting, marketingTool: a.marketingTool, notes: a.notes, nContacts: a.contacts.length, nRdv, last: a.last }}>
         <Suggestions accountId={a.id} items={sug} current={sugCurrent} last={sugRaw?.t ? { t: sugRaw.t, by: sugRaw.by ?? "" } : null} enabled={ai} />
       </AccountHeader>
+      <GranolaProposals accountId={a.id} items={proposals} />
       <AiSummary kind="account_summary" entityId={a.id} title="Résumé IA du compte" record={summaryRecord(a.summary)} newSince={newSince(a.summary, a.interactions)} enabled={ai} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion du compte." />
       <AccountBody accountId={a.id} accountName={a.name} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
         aside={<>

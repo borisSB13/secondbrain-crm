@@ -169,7 +169,7 @@ export async function mergeAccounts(keepId: string, otherId: string, picks: Reco
 
 /** Doublons probables de contacts : même prénom et nom (fiches non supprimées). */
 export async function probableContactDups(): Promise<{ id: string; name: string; account: string; title: string; email: string }[][]> {
-  const db = getDb();
+  await getMe(); const db = getDb();
   const rows = await db.contact.findMany({ where: { deletedAt: null }, select: { id: true, firstName: true, lastName: true, title: true, email: true, account: { select: { name: true } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] });
   const g = new Map<string, typeof rows>();
   for (const c of rows) { const k = nameKey(c.firstName, c.lastName); if (k) (g.get(k) ?? g.set(k, []).get(k)!).push(c); }

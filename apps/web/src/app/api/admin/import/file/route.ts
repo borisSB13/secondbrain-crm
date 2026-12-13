@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getMe } from "@/lib/me";
+import { apiUser, unauthorized } from "@/lib/me";
 import { readSpreadsheet } from "@/lib/admin/import";
 
 export const dynamic = "force-dynamic";
 
 /** Étape 1 de l'import : lecture du fichier Excel / CSV côté serveur (feuilles + lignes en texte). */
 export async function POST(req: Request) {
-  await getMe();
+  if (!(await apiUser())) return unauthorized();
   const fd = await req.formData(); const file = fd.get("file");
   if (!(file instanceof File)) return NextResponse.json({ ok: false, error: "Fichier attendu" }, { status: 400 });
   if (!/\.(xlsx|xlsm|xls|csv|txt)$/i.test(file.name)) return NextResponse.json({ ok: false, error: "Format non pris en charge : utilisez .xlsx, .xls ou .csv" }, { status: 400 });

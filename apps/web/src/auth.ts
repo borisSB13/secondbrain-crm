@@ -19,7 +19,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ account, profile }) {
       const email = (profile?.email ?? "").toLowerCase();
       if (!email || profile?.email_verified === false) return "/connexion?error=AccessDenied";
-      if (!email.endsWith("@" + ALLOWED_DOMAIN)) return "/connexion?error=Domain";
+      // Domaine du compte Google Workspace (claim `hd`) ET domaine de l'email : un compte gmail.com portant un alias ne passe pas.
+      const hd = String((profile as { hd?: string } | undefined)?.hd ?? "").toLowerCase();
+      if (!email.endsWith("@" + ALLOWED_DOMAIN) || hd !== ALLOWED_DOMAIN) return "/connexion?error=Domain";
       const db = getDb();
       let user = await db.user.findFirst({ where: { email } });
       if (!user) {

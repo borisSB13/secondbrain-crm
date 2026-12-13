@@ -63,6 +63,7 @@ export async function generateSummary(kind: SummaryKind, id: string): Promise<Re
 
 /** Brief salon d'un compte : lecture (sans génération) pour la fenêtre Events. */
 export async function loadEventBrief(accountId: string): Promise<SummaryRecord | null> {
+  await getMe();
   const row = await getDb().aiSummary.findUnique({ where: { entity_entityId_kind: { entity: "account", entityId: accountId, kind: "event_brief" } } });
   return row ? { content: row.content as SummaryContent, generatedAt: row.generatedAt.toISOString(), generatedBy: row.generatedBy } : null;
 }
@@ -86,6 +87,7 @@ export async function generateSuggestions(accountId: string): Promise<Result<{ p
 
 /** Note d'appel dictée à la voix : mise au propre (ponctuation, fautes, noms) sans rien inventer. */
 export async function polishCallNote(text: string, context: { contact: string; account: string }): Promise<Result<string>> {
+  await getMe();
   const raw = String(text ?? "").trim().slice(0, 4000);
   if (!raw) return { ok: false, error: "Rien à mettre au propre" };
   try {

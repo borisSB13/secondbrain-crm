@@ -11,7 +11,7 @@ export async function saveGranolaKey(prev: ActionResult | null, fd: FormData): P
   const me = await getMe();
   const key = String(fd.get("key") ?? "").trim();
   const remove = fd.get("remove") === "1";
-  if (!remove && !/^grn_[A-Za-z0-9_-]{8,}$/.test(key)) return { ok: false, error: "La clé doit commencer par grn_ (Settings → Connectors → API keys dans Granola)." };
+  if (!remove && !/^grn_[A-Za-z0-9_-]{8,}$/.test(key)) return { ok: false, error: "La clé doit commencer par grn_ (Connect → Personal API keys dans Granola)." };
   await getDb().user.update({ where: { code: me }, data: { granolaApiKeyEnc: remove ? null : encryptSecret(key) } });
   revalidatePath("/profil");
   return { ok: true };

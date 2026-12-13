@@ -1,4 +1,5 @@
 "use client";
+import CalendarIcon from "@/components/CalendarIcon";
 import { notePlain } from "@sbcrm/core";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -65,7 +66,7 @@ export default function AccountTimeline({ accountId, accountName, interactions, 
                 {ix.body || ix.title
                   ? <button type="button" className="what block w-full text-left" onClick={() => setReading(ix)} aria-haspopup="dialog"><b className="text-[var(--navy)]">{ix.title || ix.text}</b>{ix.body && <div className="noteprev">{notePlain(ix.body, 220)}</div>}<span className="text-[11.5px] text-[var(--green-dark)]">↗ Ouvrir la note</span></button>
                   : ix.text && <div className="what whitespace-pre-wrap">{ix.text}</div>}
-                {ix.secondMeetingDate && <div className="mt-1"><span className="pill pill-ok">📅 RDV obtenu en 2 temps · {fmtDate(ix.secondMeetingDate)}</span></div>}
+                {ix.secondMeetingDate && <div className="mt-1"><span className="pill pill-ok"><CalendarIcon /> RDV obtenu en 2 temps · {fmtDate(ix.secondMeetingDate)}</span></div>}
               </li>
             );
           })}

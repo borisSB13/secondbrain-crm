@@ -13,8 +13,8 @@ export const ALLOWED_DOMAIN = (process.env.ALLOWED_EMAIL_DOMAIN ?? "sbrain.io").
 
 /**
  * Accès ouvert (AUTH_OPEN_ACCESS=1) : aucune authentification, l'app est accessible à quiconque a l'URL,
- * « moi » vient du sélecteur de l'en-tête. Mode provisoire tant que le client OAuth Google n'est pas configuré ;
- * le déploiement l'active automatiquement en l'absence d'AUTH_GOOGLE_ID (voir deploy.yml).
+ * « moi » vient du sélecteur de l'en-tête. Dépannage uniquement : ne s'active que si la variable GitHub
+ * AUTH_OPEN_ACCESS vaut 1 (voir deploy.yml) ; par défaut l'app est fermée (connexion Google obligatoire).
  */
 export function openAccess(): boolean {
   return (process.env.AUTH_OPEN_ACCESS ?? "").trim() === "1";
@@ -38,7 +38,7 @@ export const authConfig: NextAuthConfig = {
   session: { strategy: "jwt", maxAge: 30 * 24 * 3600 },
   pages: { signIn: "/connexion", error: "/connexion" },
   providers: [
-    Google({ authorization: { params: { scope: GOOGLE_SCOPES, access_type: "offline", prompt: "consent" } } }),
+    Google({ authorization: { params: { scope: GOOGLE_SCOPES, access_type: "offline", prompt: "consent", hd: ALLOWED_DOMAIN } } }),
   ],
   callbacks: {
     authorized: ({ auth }) => Boolean(auth?.user),

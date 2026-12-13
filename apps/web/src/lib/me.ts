@@ -25,6 +25,14 @@ export async function getMe(): Promise<UserCode> {
   redirect("/connexion");
 }
 
+/** Routes API : utilisateur connecté ou null (l'appelant répond 401), sans redirection. Vérification en plus du garde `proxy.ts`. */
+export async function apiUser(): Promise<UserCode | null> {
+  if (await isBypass()) return getMe();
+  const s = await auth(); const code = s?.user?.code;
+  return code === "BL" || code === "PM" ? code : null;
+}
+export const unauthorized = () => Response.json({ error: "non connecté" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+
 export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean; open: boolean }> {
   if (await isBypass()) {
     const code = await getMe();

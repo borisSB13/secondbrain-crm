@@ -1,4 +1,5 @@
 "use client";
+import CalendarIcon from "@/components/CalendarIcon";
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ export default function EventHeader({ data, events, mode, registrations }: { dat
       </label>
       {ev && (
         <span className="evdates">
-          <label className="evdate" title="Date de début">📅 {ev.dateFrom ? short(ev.dateFrom) : "date"}<input type="date" value={ev.dateFrom ?? ""} onChange={(e) => start(async () => { await setEventDates(ev.id, e.target.value, ev.dateTo ?? ""); router.refresh(); })} aria-label="Date de début" /></label>
+          <label className="evdate" title="Date de début"><CalendarIcon /> {ev.dateFrom ? short(ev.dateFrom) : "date"}<input type="date" value={ev.dateFrom ?? ""} onChange={(e) => start(async () => { await setEventDates(ev.id, e.target.value, ev.dateTo ?? ""); router.refresh(); })} aria-label="Date de début" /></label>
           <label className={`evdate ${ev.dateTo ? "" : "none"}`} title="Date de fin">→ {ev.dateTo ? short(ev.dateTo) : "fin"}<input type="date" value={ev.dateTo ?? ""} min={ev.dateFrom ?? undefined} onChange={(e) => start(async () => { await setEventDates(ev.id, ev.dateFrom ?? "", e.target.value); router.refresh(); })} aria-label="Date de fin" /></label>
         </span>
       )}

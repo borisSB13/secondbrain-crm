@@ -120,6 +120,7 @@ export async function setNoteBody(interactionId: string, body: string): Promise<
 
 /** Brief « Contexte » (usage IA n° 4) : dernières conversations, compte, organigramme autour des participants. Markdown. */
 export async function noteBrief(contactId: string, participantIds: string[], date: string): Promise<NoteResult<string>> {
+  await getMe();
   if (!aiEnabled()) return { ok: false, error: "IA désactivée : le brief n'est pas disponible." };
   const db = getDb();
   const c = await db.contact.findUnique({ where: { id: contactId }, select: { accountId: true } });

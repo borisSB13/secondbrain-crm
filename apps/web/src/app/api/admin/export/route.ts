@@ -1,4 +1,4 @@
-import { getMe } from "@/lib/me";
+import { apiUser, unauthorized } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { csv } from "@/lib/csv";
 import { fmtDate } from "@/lib/format";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** Admin › Sauvegarde & export : CSV des comptes, contacts, interactions ou de ma liste d'appels. */
 export async function GET(req: Request) {
-  const me = await getMe(); const db = getDb();
+  const me = await apiUser(); if (!me) return unauthorized(); const db = getDb();
   const kind = new URL(req.url).searchParams.get("kind") ?? "ct";
   let rows: (string | number | null | undefined)[][] = [], name = kind;
   if (kind === "acc") {
