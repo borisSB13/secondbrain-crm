@@ -23,7 +23,7 @@ describe("fournisseur IA : sélection par variable d'environnement", () => {
     expect(() => createProvider({ AI_PROVIDER: "azure-foundry" } as NodeJS.ProcessEnv)).toThrow(/AZURE_FOUNDRY_ENDPOINT/);
     expect(() => createProvider({ AI_PROVIDER: "azure-foundry", AZURE_FOUNDRY_ENDPOINT: "https://x.services.ai.azure.com/anthropic", AZURE_FOUNDRY_API_KEY: "k" } as NodeJS.ProcessEnv)).toThrow(/AI_MODEL_FAST/);
     expect(() => createProvider({ AI_PROVIDER: "azure-openai" } as NodeJS.ProcessEnv)).toThrow(/AZURE_OPENAI_ENDPOINT/);
-    const p = createProvider({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-test", AI_MODEL_DEFAULT: "claude-opus-5-5" } as NodeJS.ProcessEnv);
+    const p = createProvider({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-test", AI_MODEL_DEFAULT: "claude-haiku-5-5" } as NodeJS.ProcessEnv);
     expect(p?.name).toBe("anthropic");
     const f = createProvider({ AI_PROVIDER: "azure-foundry", AZURE_FOUNDRY_ENDPOINT: "https://x.services.ai.azure.com/anthropic", AZURE_FOUNDRY_API_KEY: "k", AI_MODEL_DEFAULT: "claude-sonnet-5-5-deploy" } as NodeJS.ProcessEnv);
     expect(f?.name).toBe("azure-foundry");

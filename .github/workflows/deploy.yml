@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      deployHaiku:
-        description: "Déployer aussi claude-haiku-5-5 (palier fast)"
+      deployOpus:
+        description: "Déployer aussi claude-opus-5-5 (Haiku 5.5 sert à tous les niveaux)"
         type: boolean
         default: false
 
@@ -130,7 +130,7 @@ jobs:
           n=$(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | grep -c '=' || true)
           echo "Variable SBCRM_USERS : $n utilisateur(s) ($(printf '%s' "$SBCRM_USERS_VAR" | tr ',' '\n' | cut -d= -f1 | paste -sd' ' -))"
           OUT=$(az deployment group create -g "$RESOURCE_GROUP" -n "sbcrm-$GITHUB_RUN_NUMBER" -f infra/main.bicep \
-            -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployHaiku="${{ inputs.deployHaiku || false }}" \
+            -p suffix="$SUFFIX" webAppName="$WEBAPP_NAME" deployOpus="${{ inputs.deployOpus || false }}" \
                assignRoles="${{ vars.ASSIGN_ROLES || 'false' }}" sbcrmUsers='${{ vars.SBCRM_USERS }}' \
                pgSkuName="${{ vars.PG_SKU || 'Standard_B1ms' }}" pgLocation="$PG_LOCATION" authOpenAccess="$OPEN" \
             -p pgAdminPassword='${{ steps.secrets.outputs.pgAdminPassword }}' authSecret='${{ steps.secrets.outputs.authSecret }}' \

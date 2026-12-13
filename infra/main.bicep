@@ -36,8 +36,8 @@ param assignRoles bool = false
 param pgSkuName string = 'Standard_B1ms'
 @description('Région de PostgreSQL (variable GitHub PG_LOCATION) : westeurope par défaut, swedencentral manquant de capacité Burstable à la création.')
 param pgLocation string = 'westeurope'
-@description('Déployer aussi claude-haiku-5-5 (palier « fast »). Hébergé sur Azure, Haiku n’est pas disponible partout : laisser à false si le déploiement échoue.')
-param deployHaiku bool = false
+@description('Déployer aussi claude-opus-5-5 (en plus de Haiku, qui sert à tous les niveaux). false par défaut : Haiku 5.5 partout.')
+param deployOpus bool = false
 param modelProviderOrganization string = 'SecondBrain'
 param modelProviderCountryCode string = 'FR'
 param modelProviderIndustry string = 'technology'
@@ -118,19 +118,7 @@ resource foundryProject 'Microsoft.CognitiveServices/accounts/projects@2025-10-0
   identity: { type: 'SystemAssigned' }
   properties: { displayName: 'SecondBrain CRM' }
 }
-resource opus 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = {
-  parent: foundry
-  name: 'claude-opus-5-5'
-  sku: { name: 'GlobalStandard', capacity: claudeCapacity }
-  properties: {
-    model: { format: 'Anthropic', name: 'claude-opus-5-5', version: claudeModelVersion }
-    modelProviderData: { organizationName: modelProviderOrganization, countryCode: modelProviderCountryCode, industry: modelProviderIndustry }
-    raiPolicyName: 'Microsoft.DefaultV2'
-  }
-  // Une seule opération à la fois sur le compte Foundry : après le projet.
-  dependsOn: [foundryProject]
-}
-resource haiku 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = if (deployHaiku) {
+resource haiku 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = {
   parent: foundry
   name: 'claude-haiku-5-5'
   sku: { name: 'GlobalStandard', capacity: claudeCapacity }
@@ -139,7 +127,19 @@ resource haiku 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-prev
     modelProviderData: { organizationName: modelProviderOrganization, countryCode: modelProviderCountryCode, industry: modelProviderIndustry }
     raiPolicyName: 'Microsoft.DefaultV2'
   }
-  dependsOn: [opus]
+  // Une seule opération à la fois sur le compte Foundry : après le projet.
+  dependsOn: [foundryProject]
+}
+resource opus 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = if (deployOpus) {
+  parent: foundry
+  name: 'claude-opus-5-5'
+  sku: { name: 'GlobalStandard', capacity: claudeCapacity }
+  properties: {
+    model: { format: 'Anthropic', name: 'claude-opus-5-5', version: claudeModelVersion }
+    modelProviderData: { organizationName: modelProviderOrganization, countryCode: modelProviderCountryCode, industry: modelProviderIndustry }
+    raiPolicyName: 'Microsoft.DefaultV2'
+  }
+  dependsOn: [haiku]
 }
 
 // ---------- App Service ----------
@@ -193,9 +193,9 @@ resource webSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     GRANOLA_WEBHOOK_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}granola-webhook-secret/)'
     AI_PROVIDER: 'azure-foundry'
     AZURE_FOUNDRY_ENDPOINT: 'https://${aiName}.services.ai.azure.com/anthropic'
-    AI_MODEL_FAST: deployHaiku ? 'claude-haiku-5-5' : 'claude-opus-5-5'
-    AI_MODEL_DEFAULT: 'claude-opus-5-5'
-    AI_MODEL_SMART: 'claude-opus-5-5'
+    AI_MODEL_FAST: 'claude-haiku-5-5'
+    AI_MODEL_DEFAULT: 'claude-haiku-5-5'
+    AI_MODEL_SMART: 'claude-haiku-5-5'
     AZURE_STORAGE_ACCOUNT: storage.name
     AZURE_STORAGE_CONNECTION_STRING: assignRoles ? '' : '@Microsoft.KeyVault(SecretUri=${kvRef}storage-connection-string/)'
     AZURE_FOUNDRY_API_KEY: assignRoles ? '' : '@Microsoft.KeyVault(SecretUri=${kvRef}foundry-api-key/)'
