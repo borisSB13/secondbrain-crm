@@ -60,8 +60,8 @@ export function parseExport(data: unknown): SbExport {
 export type SampleSpec = { accounts: number; contacts: number };
 
 /**
- * Échantillon (test d'import) : garde les N premiers comptes non supprimés ayant au moins M contacts (ordre de
- * l'export), M contacts par compte (ceux qui ont le plus d'interactions, puis un email), et tout ce qui s'y rattache
+ * Échantillon (test d'import) : garde N comptes non supprimés ayant au moins M contacts, répartis entre les
+ * propriétaires (N/2 de Boris, N/2 de Paul, dans l'ordre de l'export), M contacts par compte (ceux qui ont le plus d'interactions, puis un email), et tout ce qui s'y rattache
  * (interactions dont tous les participants sont gardés, inscriptions, listes d'appel, liens Notion, synthèses IA).
  * Les listes de valeurs, évènements, utilisateurs et réglages sont importés en entier. Les réunions Granola et
  * l'historique d'imports sont laissés de côté.
@@ -72,11 +72,17 @@ export function sampleOf(P: Prepared, spec: SampleSpec): Prepared {
   for (const r of P.participants) ixPerContact.set(r.contact_id as string, (ixPerContact.get(r.contact_id as string) ?? 0) + 1);
   const byAccount = new Map<string, Row[]>();
   for (const c of P.contacts) { const a = c.account_id as string; (byAccount.get(a) ?? byAccount.set(a, []).get(a)!).push(c); }
-  const accounts: Row[] = []; const contacts: Row[] = [];
-  for (const a of P.accounts) {
+  // Répartition entre propriétaires (BL, PM…) : n / nombre d'owners comptes chacun, dans l'ordre de l'export ;
+  // si un owner n'en a pas assez, le reste est pris chez les autres.
+  const owners = P.users.map((u) => u.code as string);
+  const eligible = P.accounts.filter((a) => (byAccount.get(a.id as string) ?? []).length >= m);
+  const picked: Row[] = []; const taken = new Set<string>();
+  const quota = Math.ceil(n / Math.max(1, owners.length));
+  for (const o of owners) for (const a of eligible) { if (picked.length >= n) break; if (a.owner_code === o && !taken.has(a.id as string) && picked.filter((x) => x.owner_code === o).length < quota) { picked.push(a); taken.add(a.id as string); } }
+  for (const a of eligible) { if (picked.length >= n) break; if (!taken.has(a.id as string)) { picked.push(a); taken.add(a.id as string); } }
+  const accounts: Row[] = P.accounts.filter((a) => taken.has(a.id as string)); const contacts: Row[] = [];
+  for (const a of accounts) {
     const list = byAccount.get(a.id as string) ?? [];
-    if (list.length < m || accounts.length >= n) continue;
-    accounts.push(a);
     contacts.push(...[...list].sort((x, y) => (ixPerContact.get(y.id as string) ?? 0) - (ixPerContact.get(x.id as string) ?? 0) || (y.email ? 1 : 0) - (x.email ? 1 : 0)).slice(0, m));
   }
   const accIds = new Set(accounts.map((a) => a.id as string)), ctIds = new Set(contacts.map((c) => c.id as string));
@@ -96,7 +102,7 @@ export function sampleOf(P: Prepared, spec: SampleSpec): Prepared {
     granolaMeetings: [], eventPhotos: [], eventAssignments: P.eventAssignments.map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     importRuns: [],
     aiSummaries: P.aiSummaries.filter((r) => (r.entity === "account" ? accIds : ctIds).has(r.entity_id as string)),
-    warnings: [...P.warnings.filter((w) => !/^(Contact|Interaction|Lien Notion|eventDoc) /.test(w)), `Échantillon : ${accounts.length} compte(s) × ${m} contact(s) = ${contacts.length} contacts, ${ixOk.size} interactions`],
+    warnings: [...P.warnings.filter((w) => !/^(Contact|Interaction|Lien Notion|eventDoc) /.test(w)), `Échantillon : ${accounts.length} compte(s) (${owners.map((o) => `${o} ${accounts.filter((a) => a.owner_code === o).length}`).join(", ")}) × ${m} contact(s) = ${contacts.length} contacts, ${ixOk.size} interactions`],
     skipped: { ...P.skipped, contacts: 0, interactions: 0, notionLinks: 0, granolaMeetings: 0, eventDocs: 0 },
   };
 }

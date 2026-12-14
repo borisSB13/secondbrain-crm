@@ -29,7 +29,7 @@ export default function ImportForm() {
         {sample && <span className="flex items-center gap-1 text-sm"><input className="input w-16" type="number" name="sampleAccounts" min={1} defaultValue={10} aria-label="Nombre de comptes" /> comptes × <input className="input w-16" type="number" name="sampleContacts" min={1} defaultValue={2} aria-label="Contacts par compte" /> contacts</span>}
         <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Import en cours…" : "Importer"}</button>
       </div>
-      {sample && !busy && <div className="muted text-xs">Test d'import : listes de valeurs, évènements, utilisateurs et réglages en entier ; seulement N comptes (les premiers de l'export ayant assez de contacts) × M contacts chacun, avec leurs interactions. Relancer ensuite l'import complet met à jour ces fiches sans doublon.</div>}
+      {sample && !busy && <div className="muted text-xs">Test d'import : listes de valeurs, évènements, utilisateurs et réglages en entier ; seulement N comptes (moitié Boris, moitié Paul, les premiers de l'export ayant assez de contacts) × M contacts chacun, avec leurs interactions. Relancer ensuite l'import complet met à jour ces fiches sans doublon.</div>}
       {busy && <div className="muted text-xs">Lecture, préparation puis écriture en une transaction : une à deux minutes pour un export complet.</div>}
       {res && (
         <div className={`rounded border px-3 py-2 text-sm ${res.ok ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
