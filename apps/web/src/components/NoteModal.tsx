@@ -23,7 +23,7 @@ export default function NoteModal({ note, contactId, accountName, onClose, onEdi
   const person = (p: { id: string; name: string }) => <button key={p.id} type="button" className="pill pill-navy" onClick={() => { onClose(); openContact(p.id); }}>{p.name}</button>;
   return (
     <Modal label={`Note : ${title}`} width="max-w-3xl" className="notemodal" onClose={onClose}
-      title={<><span className="pill pill-ok">Note de RDV</span>{note.source === "granola" && <span className="pill pill-purple">Granola</span>}<span>{title}</span></>}
+      title={<><span className="pill pill-ok">Note de RDV</span>{note.source === "granola" && <span className="pill pill-purple">Granola</span>}{note.source === "notion" && <span className="pill pill-purple">Notion</span>}<span>{title}</span></>}
       sub={<span className="flex flex-wrap items-center gap-1.5">{fmtDate(note.date)}{note.authorCode && <> · {ownerName(note.authorCode)}</>} · {accountName}{primary && <> · {person(primary)}</>}{others.map(person)}</span>}
       footer={<>
         <button type="button" className="btn" onClick={copyLink}>{copied ? "Lien copié ✓" : "Copier le lien"}</button>

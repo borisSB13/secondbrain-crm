@@ -79,3 +79,16 @@ test("import Excel : mapping automatique, doublon détecté, import puis annulat
   const undone = await contactsIndex(request);
   expect(undone.some((r) => r.ln === `Import${tag}`)).toBe(false);
 });
+
+test("admin › Notes Notion → CRM : page, compteurs et onglets", async ({ page }) => {
+  await page.goto("/admin/notion");
+  await expect(page.getByRole("heading", { name: "Notes Notion → notes de RDV" })).toBeVisible();
+  await expect(page.getByText("À extraire", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Extraire les notes Notion/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Migrées/ }).click();
+  await expect(page).toHaveURL(/vue=done/);
+  await page.getByRole("link", { name: /^Ignorées/ }).click();
+  await expect(page).toHaveURL(/vue=ignored/);
+  await page.getByRole("link", { name: /Notes Notion → CRM/ }).click();
+  await expect(page).toHaveURL(/\/admin\/notion$/);
+});

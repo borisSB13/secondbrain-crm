@@ -24,7 +24,7 @@ export default function NoteItem({ ix, contactId, accountName, onEdit, onDelete,
       <div className="when">
         <span>{fmtDate(ix.date)}</span>
         <span className="pill pill-ok">Note de RDV</span>
-        {ix.source === "granola" && <span className="pill pill-purple">Granola</span>}
+        {ix.source === "granola" && <span className="pill pill-purple">Granola</span>}{ix.source === "notion" && <span className="pill pill-purple">Notion</span>}
         <span className="ml-auto">{ownerName(ix.authorCode)}</span>
         <button type="button" className="x" title="Modifier" aria-label="Modifier la note" onClick={onEdit}>✎</button>
         <button type="button" className="x" title="Supprimer" aria-label="Supprimer la note" onClick={onDelete}>×</button>

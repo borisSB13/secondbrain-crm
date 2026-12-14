@@ -175,6 +175,13 @@ Les notes de réunion vivent dans le CRM, dans le **panneau contact** (le bandea
 
 Restent pour les lots suivants : import unique des anciennes pages Notion dans `body`, pipeline (table `deals`) à la place de la base Notion « Pipe ».
 
+## Migration des notes Notion vers des notes de RDV natives
+
+Admin › **Notes Notion → CRM** (`/admin/notion`, `lib/admin/notionMigration.ts`, table `notion_migrations`, une ligne par page Notion : id = `p<32hex>`).
+1. **Extraire les notes Notion** : pour chaque note référencée dans le cache Notion des comptes (`accounts.notion_notes_cache`) et chaque lien `notion_note_links`, lecture de la page avec `NOTION_TOKEN` (titre, propriété date, blocs → HTML du sous-ensemble de l'éditeur de notes : `lib/notion/html.ts`), puis **rapprochement automatique** (`lib/notionMatch.ts`) : compte (fiche d'origine), date (fiche Notion > propriété date > date dans le titre > création de la page), participants (contacts liés + contacts du compte cités par nom ou email), action (**créer** une note de RDV, **ajouter** au RDV / call du même jour, **compléter** la note qui porte déjà ce lien Notion), confiance (sûre = date fiable + participant, à vérifier, incertaine). L'extraction tourne **en tâche de fond** (`after()`), par lots de 20 avec ~3 requêtes Notion par seconde, état dans `app_settings.notionmig` ; elle est **reprenable** (les pages déjà en table sont sautées) et la page se rafraîchit toute seule. Une page illisible (non partagée avec l'intégration) garde sa ligne avec l'erreur et un bouton « Relire ».
+2. **Validation** : tableau ligne par ligne (date, compte, titre, participants, action, aperçu du contenu) ; « Valider » applique tout de suite, « Ignorer » met de côté (réversible), « Valider les lignes sûres » traite en masse celles dont date et participant sont certains.
+3. **Application** : note de RDV `source = "notion"` avec le HTML extrait, `notion_url` de la page d'origine, auteur = propriétaire du compte, participants (le premier est principal) ; fusion ou complément = ajout d'une section « Note Notion » au corps existant, participants complétés, `extra.notionMigration` posé. Idempotent par page ; audit. Une fois migrée, la note disparaît de la liste « Note Notion » de l'historique (le lien est porté par l'interaction) et s'affiche comme un RDV natif avec le badge Notion.
+
 ## Admin (étape (e), partie 2)
 
 Toutes les pages sont sous `/admin` (sidebar Données / Intégrations / Listes de valeurs / Réglages ; masqué sur mobile dans la navigation, mais utilisable). Les actions serveur sont dans `apps/web/src/app/actions/{admin,merge,integrations}.ts`, la logique pure (sans base) dans `packages/core/src/import.ts` et `merge.ts` (testés dans `tests/import-core.test.ts`).

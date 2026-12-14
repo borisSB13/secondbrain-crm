@@ -72,6 +72,7 @@ model Account {
   eventTracking  AccountEventTracking[]
   notionNoteLinks NotionNoteLink[]
   granolaMeetings GranolaMeeting[]
+  notionMigrations NotionMigration[]
 
   @@index([ownerCode])
   @@index([status])
@@ -385,6 +386,40 @@ model ValueAlias {
 }
 
 /// Réglages applicatifs (call, gsync, pipe, …) en JSON.
+/// Migration des notes Notion vers des notes de RDV natives : une ligne par page (id = pageKey « p<32hex> »),
+/// contenu extrait (HTML), rapprochement proposé (compte, date, participants, action), puis validation dans Admin.
+model NotionMigration {
+  id            String    @id
+  accountId     String    @map("account_id")
+  url           String    @default("")
+  title         String    @default("")
+  date          DateTime? @db.Date
+  /// Origine de la date : cache | property | title | created | none
+  dateSource    String    @default("none") @map("date_source")
+  bodyHtml      String    @default("") @map("body_html")
+  bodyText      String    @default("") @map("body_text")
+  contactIds    String[]  @default([]) @map("contact_ids")
+  /// create | merge | update | ignore
+  action        String    @default("create")
+  targetIxId    String?   @map("target_ix_id")
+  targetTitle   String    @default("") @map("target_title")
+  /// high | medium | low
+  confidence    String    @default("low")
+  /// pending | done | ignored
+  status        String    @default("pending")
+  error         String    @default("")
+  interactionId String?   @map("interaction_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  appliedAt     DateTime? @map("applied_at")
+
+  account       Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([accountId])
+  @@map("notion_migrations")
+}
+
 model AppSetting {
   key       String   @id
   value     Json
