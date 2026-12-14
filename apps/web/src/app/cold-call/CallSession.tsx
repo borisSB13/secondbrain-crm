@@ -61,7 +61,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   });
   useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [open]);
-  if (!open) return <button type="button" className="btn-primary w-full justify-center sm:w-auto" disabled={!enabled} onClick={launch} title={enabled ? "" : "La session se lance sur ta propre liste"}>▶ COLD CALL PARTY !! ({items.length})</button>;
+  if (!open) return <button type="button" className="btn-primary partybtn w-full justify-center sm:w-auto" disabled={!enabled} onClick={launch} title={enabled ? "" : "La session se lance sur ta propre liste"}>▶ COLD CALL PARTY !! ({items.length})</button>;
   const n = items.length;
   if (stage === "intro") return (
     <div className="party" role="dialog" aria-label="Cold call party">

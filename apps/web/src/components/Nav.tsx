@@ -31,7 +31,7 @@ export default function Nav({ me, users, calls }: { me: { code: string; name: st
             const on = path.startsWith(href);
             const Icon = NavIcons[icon];
             return (
-              <Link key={href} href={href} className={`${desktopOnly ? "hidden md:flex" : "flex"} items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] font-medium ${on ? "on bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
+              <Link key={href} href={href} className={`navtab ${desktopOnly ? "hidden md:flex" : "flex"} items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] font-medium ${on ? "on bg-[var(--green)] font-semibold text-[var(--navy)]" : "text-[#c6d3e4] hover:bg-white/10 hover:text-white"}`}>
                 <Icon />{label}{href === "/cold-call" && !!calls && <span className="navbadge">{calls}</span>}
               </Link>
             );

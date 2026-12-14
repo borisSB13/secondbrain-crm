@@ -44,7 +44,7 @@ export default async function ColdCallPage({ searchParams }: { searchParams: Pro
         <section className="card p-0"><HuntList owner={who} accounts={h.accounts} ct={cfg.ct} acc={cfg.acc} /></section>
       ) : (
         <>
-          <div className="kpis">
+          <div className="kpis cckpis">
             <div className="kpi accent"><div className="lab">À appeler</div><div className="val">{rows.length}</div><div className="det">{nodate.length} sans date · {later.length} planifiés plus tard</div></div>
             <div className={`kpi ${late.some((r) => r.due === "late") ? "border border-[#f6cfcd]" : ""}`}><div className="lab">En retard ou aujourd'hui</div><div className="val">{late.length}</div><div className="det">{late.filter((r) => r.due === "late").length} en retard</div></div>
             <div className="kpi"><div className="lab">Appels sur 7 jours</div><div className="val">{ws.calls}</div><div className="det">loggués par {ownerName(who)}</div></div>
