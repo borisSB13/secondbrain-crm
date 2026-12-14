@@ -86,3 +86,36 @@ test("cold call sur mobile : un poster au hasard puis « Lancer la session »", 
   await dlg.getByRole("button", { name: "Terminer" }).click();
   await expect(dlg).toBeHidden();
 });
+
+test("app light (mobile) : /app → Chasse cold call avec onglets bas, fiche contact en panneau, Events, sortie", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app\/chasse$/);
+  const tabs = page.locator("nav.lighttabs a");
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(0)).toContainText("Chasse");
+  await expect(tabs.nth(1)).toContainText("Events");
+  expect((await ctx.cookies()).some((c) => c.name === "sb_light")).toBe(true);
+  await expect(page.locator(".navtab")).toHaveCount(0); // pas la navigation complète
+  await expect(page.getByRole("link", { name: "CRM complet" })).toBeVisible();
+
+  // le nom d'un contact ouvre la fiche en panneau, sans quitter la page
+  const name = page.locator(".cctable tr.r a[href^='/contacts/']").first();
+  if (await name.count()) {
+    await name.click();
+    await expect(page).toHaveURL(/\/app\/chasse\?c=/);
+    await expect(page.getByText("Nouvelle interaction", { exact: true })).toBeVisible();
+  }
+
+  // Events garde la coque light
+  await page.goto("/events");
+  await expect(page.locator("nav.lighttabs a").nth(1)).toHaveClass(/on/);
+
+  // sortie → CRM complet, cookie effacé
+  await page.goto("/app/quitter");
+  await expect(page).toHaveURL(/\/comptes$/);
+  expect((await ctx.cookies()).some((c) => c.name === "sb_light")).toBe(false);
+  await expect(page.locator("nav.lighttabs")).toHaveCount(0);
+  await ctx.close();
+});

@@ -296,6 +296,13 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .hunt-row.in { @apply bg-[var(--green-soft)]/40; }
   .hunt-call { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f0f3f7] text-[15px] no-underline hover:bg-[var(--green-soft)]; }
   .hunt-call.off { @apply bg-transparent text-[var(--muted)]; }
+  .lighttabs { @apply fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-[var(--line)] bg-white; padding-bottom: env(safe-area-inset-bottom); }
+  .lighttabs a { @apply flex h-[60px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium text-[var(--muted)]; }
+  .lighttabs a svg { @apply h-[22px] w-[22px]; }
+  .lighttabs a.on { @apply text-[var(--navy)]; }
+  .lighttabs a.on svg { @apply text-[var(--green-dark)]; }
+  .lighttabs .navbadge { @apply absolute; margin-left: 34px; margin-top: -34px; background: var(--green); }
+  .lighttabs a { position: relative; }
   .telbtn { @apply inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--green)] bg-white p-0 text-[var(--green-dark)] hover:bg-[var(--green-soft)] disabled:opacity-60; }
   .telbtn.on { @apply border-[var(--green)] bg-[var(--green)] text-white hover:bg-[var(--green-dark)] hover:border-[var(--green-dark)]; }
   .telbtn.bad { @apply border-[#f6cfcd] text-[var(--red)] hover:bg-[var(--red-soft)]; }

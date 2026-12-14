@@ -12,13 +12,34 @@ const TABS = [
 ] as const;
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
-export default function Nav({ me, users, calls }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number }) {
+/** Coque « version light » (app mobile Android / iOS) : logo + utilisateur en haut, onglets Chasse · Events en bas. */
+function LightShell({ me, calls, path }: { me: { code: string; name: string }; calls?: number; path: string }) {
+  const tabs = [["/app/chasse", "Chasse", "phone"], ["/events", "Events", "cal"]] as const;
+  return (
+    <>
+      <header className="sticky top-0 z-30 bg-[var(--navy)] text-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="flex h-[48px] items-center gap-3 px-3">
+          <Link href="/app/chasse" className="flex items-center gap-2" aria-label="SecondBrain, accueil"><img src="/secondbrain.png" alt="SecondBrain" className="h-5 w-auto" /><span className="rounded-full bg-white/15 px-1.5 text-[10px] font-semibold uppercase tracking-wide">light</span></Link>
+          <span className="ml-auto text-[12.5px] text-[#c6d3e4]">{me.name || me.code}</span>
+          <a href="/app/quitter" data-full className="rounded-lg border border-white/20 px-2 py-1 text-[11px] text-[#c6d3e4]" title="Ouvrir le CRM complet">CRM complet</a>
+        </div>
+      </header>
+      <nav className="lighttabs" aria-label="Navigation">
+        {tabs.map(([href, label, icon]) => { const on = path.startsWith(href); const Icon = NavIcons[icon]; return (
+          <Link key={href} href={href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}><Icon />{label}{href === "/app/chasse" && !!calls && <span className="navbadge">{calls}</span>}</Link>); })}
+      </nav>
+    </>
+  );
+}
+
+export default function Nav({ me, users, calls, light }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number; light?: boolean }) {
   const path = usePathname();
   const [pending, start] = useTransition();
   const navRef = useRef<HTMLElement>(null);
   // mobile : l'onglet actif reste visible dans la barre défilante
   useEffect(() => { const el = navRef.current?.querySelector<HTMLElement>("a.on"); if (el && navRef.current && navRef.current.scrollWidth > navRef.current.clientWidth) el.scrollIntoView({ block: "nearest", inline: "center" }); }, [path]);
   if (path === "/connexion") return null;
+  if (light) return <LightShell me={me} calls={calls} path={path} />;
   return (
     <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]">
       <div className="mx-auto flex min-h-[58px] max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-0 px-3 sm:px-5">

@@ -17,6 +17,8 @@ function csp(nonce: string): string {
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "font-src 'self'",
     "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self' https://accounts.google.com",
@@ -44,9 +46,25 @@ function next(req: Request): NextResponse {
  * les routes Auth.js et les webhooks (signés par leur propre secret). Chaque route API et action serveur
  * revérifie la session de son côté (`apiUser` / `getMe`) : ce garde n'est pas la seule barrière.
  */
+export const LIGHT_COOKIE = "sb_light";
+
+/** Applique la garde d'accès à une réponse déjà construite (cookie light posé) : renvoie `res` si connecté, sinon redirige. */
+function guard(req: { auth?: { user?: unknown } | null; headers: Headers; nextUrl: URL }, res: NextResponse): NextResponse {
+  if (authBypass(req.headers.get("host")) || req.auth?.user) return res;
+  const url = new URL("/connexion", req.nextUrl.origin); url.searchParams.set("callbackUrl", req.nextUrl.pathname + req.nextUrl.search);
+  const r = secure(NextResponse.redirect(url)); r.cookies.set(LIGHT_COOKIE, "1", { path: "/", maxAge: 365 * 86400, sameSite: "lax" }); return r;
+}
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/webhooks") || pathname.startsWith("/api/gsync/") || pathname === "/connexion") return next(req);
+  if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/webhooks") || pathname.startsWith("/api/gsync/") || pathname === "/connexion" || pathname === "/.well-known/assetlinks.json" || pathname === "/hors-ligne") return next(req);
+  // Version light (app mobile) : /app/… pose le cookie sb_light, lu par la coque (barre d'onglets Chasse · Events).
+  // Seules les navigations réelles posent le cookie : un préchargement RSC (onglet « Chasse » depuis Events, après /app/quitter) ne doit pas le remettre.
+  const dest = req.headers.get("sec-fetch-dest");
+  const navigation = (!dest || dest === "document") && !req.headers.get("next-router-prefetch") && !req.headers.get("rsc");
+  if (pathname.startsWith("/app") && pathname !== "/app/quitter" && navigation && req.cookies.get(LIGHT_COOKIE)?.value !== "1") {
+    const res = next(req); res.cookies.set(LIGHT_COOKIE, "1", { path: "/", maxAge: 365 * 86400, sameSite: "lax", secure: req.nextUrl.protocol === "https:" }); return guard(req, res);
+  }
   // Fichiers publics (logo, icônes, polices) : servis sans session, la page de connexion en a besoin.
   if (/\.(png|svg|ico|jpg|jpeg|webp|gif|css|js|woff2?|txt|webmanifest)$/i.test(pathname)) return secure(NextResponse.next());
   if (authBypass(req.headers.get("host"))) return next(req);

@@ -45,6 +45,8 @@ param modelProviderIndustry string = 'technology'
 param sbcrmUsers string = ''
 @description('"1" = accès ouvert, sans authentification (provisoire, tant que Google OAuth n\'est pas configuré).')
 param authOpenAccess string = ''
+@description('Empreintes SHA-256 du certificat de signature de l\'app Android (TWA), séparées par des virgules ; vide = pas d\'app Android déclarée')
+param androidSha256 string = ''
 
 // Noms globaux (stockage, Key Vault, PostgreSQL) : suffixe unique dérivé du groupe de ressources, car « stsbcrm » était déjà pris.
 var uniq = take(uniqueString(resourceGroup().id), 6)
@@ -202,6 +204,7 @@ resource webSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
     SBCRM_USERS: sbcrmUsers
     AUTH_OPEN_ACCESS: authOpenAccess
+    ANDROID_SHA256: androidSha256
   }
   dependsOn: [kvSecrets]
 }

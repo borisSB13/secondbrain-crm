@@ -61,7 +61,7 @@ export default function HuntList({ owner, accounts, ct, acc }: { owner: string; 
               <div key={c.id} className={`hunt-row ${c.inList ? "in" : ""}`}>
                 <button type="button" className={`telbtn ${c.inList ? "on" : ""}`} disabled={pending} title={c.inList ? "Dans la liste d'appels · cliquer pour retirer" : "Ajouter à la liste d'appels"} aria-pressed={c.inList} aria-label="À appeler" onClick={() => start(async () => { await toggleCallList(c.id, owner); router.refresh(); })}><PhoneIcon /></button>
                 <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-2"><Link className="truncate font-medium text-[var(--navy)] hover:underline" href={`/comptes/${a.id}?c=${encodeURIComponent(c.id)}`}>{c.fn} {c.ln}</Link><span className={`pill shrink-0 ${color(ct, c.st)}`}>{label(ct, c.st)}</span></span>
+                  <span className="flex min-w-0 items-center gap-2"><Link className="truncate font-medium text-[var(--navy)] hover:underline" href={`/contacts/${c.id}`}>{c.fn} {c.ln}</Link><span className={`pill shrink-0 ${color(ct, c.st)}`}>{label(ct, c.st)}</span></span>
                   <span className="muted block truncate text-xs">{c.ti || "Poste non renseigné"}</span>
                 </span>
                 {c.te ? <a className="hunt-call" href={`tel:${telHref(c.te)}`} title={c.te} aria-label={`Appeler ${c.fn} ${c.ln}`}>📞</a> : <span className="hunt-call off" title="pas de numéro" aria-hidden="true">—</span>}

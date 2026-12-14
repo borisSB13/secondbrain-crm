@@ -29,7 +29,7 @@ function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
         onDrop={(e) => { if (dnd) { e.preventDefault(); drop(r.id); } }}
         onDragEnd={endDrag}>
         <td className="c-hdl w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner" onPointerDown={(e) => touchDrag(e, r.id)}>⠿</span> : null}</td>
-        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/comptes/${r.a}?c=${encodeURIComponent(r.id)}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
+        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
         <td className="c-tel whitespace-nowrap">
           <span className={`star mr-1 ${r.kp ? "on" : ""}`} title={r.kp ? "Key people" : ""} aria-hidden="true">{r.kp ? "★" : "☆"}</span>
           {r.te ? <a className="telpill" href={`tel:${telHref(r.te)}`} title={`Appeler ${r.te}`} aria-label={`Appeler ${r.fn} ${r.ln}`}><span className="ico" aria-hidden="true">☎</span><span className="num">{r.te}</span></a> : <><span className="telpill none"><span className="num">pas de numéro</span><span className="ico" aria-hidden="true">☎</span></span><button type="button" className="telpill none plus ml-1 px-2" title="Renseigner un numéro" aria-label="Renseigner un numéro" onClick={() => openContact(r.id)}>+</button></>}
