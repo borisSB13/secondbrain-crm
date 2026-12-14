@@ -119,3 +119,27 @@ test("app light (mobile) : /app → Chasse cold call avec onglets bas, fiche con
   await expect(page.locator("nav.lighttabs")).toHaveCount(0);
   await ctx.close();
 });
+
+test("app Android : passage de session (jeton à usage unique) et CSP du WebView", async ({ browser, request }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (Linux; Android 14; wv) SecondBrainApp" });
+  const page = await ctx.newPage();
+  await page.goto("/app/handoff");
+  await expect(page.getByRole("link", { name: "Ouvrir SecondBrain" })).toBeVisible();
+  const href = (await page.getByRole("link", { name: "Ouvrir SecondBrain" }).getAttribute("href")) ?? "";
+  expect(href.startsWith("io.sbrain.crm://auth?t=")).toBe(true);
+  const t = decodeURIComponent(href.split("t=")[1]);
+  // le WebView de l'app a une CSP sans nonce (pont Capacitor en script inline)
+  const res = await page.request.get("/app/chasse");
+  expect(res.headers()["content-security-policy"]).toContain("script-src 'self' 'unsafe-inline'");
+  // échange du jeton : cookie de session + redirection vers Chasse ; une seule fois
+  const first = await request.get(`/api/handoff?t=${encodeURIComponent(t)}`, { maxRedirects: 0 });
+  expect(first.status()).toBe(307);
+  expect(first.headers()["location"]).toBe("/app/chasse");
+  expect(first.headers()["set-cookie"]).toContain("authjs.session-token=");
+  const again = await request.get(`/api/handoff?t=${encodeURIComponent(t)}`, { maxRedirects: 0 });
+  expect(again.status()).toBe(400);
+  // un navigateur ordinaire garde la CSP à nonce
+  const normal = await request.get("/app/chasse");
+  expect(normal.headers()["content-security-policy"]).toContain("'strict-dynamic'");
+  await ctx.close();
+});

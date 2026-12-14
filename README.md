@@ -213,13 +213,29 @@ Options du workflow : `deployOpus` (déploie aussi `claude-opus-5-5` ; l'ancien 
 
 Reste à faire pour l'étape (f) : export hebdomadaire JSON vers Blob (tâche planifiée), alertes App Insights.
 
-## Application mobile (Android APK / iOS) : version « light »
+## Application mobile (Android APK, version « light »)
 
-Le CRM existe en **version light** pour le téléphone : uniquement **Chasse** (le module cold call : ma liste d'appels, COLD CALL PARTY, fiche contact en panneau) et **Events**, avec des onglets en bas d'écran et un bouton « CRM complet » pour revenir à l'application entière. Elle s'active en ouvrant **`/app`** (cookie `sb_light`, un an) et se désactive via `/app/quitter`. Techniquement c'est une **PWA** (`/manifest.webmanifest`, icônes dans `apps/web/public/icons`, service worker minimal `public/sw.js` qui n'affiche qu'une page `/hors-ligne` sans réseau ; aucune donnée métier n'est mise en cache) sur la même web app, même authentification Google, mêmes données.
+Le CRM existe en **version light** pour le téléphone : uniquement **Chasse** (le module cold call : ma liste d'appels, COLD CALL PARTY, fiche contact en panneau) et **Events**, avec un accueil (tuiles du jour), des onglets flottants en bas d'écran et un bouton « CRM complet » pour revenir à l'application entière. Elle s'active en ouvrant **`/app`** (cookie `sb_light`, un an ; classe `html.light` pour les styles) et se désactive via `/app/quitter`. Même web app, même authentification Google, mêmes données : rien à déployer de plus.
 
-- **Android (APK)** : l'APK est une *Trusted Web Activity* générée par [PWABuilder](https://www.pwabuilder.com) à partir du site déployé, elle n'est pas construite dans ce dépôt. Marche à suivre : sur pwabuilder.com, saisir `https://sb-sales-webapp.azurewebsites.net/app`, **Package for stores › Android**, package id `io.sbrain.crm`, télécharger le zip (il contient l'`.apk` à installer directement et l'`.aab` pour le Play Store, plus la clé de signature **à conserver**). Pour que l'app s'ouvre en plein écran sans barre d'adresse, copier l'empreinte **SHA-256** de la clé de signature (fichier `signing-key-info.txt` du zip, ou `keytool -list -v`) dans la variable GitHub **`ANDROID_SHA256`** (plusieurs empreintes séparées par des virgules, par exemple celle de PWABuilder et celle du Play Store) puis relancer le déploiement : la route `/.well-known/assetlinks.json` (publique, sans authentification) publie alors les *Digital Asset Links* ; sans variable elle renvoie `[]`. Variable optionnelle `ANDROID_PACKAGE` si le package id change.
-- **iOS** : pas d'APK ; ouvrir `https://sb-sales-webapp.azurewebsites.net/app` dans **Safari**, Partager › **Sur l'écran d'accueil**. L'icône lance la version light en plein écran (`apple-mobile-web-app-capable`, couleur de barre `#183455`).
-- Sur Android, Chrome propose aussi « Installer l'application » depuis `/app` sans passer par un APK.
+**APK Android : coque [Capacitor](https://capacitorjs.com) dans `app-android/`** (même principe que les autres apps : `portefeuilles`, `ma-cave`…), qui charge la version light depuis `https://sb-sales-webapp.azurewebsites.net/app` (`server.url` de `capacitor.config.json`, identifiant `io.sbrain.crm`). Chaque déploiement du CRM met donc l'app à jour sans la reconstruire ; l'APK n'est à reconstruire que pour changer la coque (icône, plugins, permissions).
+
+- `capacitor.config.json` : `server.url`, `appendUserAgent: "SecondBrainApp"` (le CRM reconnaît le WebView), couleurs ; `www/` : page affichée seulement sans réseau.
+- `android/` : projet généré par `npx cap add android` (Capacitor 8) puis adapté : icônes et écran de lancement aux couleurs SecondBrain, `app/build.gradle` (signature avec `release.keystore` + `KEYSTORE_PASSWORD`, sinon clé debug), `AndroidManifest.xml` (intent-filter `io.sbrain.crm://auth`, voir ci-dessous). Plugins : `@capacitor/app`, `@capacitor/browser`.
+- **Connexion Google** : Google refuse sa fenêtre de connexion dans un WebView. Dans l'app, le bouton « Se connecter avec Google » ouvre donc la page `/app/handoff` dans le navigateur système (Chrome Custom Tab, plugin Browser) ; une fois connecté, cette page crée un **jeton à usage unique** (signé avec `AUTH_SECRET`, 2 minutes, ligne `app_settings` supprimée à la consommation, `apps/web/src/lib/handoff.ts`) et renvoie vers `io.sbrain.crm://auth?t=…` ; l'app (`NativeBridge.tsx`, événement `appUrlOpen`) appelle `/api/handoff?t=…` qui pose le cookie de session Auth.js dans le WebView et ouvre Chasse. Aucun client OAuth Android à créer : c'est le client web existant qui sert. Dans ce WebView uniquement (User-Agent `SecondBrainApp`), la CSP autorise `'unsafe-inline'` pour les scripts, car Capacitor injecte son pont natif en script inline sans nonce.
+
+**Construction : GitHub Actions** (`.github/workflows/android.yml`, à chaque push qui touche `app-android/`, ou « Run workflow ») : `npm ci`, `cap sync`, `gradlew assembleRelease`, puis publication de **`secondbrain.apk`** dans la release GitHub **android-latest** (toujours la dernière version) et en artefact du run. Secrets du dépôt, optionnels : `ANDROID_KEYSTORE_BASE64` (keystore PKCS12 en base64, alias `secondbrain`) et `ANDROID_KEYSTORE_PASSWORD`. Sans eux, l'APK est signé avec une clé debug : installable pour essayer, mais il faudra désinstaller l'app avant d'installer une version signée autrement. Créer le keystore une fois (à conserver dans `~/.config/secondbrain/`, **jamais dans le dépôt**) :
+
+```bash
+keytool -genkeypair -v -keystore ~/.config/secondbrain/android.keystore -storetype PKCS12 -alias secondbrain -keyalg RSA -keysize 2048 -validity 10000
+```
+
+```bash
+base64 -i ~/.config/secondbrain/android.keystore | pbcopy   # → secret ANDROID_KEYSTORE_BASE64
+```
+
+**Installation** : ouvrir la release android-latest depuis le téléphone, télécharger `secondbrain.apk`, l'ouvrir et autoriser l'installation depuis ce navigateur. Au premier lancement, « Se connecter avec Google » → Chrome → retour automatique dans l'app.
+
+**iOS** : pas de version native pour l'instant (`npx cap add ios` depuis un Mac avec Xcode, dans `app-android/`, en reprenant le même `capacitor.config.json` et l'intent `io.sbrain.crm` en *URL type*). En attendant, ouvrir `https://sb-sales-webapp.azurewebsites.net/app` dans Safari, Partager › **Sur l'écran d'accueil** : l'icône lance la version light en plein écran.
 
 ## Sécurité
 

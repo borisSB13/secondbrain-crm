@@ -1,0 +1,23 @@
+{
+  "appId": "io.sbrain.crm",
+  "appName": "SecondBrain",
+  "webDir": "www",
+  "server": {
+    "url": "https://sb-sales-webapp.azurewebsites.net/app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "SecondBrainApp",
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#183455"
+  },
+  "backgroundColor": "#183455",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#183455"
+    }
+  }
+}

@@ -15,18 +15,25 @@ const TABS = [
 /** Coque « version light » (app mobile Android / iOS) : logo + utilisateur en haut, onglets Chasse · Events en bas. */
 function LightShell({ me, calls, path }: { me: { code: string; name: string }; calls?: number; path: string }) {
   const tabs = [["/app/chasse", "Chasse", "phone"], ["/events", "Events", "cal"]] as const;
+  const initials = (me.name || me.code).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
     <>
-      <header className="sticky top-0 z-30 bg-[var(--navy)] text-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-        <div className="flex h-[48px] items-center gap-3 px-3">
-          <Link href="/app/chasse" className="flex items-center gap-2" aria-label="SecondBrain, accueil"><img src="/secondbrain.png" alt="SecondBrain" className="h-5 w-auto" /><span className="rounded-full bg-white/15 px-1.5 text-[10px] font-semibold uppercase tracking-wide">light</span></Link>
-          <span className="ml-auto text-[12.5px] text-[#c6d3e4]">{me.name || me.code}</span>
-          <a href="/app/quitter" data-full className="rounded-lg border border-white/20 px-2 py-1 text-[11px] text-[#c6d3e4]" title="Ouvrir le CRM complet">CRM complet</a>
+      <header className="lighthead">
+        <div className="row">
+          <Link href="/app/chasse" className="brand" aria-label="SecondBrain, accueil"><img src="/secondbrain.png" alt="SecondBrain" /></Link>
+          <a href="/app/quitter" data-full className="full" title="Ouvrir le CRM complet">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
+            CRM complet
+          </a>
+          <span className="av" title={me.name || me.code} aria-label={`Connecté : ${me.name || me.code}`}>{initials}</span>
         </div>
       </header>
       <nav className="lighttabs" aria-label="Navigation">
         {tabs.map(([href, label, icon]) => { const on = path.startsWith(href); const Icon = NavIcons[icon]; return (
-          <Link key={href} href={href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}><Icon />{label}{href === "/app/chasse" && !!calls && <span className="navbadge">{calls}</span>}</Link>); })}
+          <Link key={href} href={href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
+            <span className="ico"><Icon />{href === "/app/chasse" && !!calls && <span className="navbadge">{calls}</span>}</span>
+            <span className="lab">{label}</span>
+          </Link>); })}
       </nav>
     </>
   );

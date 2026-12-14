@@ -11,7 +11,7 @@ import { after } from "next/server";
 import { syncIfStale } from "@/lib/admin/granola";
 import { syncGmailIfStale } from "@/lib/admin/gmail";
 import { cookies } from "next/headers";
-import PwaRegister from "@/components/PwaRegister";
+import NativeBridge from "@/components/NativeBridge";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +36,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Granola : lecture des nouvelles réunions en arrière-plan (au plus toutes les 15 min par utilisateur).
   if (me.code) after(() => Promise.all([syncIfStale(me.code), syncGmailIfStale(me.code)]).catch(() => {}));
   return (
-    <html lang="fr" className={lexend.variable}>
+    <html lang="fr" className={`${lexend.variable}${light ? " light" : ""}`}>
       <body className="min-h-screen antialiased">
         <Nav me={me} users={users} calls={calls} light={light} />
-        <main className={`mx-auto max-w-[1500px] px-3 py-3 sm:px-5 sm:py-4 ${light ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : ""}`}>{children}</main>
+        <main className={`mx-auto max-w-[1500px] px-3 py-3 sm:px-5 sm:py-4 ${light ? "pb-[calc(84px+env(safe-area-inset-bottom))]" : ""}`}>{children}</main>
         <ContactDrawer />
-        {light && <PwaRegister />}
+        <NativeBridge />
       </body>
     </html>
   );
