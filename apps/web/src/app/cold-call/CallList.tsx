@@ -43,7 +43,7 @@ export default function CallList({ owner, late, nodate, later, canReorder }: { o
         onDrop={(e) => { if (dnd) { e.preventDefault(); drop(r.id); } }}
         onDragEnd={() => { drag.current = null; setDragging(null); setOver(null); }}>
         <td className="c-hdl w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner">⠿</span> : null}</td>
-        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
+        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/comptes/${r.a}?c=${encodeURIComponent(r.id)}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
         <td className="c-tel whitespace-nowrap">
           <span className={`star mr-1 ${r.kp ? "on" : ""}`} title={r.kp ? "Key people" : ""} aria-hidden="true">{r.kp ? "★" : "☆"}</span>
           {r.te ? <a className="telpill" href={`tel:${telHref(r.te)}`} title="Appeler">☎ {r.te}</a> : <><span className="telpill none">pas de numéro</span><button type="button" className="telpill none ml-1 px-2" title="Renseigner un numéro" onClick={() => openContact(r.id)}>+</button></>}
