@@ -137,10 +137,10 @@ export default function ContactDrawer() {
           {sheet && c && note && (() => {
             const ix = note.ixId ? sheet.interactions.find((i) => i.id === note.ixId) : undefined;
             const initial: NoteInitial = ix
-              ? { interactionId: ix.id, title: ix.title, date: ix.date, participantIds: ix.participants.filter((p) => p.id !== c.id).map((p) => p.id), body: ix.body, brief: ix.brief, withBrief: !!ix.brief }
+              ? { interactionId: ix.id, title: ix.title, date: ix.date, participantIds: ix.participants.filter((p) => p.id !== c.id).map((p) => p.id), body: ix.body, brief: ix.brief, withBrief: !!ix.brief, granola: ix.granola ?? null }
               : { interactionId: null, title: "", date: todayISO(), participantIds: [], body: "", brief: "", withBrief: true };
             const draft = sheet.drafts.find((d) => d.interactionId === (ix?.id ?? null)) ?? null;
-            return <NoteEditor key={note.ixId ?? "new"} contactId={c.id} contactName={name} colleagues={colleagues(sheet)} initial={initial} draft={draft} aiEnabled={sheet.ai.enabled} onClose={() => { setNote(null); reload(); }} onSaved={() => { setNote(null); flash("Note enregistrée ✓"); reload(); }} />;
+            return <NoteEditor key={note.ixId ?? "new"} contactId={c.id} contactName={name} colleagues={colleagues(sheet)} initial={initial} draft={draft} aiEnabled={sheet.ai.enabled} onClose={() => { setNote(null); reload(); }} onSaved={() => { setNote(null); flash("Note enregistrée ✓"); reload(); }} onLinked={async (ixId) => { await load(c.id, true); setNote({ ixId }); flash("Note enregistrée · en attente du résumé Granola"); router.refresh(); }} />;
           })()}
           {sheet && c && !note && (
             <>

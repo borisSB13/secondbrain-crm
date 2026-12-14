@@ -1,14 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayISO } from "@/lib/format";
-import { saveNoteDraft, publishNote, discardNoteDraft, noteBrief, type NoteDraftData } from "@/app/actions/notes";
+import { saveNoteDraft, publishNote, discardNoteDraft, noteBrief, startGranolaNote, type NoteDraftData } from "@/app/actions/notes";
+import GranolaButton from "./GranolaButton";
 import { isHtmlNote, mdToHtml } from "@sbcrm/core";
 import VoiceDictation from "./VoiceDictation";
 import Markdown from "./Markdown";
 import RichEditor, { type RichEditorHandle } from "./RichEditor";
 import type { Colleague } from "./InteractionForm";
 
-export type NoteInitial = { interactionId: string | null; title: string; date: string; participantIds: string[]; body: string; brief: string; withBrief: boolean };
+export type NoteInitial = { interactionId: string | null; title: string; date: string; participantIds: string[]; body: string; brief: string; withBrief: boolean; granola?: "await" | "done" | null };
 type SaveState = { s: "idle" } | { s: "dirty" } | { s: "saving" } | { s: "saved"; at: string } | { s: "error"; m: string };
 
 const AUTOSAVE_MS = 1200;
@@ -20,8 +21,10 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hou
  * à l'ouverture). Chaque modification est sauvegardée automatiquement (brouillon serveur, 1,2 s après la dernière frappe,
  * et à la fermeture) ; « Enregistrer la note » la publie dans l'historique.
  */
-export default function NoteEditor({ contactId, contactName, colleagues, initial, draft, aiEnabled, onClose, onSaved }: {
+export default function NoteEditor({ contactId, contactName, colleagues, initial, draft, aiEnabled, onClose, onSaved, onLinked }: {
   contactId: string; contactName: string; colleagues: Colleague[]; initial: NoteInitial; draft: NoteDraftData | null; aiEnabled: boolean; onClose: () => void; onSaved: (id: string) => void;
+  /** Note enregistrée par le bouton Granola : l'éditeur doit continuer sur cette interaction (nouvelle note → modification). */
+  onLinked?: (id: string) => void;
 }) {
   // Un brouillon plus récent que la note prend le dessus (reprise après fermeture ou rechargement).
   const start = draft ? { ...initial, title: draft.title, date: draft.date, participantIds: draft.participantIds, body: draft.body, brief: draft.brief, withBrief: draft.withBrief } : initial;
@@ -82,6 +85,16 @@ export default function NoteEditor({ contactId, contactName, colleagues, initial
     if (!r.ok) { setPubErr(r.error); return; }
     touched.current = false; onSaved(r.data.id);
   };
+  // Bouton Granola : la note est enregistrée (créée si besoin) et marquée en attente du résumé, puis l'app Granola est lancée.
+  const startGranola = async (): Promise<boolean> => {
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+    setPubErr("");
+    const r = await startGranolaNote(payload(), contactName);
+    if (!r.ok) { setPubErr(r.error); return false; }
+    touched.current = false;
+    if (!initial.interactionId) onLinked?.(r.data.id);
+    return true;
+  };
   const cancel = async () => {
     if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
     const hasDraft = save.s !== "idle" || draft;
@@ -135,7 +148,7 @@ export default function NoteEditor({ contactId, contactName, colleagues, initial
       {withBrief && brief && <details className="ctxbox mt-2"><summary>✦ Contexte (aperçu, inséré en tête de la note)</summary><Markdown src={brief} /></details>}
       <div className="mt-3">
         <RichEditor ref={edRef} value={body} ariaLabel="Contenu de la note" placeholder="Compte rendu, décisions, prochaines étapes…" onChange={(h) => { setBody(h); touch(); }} onBlur={() => { if (touched.current) void flush(); }}
-          extra={<span className="ml-auto"><VoiceDictation onText={dictate} onInterim={setInterim} /></span>} />
+          extra={<span className="ml-auto inline-flex items-center gap-2"><GranolaButton state={initial.granola ?? null} onStart={startGranola} /><VoiceDictation onText={dictate} onInterim={setInterim} /></span>} />
       </div>
       {interim && <div className="muted mt-1 text-xs">🎤 {interim}</div>}
       {pubErr && <div className="mt-2 text-xs text-[var(--red)]">{pubErr}</div>}

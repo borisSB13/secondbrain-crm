@@ -267,6 +267,8 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .oc.sel { @apply ring-2 ring-[var(--navy)]; }
   .micbtn { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-[12.5px] text-[var(--navy)] hover:border-[var(--navy)] disabled:cursor-not-allowed disabled:opacity-50; }
   .micbtn.rec { @apply border-[var(--red)] bg-[var(--red-soft)] text-[var(--red)]; }
+  .granbtn.wait { @apply border-[#c9b8f2] bg-[#f3eefc] text-[var(--purple)]; }
+  .granbtn.done { @apply border-[#bfe8d6] bg-[var(--green-soft)] text-[var(--green-dark)] opacity-100; }
   .navbadge { @apply ml-0.5 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-[var(--navy)]; }
   /* liste des contacts : tableau éditable en ligne */
   .ctable thead th { @apply px-2 py-2.5 text-[12.5px] font-semibold; }

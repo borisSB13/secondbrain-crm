@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { decryptSecret } from "@/lib/crypto";
 import { ALLOWED_DOMAIN } from "@/auth.config";
 import { emailDomain, nameKey, isHtmlNote, mdToHtml } from "@sbcrm/core";
+import { chooseAwaiting, type Awaiting } from "@/lib/granolaMatch";
 
 /**
  * Granola (brief §7.3) : lecture des notes via l'API publique v1 (clé personnelle `grn_…` de chaque utilisateur,
@@ -146,6 +147,13 @@ function noteBody(n: Note): string {
 export async function processNote(me: string, n: Note): Promise<Outcome> {
   const db = getDb();
   if (!n.id || (await db.granolaMeeting.findUnique({ where: { id: n.id }, select: { id: true } }))) return "known";
+  // Note démarrée depuis le CRM avec le bouton Granola : le résumé y est ajouté sans passer par une proposition.
+  const waiting = await awaitingNote(me, n);
+  if (waiting) {
+    await db.granolaMeeting.create({ data: { id: n.id, title: n.title, date: n.date ? new Date(n.date) : null, summary: n.summary.slice(0, 20000), externalEmails: n.emails, ownerCode: me, fetchedAt: new Date(), status: "proposed", accountId: waiting.accountId, contactIds: waiting.contactIds, reason: "note démarrée avec Granola", extra: { url: n.url, names: n.names, proposeIx: waiting.id } } });
+    await appendToInteraction(me, n.id, waiting.id);
+    return "attached";
+  }
   const internal = new Set([ALLOWED_DOMAIN, ...(await db.user.findMany({ select: { email: true } })).map((x) => (x.email ?? "").split("@")[1]).filter(Boolean)]);
   const ext = n.emails.filter((e) => !internal.has(e.split("@")[1]));
   const base = { title: n.title, date: n.date ? new Date(n.date) : null, summary: n.summary.slice(0, 20000), externalEmails: ext, ownerCode: me, fetchedAt: new Date(), extra: { url: n.url, names: n.names } };
@@ -168,6 +176,20 @@ export async function processNote(me: string, n: Note): Promise<Outcome> {
   }
   await createMeeting(me, n, accountId, contactIds);
   return "created";
+}
+
+async function awaitingNote(me: string, n: Note): Promise<{ id: string; accountId: string; contactIds: string[] } | null> {
+  const db = getDb();
+  const d = n.date ? new Date(n.date) : new Date();
+  const rows = await db.interaction.findMany({ where: { deletedAt: null, granolaId: null, authorCode: me, date: { gte: new Date(d.getTime() - 86_400_000), lte: new Date(d.getTime() + 86_400_000) } }, include: { participants: { include: { contact: { select: { id: true, email: true } } } } } });
+  const cands: (Awaiting & { contactIds: string[] })[] = [];
+  for (const r of rows) {
+    const w = (r.extra as { granolaAwait?: { by?: string; at?: string } } | null)?.granolaAwait;
+    if (!w || (w.by && w.by !== me)) continue;
+    cands.push({ id: r.id, accountId: r.accountId, at: w.at ?? "", emails: r.participants.map((p) => p.contact.email).filter(Boolean), contactIds: r.participants.map((p) => p.contact.id) });
+  }
+  const best = chooseAwaiting(cands, n.emails);
+  return best ? cands.find((c) => c.id === best.id)! : null;
 }
 
 /** Crée l'interaction RDV (résumé Granola en corps, participants reconnus) et marque la réunion « done ». */

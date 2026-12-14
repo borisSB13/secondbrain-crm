@@ -104,6 +104,24 @@ export async function publishNote(input: NoteDraftInput): Promise<NoteResult<{ i
   return { ok: true, data: { id } };
 }
 
+/**
+ * « Granola » dans l'éditeur : la note est enregistrée tout de suite (créée si besoin, titre par défaut) et marquée
+ * `extra.granolaAwait` ; la synchro Granola rattachera automatiquement le résumé de la réunion à cette note
+ * (voir lib/admin/granola.ts, awaitingNote). Renvoie l'id de l'interaction pour continuer la saisie dessus.
+ */
+export async function startGranolaNote(input: NoteDraftInput, contactName: string): Promise<NoteResult<{ id: string }>> {
+  const me = await getMe();
+  const p = Draft.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues.map((i) => i.message).join(", ") };
+  const d = p.data; const db = getDb();
+  const title = d.title.trim() || `RDV avec ${contactName}`.slice(0, 300);
+  const r = await publishNote({ ...d, title });
+  if (!r.ok) return r;
+  const ix = await db.interaction.findUnique({ where: { id: r.data.id }, select: { extra: true } });
+  await db.interaction.update({ where: { id: r.data.id }, data: { extra: { ...((ix?.extra as object) ?? {}), granolaAwait: { by: me, at: new Date().toISOString() } } } });
+  return { ok: true, data: { id: r.data.id } };
+}
+
 /** Coche / décoche une tâche dans le corps d'une note déjà enregistrée. */
 export async function setNoteBody(interactionId: string, body: string): Promise<NoteResult> {
   const me = await getMe(); const db = getDb();
