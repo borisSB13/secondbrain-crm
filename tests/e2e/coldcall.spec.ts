@@ -65,3 +65,24 @@ test("cold call : liste de l'autre utilisateur et vue Chasse", async ({ page }) 
   await expect(page).toHaveURL(/vue=chasse/);
   await expect(page.locator(".cccard.on")).toContainText("Chasse");
 });
+
+test("cold call sur mobile : un poster au hasard puis « Lancer la session »", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/cold-call?liste=BL");
+  const btn = page.getByRole("button", { name: /COLD CALL PARTY/ });
+  test.skip(await btn.isDisabled(), "liste d'appels vide");
+  await btn.click();
+  const dlg = page.getByRole("dialog", { name: "Cold call party" });
+  const img = dlg.getByRole("img", { name: "COLD CALL PARTY !" });
+  await expect(img).toBeVisible();
+  expect(await img.getAttribute("src")).toMatch(/^\/party\/[1-5]\.jpg$/);
+  await expect(dlg.getByRole("button", { name: /Lancer la session/ })).toBeVisible();
+  // les touches 1 à 7 ne loggent rien sur l'écran d'intro
+  await page.keyboard.press("1");
+  await expect(img).toBeVisible();
+  await dlg.getByRole("button", { name: /Lancer la session/ }).click();
+  await expect(img).toBeHidden();
+  await expect(dlg.getByLabel("Note d'appel")).toBeVisible();
+  await dlg.getByRole("button", { name: "Terminer" }).click();
+  await expect(dlg).toBeHidden();
+});

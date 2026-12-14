@@ -249,6 +249,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .party .bar .prog i { @apply block h-full rounded-full bg-[var(--green)]; }
   .party .bar button { @apply whitespace-nowrap rounded-[10px] border border-white/20 bg-white px-3 py-1.5 text-[13px] font-semibold text-[var(--navy)] hover:bg-[#eef1f5]; }
   .party .pcard { @apply rounded-[16px] bg-white p-6 shadow-[0_10px_40px_rgba(0,0,0,.25)]; }
+  .party .partyintro { @apply fixed inset-0 flex flex-col bg-[#2a0f4f]; }
+  .party .partyintro img { @apply min-h-0 w-full flex-1 object-contain object-top; }
+  .party .partyintro .actions { @apply absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-16; background: linear-gradient(to top, rgba(20, 8, 40, .92) 45%, rgba(20, 8, 40, 0)); }
+  .party .partyintro .go { @apply w-full max-w-sm rounded-full bg-[var(--green)] px-6 py-3.5 text-[17px] font-bold text-[var(--navy)] shadow-[0_8px_30px_rgba(0,0,0,.35)] active:scale-[.98]; }
+  .party .partyintro .cancel { @apply rounded-full px-4 py-1.5 text-[13px] font-medium text-white/80 hover:text-white; }
   .party .pcard h2 { @apply flex flex-wrap items-center gap-2 text-[24px] font-semibold text-[var(--navy)]; }
   .party .phonebox { @apply mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#f4f6f9] px-4 py-3; }
   .party .phonebox a.num { @apply text-[24px] font-semibold text-[var(--navy)] hover:underline; }

@@ -20,16 +20,23 @@ const LI = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><r
  * COLD CALL PARTY !! : session d'appels plein écran. Numéro = lien tel: (appel direct sur mobile),
  * note dictée à la voix puis mise au propre par l'IA, résultat au clic ou aux touches 1 à 7, Échap pour quitter.
  */
+/** Posters affichés au hasard au lancement sur mobile (apps/web/public/party/1..N.jpg). */
+const PARTY_POSTERS = 5;
+
 export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]; enabled: boolean; aiOn: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  /** off → bouton ; intro (mobile) → affiche un des posters COLD CALL PARTY au hasard ; run → session d'appels */
+  const [stage, setStage] = useState<"off" | "intro" | "run">("off");
+  const [poster, setPoster] = useState(1);
+  const open = stage !== "off";
   const [i, setI] = useState(0); const [calls, setCalls] = useState(0); const [rdv, setRdv] = useState(0);
   const [note, setNote] = useState(""); const [interim, setInterim] = useState(""); const [cb, setCb] = useState<string | null>(null);
   const [err, setErr] = useState(""); const [toast, setToast] = useState("");
   const [pending, start] = useTransition(); const [polishing, startPolish] = useTransition();
   const c = items[i];
   const next = () => { setI((x) => x + 1); setNote(""); setInterim(""); setCb(null); setErr(""); };
-  const end = () => { setOpen(false); setI(0); setCalls(0); setRdv(0); setNote(""); setCb(null); router.refresh(); };
+  const launch = () => { setPoster(1 + Math.floor(Math.random() * PARTY_POSTERS)); setStage(typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "intro" : "run"); };
+  const end = () => { setStage("off"); setI(0); setCalls(0); setRdv(0); setNote(""); setCb(null); router.refresh(); };
   const outcome = (oc: CallOutcome) => {
     if (!c || pending) return;
     if (oc === "cb" && cb === null) { setCb(addDays(todayISO(), 1)); return; }
@@ -45,14 +52,27 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
     if (!open) return;
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") { end(); return; }
+      if (stage !== "run") return;
       const tag = (e.target as HTMLElement)?.tagName; if (tag === "TEXTAREA" || tag === "INPUT" || e.metaKey || e.ctrlKey) return;
       const oc = CALL_OUTCOME_ORDER.find((k) => CALL_OUTCOMES[k].key === e.key); if (oc) outcome(oc);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   });
   useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [open]);
-  if (!open) return <button type="button" className="btn-primary w-full justify-center sm:w-auto" disabled={!enabled} onClick={() => setOpen(true)} title={enabled ? "" : "La session se lance sur ta propre liste"}>▶ COLD CALL PARTY !! ({items.length})</button>;
+  if (!open) return <button type="button" className="btn-primary w-full justify-center sm:w-auto" disabled={!enabled} onClick={launch} title={enabled ? "" : "La session se lance sur ta propre liste"}>▶ COLD CALL PARTY !! ({items.length})</button>;
   const n = items.length;
+  if (stage === "intro") return (
+    <div className="party" role="dialog" aria-label="Cold call party">
+      <div className="partyintro">
+        {/* eslint-disable-next-line @next/next/no-img-element -- poster statique de public/party, taille connue */}
+        <img src={`/party/${poster}.jpg`} alt="COLD CALL PARTY !" width={900} height={1600} />
+        <div className="actions">
+          <button type="button" className="go" onClick={() => setStage("run")}>▶ Lancer la session · {n} appel{n > 1 ? "s" : ""}</button>
+          <button type="button" className="cancel" onClick={end}>Annuler</button>
+        </div>
+      </div>
+    </div>
+  );
   const li = c?.li ? (/^https?:\/\//.test(c.li) ? c.li : `https://${c.li}`) : "";
   return (
     <div className="party" role="dialog" aria-label="Cold call party">
