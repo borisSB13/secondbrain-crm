@@ -17,6 +17,9 @@ export async function POST(req: Request) {
   const file = fd.get("file");
   if (!(file instanceof File) || !file.name.endsWith(".json")) return NextResponse.json({ ok: false, error: "Fichier .json attendu" }, { status: 400 });
   const dryRun = fd.get("dryRun") === "1";
+  // Échantillon : N comptes × M contacts (test d'import) ; vide = tout l'export.
+  const sa = Number(fd.get("sampleAccounts") ?? ""), sc = Number(fd.get("sampleContacts") ?? "");
+  const sample = fd.get("sample") === "1" && sa >= 1 && sc >= 1 ? { accounts: Math.floor(sa), contacts: Math.floor(sc) } : null;
   // Emails des utilisateurs : ceux déjà en base (connexion ou import précédent), complétés par SBCRM_USERS.
   const userEmails = userEmailsFromEnv();
   for (const u of await getDb().user.findMany({ select: { code: true, email: true } })) if (u.email) userEmails[u.code] = u.email;
@@ -24,7 +27,7 @@ export async function POST(req: Request) {
   const log: string[] = [];
   try {
     await writeFile(tmp, Buffer.from(await file.arrayBuffer()));
-    const report = await runImport(tmp, { userEmails, dryRun, archive: !dryRun, log: (s) => log.push(s) });
+    const report = await runImport(tmp, { userEmails, dryRun, archive: !dryRun, sample, log: (s) => log.push(s) });
     return NextResponse.json({ ok: true, report, log });
   } catch (e) {
     if (e instanceof ImportMismatch) return NextResponse.json({ ok: false, error: "Écarts de comptage : import annulé", report: e.report, log }, { status: 409 });

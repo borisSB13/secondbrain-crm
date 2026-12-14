@@ -57,6 +57,50 @@ export function parseExport(data: unknown): SbExport {
   return r.data;
 }
 
+export type SampleSpec = { accounts: number; contacts: number };
+
+/**
+ * Échantillon (test d'import) : garde les N premiers comptes non supprimés ayant au moins M contacts (ordre de
+ * l'export), M contacts par compte (ceux qui ont le plus d'interactions, puis un email), et tout ce qui s'y rattache
+ * (interactions dont tous les participants sont gardés, inscriptions, listes d'appel, liens Notion, synthèses IA).
+ * Les listes de valeurs, évènements, utilisateurs et réglages sont importés en entier. Les réunions Granola et
+ * l'historique d'imports sont laissés de côté.
+ */
+export function sampleOf(P: Prepared, spec: SampleSpec): Prepared {
+  const n = Math.max(1, spec.accounts), m = Math.max(1, spec.contacts);
+  const ixPerContact = new Map<string, number>();
+  for (const r of P.participants) ixPerContact.set(r.contact_id as string, (ixPerContact.get(r.contact_id as string) ?? 0) + 1);
+  const byAccount = new Map<string, Row[]>();
+  for (const c of P.contacts) { const a = c.account_id as string; (byAccount.get(a) ?? byAccount.set(a, []).get(a)!).push(c); }
+  const accounts: Row[] = []; const contacts: Row[] = [];
+  for (const a of P.accounts) {
+    const list = byAccount.get(a.id as string) ?? [];
+    if (list.length < m || accounts.length >= n) continue;
+    accounts.push(a);
+    contacts.push(...[...list].sort((x, y) => (ixPerContact.get(y.id as string) ?? 0) - (ixPerContact.get(x.id as string) ?? 0) || (y.email ? 1 : 0) - (x.email ? 1 : 0)).slice(0, m));
+  }
+  const accIds = new Set(accounts.map((a) => a.id as string)), ctIds = new Set(contacts.map((c) => c.id as string));
+  const ixOk = new Set<string>();
+  const parts = new Map<string, Row[]>();
+  for (const r of P.participants) (parts.get(r.interaction_id as string) ?? parts.set(r.interaction_id as string, []).get(r.interaction_id as string)!).push(r);
+  for (const ix of P.interactions) { const ps = parts.get(ix.id as string) ?? []; if (accIds.has(ix.account_id as string) && ps.length && ps.every((p) => ctIds.has(p.contact_id as string))) ixOk.add(ix.id as string); }
+  return {
+    ...P, accounts, contacts,
+    accountTracking: P.accountTracking.filter((r) => accIds.has(r.account_id as string)),
+    managerUpdates: P.managerUpdates.filter((u) => ctIds.has(u.id) && ctIds.has(u.managerId)),
+    contactEvents: P.contactEvents.filter((r) => ctIds.has(r.contact_id as string)),
+    callListEntries: P.callListEntries.filter((r) => ctIds.has(r.contact_id as string)),
+    interactions: P.interactions.filter((r) => ixOk.has(r.id as string)),
+    participants: P.participants.filter((r) => ixOk.has(r.interaction_id as string)),
+    notionNoteLinks: P.notionNoteLinks.filter((r) => accIds.has(r.account_id as string)).map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
+    granolaMeetings: [], eventPhotos: [], eventAssignments: P.eventAssignments.map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
+    importRuns: [],
+    aiSummaries: P.aiSummaries.filter((r) => (r.entity === "account" ? accIds : ctIds).has(r.entity_id as string)),
+    warnings: [...P.warnings.filter((w) => !/^(Contact|Interaction|Lien Notion|eventDoc) /.test(w)), `Échantillon : ${accounts.length} compte(s) × ${m} contact(s) = ${contacts.length} contacts, ${ixOk.size} interactions`],
+    skipped: { ...P.skipped, contacts: 0, interactions: 0, notionLinks: 0, granolaMeetings: 0, eventDocs: 0 },
+  };
+}
+
 export function prepare(ex: SbExport, opts: { userEmails?: Record<string, string> } = {}): Prepared {
   const warnings: string[] = [];
   const skipped: Record<string, number> = { accounts: 0, contacts: 0, interactions: 0, notionLinks: 0, granolaMeetings: 0, eventDocs: 0, events: 0 };
