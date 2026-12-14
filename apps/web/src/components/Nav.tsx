@@ -48,7 +48,7 @@ export default function Nav({ me, users, calls, light }: { me: { code: string; n
   if (path === "/connexion") return null;
   if (light) return <LightShell me={me} calls={calls} path={path} />;
   return (
-    <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]">
+    <header className="sticky top-0 z-30 bg-[var(--navy)] text-white shadow-[0_2px_10px_rgba(15,36,64,0.25)]" style={{ paddingTop: "var(--sat)" }}>
       <div className="mx-auto flex min-h-[58px] max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-0 px-3 sm:px-5">
         <Link href="/comptes" className="mr-auto flex shrink-0 items-center gap-2.5 py-2 md:mr-3 md:py-0" aria-label="SecondBrain CRM, accueil">
           <img src="/secondbrain.png" alt="SecondBrain" className="h-6 w-auto" />

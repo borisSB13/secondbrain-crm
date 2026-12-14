@@ -8,6 +8,7 @@ import { accSeen, accSeenBy, metList, fuOf, rdvPostEvent, headStats, initialsOf,
 import { ownerName, fmtDate } from "@/lib/format";
 import { updateEncounter, addFollowupsToCallList } from "@/app/actions/events";
 import FollowupLabel from "./FollowupLabel";
+import { useMobile } from "@/lib/useMobile";
 import { OC_STYLE } from "./EncounterSheet";
 
 export const DOT: Record<EventOutcome, string> = { rdv: "#2FA47C", int: "#7FD3B4", chat: "#8EA4C0", no: "#E9A3A1" };
@@ -19,6 +20,7 @@ const Pill = ({ k }: { k: EventOutcome }) => <span className={`pill ${OC_PILL[k]
 /** Mode Résumé : KPIs, filtres, sociétés rencontrées, fil du salon (evSummary + evSumB de crm.html). */
 export default function EventSummary({ data }: { data: EventData }) {
   const router = useRouter(); const [, start] = useTransition();
+  const mobile = useMobile();
   const E = data.event.id; const A = data.accounts;
   const met = useMemo(() => metList(A), [A]);
   const h = headStats(A);
@@ -38,6 +40,44 @@ export default function EventSummary({ data }: { data: EventData }) {
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 3000); };
   const Next = ({ st }: { st: ReturnType<typeof stOf> }) => st.next === "rdv" ? <span className="pill pill-ok font-semibold">RDV obtenu</span> : st.next === "todo" ? <span className="pill pill-warn">Follow up à faire</span> : st.next === "done" ? <span className="pill bg-[#eef1f5] text-[var(--muted)]">Relancé</span> : <span className="muted text-xs">—</span>;
   const acc = (o: "BL" | "PM") => A.filter((a) => accSeenBy(a, o)).length;
+  const detail = (xs: MetEntry[]) => xs.map((x) => edit === x.c.id ? <Editor key={x.c.id} x={x} /> : (
+    <div key={x.c.id} className="flex gap-2.5 border-t border-[var(--line)] py-2 text-sm first:border-0"><span className="avtiny lg">{initialsOf(x.c)}</span>
+      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${x.c.id}`}>{x.c.fn} {x.c.ln}</Link>{x.c.ti && <span className="muted text-xs">{x.c.ti}</span>}<Pill k={x.oc} /><Own o={x.m.by} /></div>
+        {x.m.nt ? <div className="mt-0.5 whitespace-pre-wrap text-xs text-[var(--ink)]">{x.m.nt}</div> : <div className="muted text-xs italic">Pas de note</div>}
+        <div className="mt-1 flex flex-wrap items-center gap-2"><FollowupLabel p={x.c} eventId={E} canAdd /><span className="muted text-[11px]">{tm(x.m.at)}{x.m.ed ? ` · modifié ${fmtDate(new Date(x.m.ed).toISOString())}` : ""}</span></div></div>
+      <button type="button" className="btn-sm self-start" onClick={() => setEdit(x.c.id)} title="Modifier le résultat et la note">✎</button></div>));
+  if (mobile) return (
+    <div className="flex flex-col gap-3">
+      <div className="sumtiles">
+        {/* comptes et Key People vus sont déjà dans l’en-tête de l’évènement : on ne garde que l’essentiel */}
+        <div className="tile"><div className="lab">RDV pris</div><div className="val text-[var(--green-dark)]">{oc("rdv") + pe}</div></div>
+        <div className="tile"><div className="lab">Follow up faits</div><div className="val">{fuDone} <small>/ {fuAll.length}</small></div></div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="seg sm" role="group" aria-label="Par utilisateur">{([["all", "Tous"], ["BL", "Boris"], ["PM", "Paul"]] as const).map(([k, l]) => <button key={k} type="button" className={O === k ? "on" : ""} aria-pressed={O === k} onClick={() => setO(k)}>{l}</button>)}</span>
+        <select className="input flex-1" value={OC} onChange={(e) => setOC(e.target.value as EventOutcome | "all")} aria-label="Résultat"><option value="all">Tous les résultats · {byO.length}</option>{EVENT_OUTCOME_ORDER.map((k) => <option key={k} value={k}>{EVENT_OUTCOMES[k]} · {byO.filter((x) => x.oc === k).length}</option>)}</select>
+      </div>
+      <input type="search" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Personne, société, note…" aria-label="Rechercher" />
+      <div className="flex items-center gap-2 px-1 text-[12.5px] text-[var(--muted)]"><b className="text-[var(--navy)]">{rowsA.length} société{rowsA.length > 1 ? "s" : ""}</b>· {F.length} personne{F.length > 1 ? "s" : ""}<span className="flex-1" />{toast && <span className="text-[var(--green-dark)]">{toast}</span>}</div>
+      {rowsA.map((aid) => { const xs = G.get(aid)!.slice().sort((p, r) => EVENT_OUTCOME_RANK[p.oc] - EVENT_OUTCOME_RANK[r.oc]); const st = stOf(xs); const op = open.has(aid); return (
+        <section key={aid} className="sumcard">
+          <button type="button" className="top" onClick={() => toggle(aid)} aria-expanded={op}>
+            <div className="min-w-0 flex-1"><b>{xs[0].a.n}</b><div className="muted text-xs">{xs.length} personne{xs.length > 1 ? "s" : ""}{st.fus ? ` · follow up ${Math.min(st.done + st.rv, st.fus)} / ${st.fus}` : ""}</div></div>
+            <div className="flex shrink-0 flex-col items-end gap-1"><Pill k={best(xs)} /><Next st={st} /></div>
+            <span className="text-[var(--muted)]" aria-hidden="true">{op ? "▴" : "▾"}</span>
+          </button>
+          {op && <div className="detail">{detail(xs)}</div>}
+        </section>); })}
+      {!rowsA.length && <div className="card muted text-center text-sm">Aucune rencontre dans ce filtre</div>}
+      <div className="flex gap-2">
+        <button type="button" className="btn-sm flex-1 justify-center" onClick={() => start(async () => { const r = await addFollowupsToCallList(E); if (r.ok) say(`${r.count} contact${(r.count ?? 0) > 1 ? "s" : ""} ajouté${(r.count ?? 0) > 1 ? "s" : ""} à ta liste`); router.refresh(); })}>☎ Follow up → cold call</button>
+        <a className="btn-sm flex-1 justify-center" href={`/api/events/export?ev=${encodeURIComponent(E)}`}>⬇ Export CSV</a>
+      </div>
+      <details className="card"><summary className="cursor-pointer text-[14px] font-semibold text-[var(--navy)]">Fil du salon <span className="muted text-xs font-normal">· {byO.length} rencontre{byO.length > 1 ? "s" : ""}</span></summary>
+        {byO.slice(0, 20).map((x) => <div key={x.c.id} className="flex items-center gap-2.5 border-t border-[var(--line)] py-2 text-sm"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[x.oc] }} /><div className="min-w-0 flex-1"><Link className="font-medium text-[var(--navy)]" href={`/contacts/${x.c.id}`}>{x.c.fn} {x.c.ln}</Link><div className="muted text-xs">{x.a.n} · {EVENT_OUTCOMES[x.oc]} · {tm(x.m.at)}</div></div><Own o={x.m.by} /></div>)}
+      </details>
+    </div>
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="kpis !mb-0">
@@ -80,12 +120,7 @@ export default function EventSummary({ data }: { data: EventData }) {
         <td className="text-right">{st.fus ? <><b>{Math.min(st.done + st.rv, st.fus)}</b><span className="muted"> / {st.fus}</span></> : <span className="muted">—</span>}</td>
         <td><Next st={st} /></td><td className="w-8 text-[var(--muted)]">{op ? "▴" : "▾"}</td>
       </tr>
-      {op && <tr className="detail"><td colSpan={6}>{xs.map((x) => edit === x.c.id ? <Editor key={x.c.id} x={x} /> : (
-        <div key={x.c.id} className="flex gap-2.5 border-t border-[var(--line)] py-2 text-sm first:border-0"><span className="avtiny lg">{initialsOf(x.c)}</span>
-          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${x.c.id}`}>{x.c.fn} {x.c.ln}</Link>{x.c.ti && <span className="muted text-xs">{x.c.ti}</span>}<Pill k={x.oc} /><Own o={x.m.by} /></div>
-            {x.m.nt ? <div className="mt-0.5 whitespace-pre-wrap text-xs text-[var(--ink)]">{x.m.nt}</div> : <div className="muted text-xs italic">Pas de note</div>}
-            <div className="mt-1 flex flex-wrap items-center gap-2"><FollowupLabel p={x.c} eventId={E} canAdd /><span className="muted text-[11px]">{tm(x.m.at)}{x.m.ed ? ` · modifié ${fmtDate(new Date(x.m.ed).toISOString())}` : ""}</span></div></div>
-          <button type="button" className="btn-sm self-start" onClick={() => setEdit(x.c.id)} title="Modifier le résultat et la note">✎</button></div>))}</td></tr>}
+      {op && <tr className="detail"><td colSpan={6}>{detail(xs)}</td></tr>}
     </>;
   }
   function Editor({ x }: { x: MetEntry }) {

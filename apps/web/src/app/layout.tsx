@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fr" className={`${lexend.variable}${light ? " light" : ""}`}>
       <body className="min-h-screen antialiased">
         <Nav me={me} users={users} calls={calls} light={light} />
-        <main className={`mx-auto max-w-[1500px] px-3 py-3 sm:px-5 sm:py-4 ${light ? "pb-[calc(84px+env(safe-area-inset-bottom))]" : ""}`}>{children}</main>
+        <main className={`mx-auto max-w-[1500px] px-3 py-3 sm:px-5 sm:py-4 ${light ? "lightmain" : ""}`}>{children}</main>
         <ContactDrawer />
         <NativeBridge />
       </body>

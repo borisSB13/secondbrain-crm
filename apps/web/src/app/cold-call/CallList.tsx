@@ -13,11 +13,11 @@ import DatePill from "@/components/DatePill";
  * Liste d'appels : rappels en retard / du jour, à appeler (key people d'abord, puis ordre manuel par
  * glisser-déposer), planifiés plus tard. Le numéro est un lien tel: (appel direct sur mobile).
  */
-type RowCtx = { owner: string; dragging: string | null; over: string | null; setOver: (id: string | null) => void; isDragging: () => boolean; beginDrag: (id: string) => void; endDrag: () => void; drop: (id: string) => void; touchDrag: (e: React.PointerEvent<HTMLElement>, id: string) => void; act: (fn: () => Promise<void>) => void; refresh: () => void };
+type RowCtx = { owner: string; dragging: string | null; over: string | null; setOver: (id: string | null) => void; isDragging: () => boolean; beginDrag: (id: string) => void; endDrag: () => void; drop: (id: string) => void; touchDrag: (e: React.PointerEvent<HTMLElement>, id: string) => void; pressDrag: (e: React.PointerEvent<HTMLElement>, id: string) => void; act: (fn: () => Promise<void>) => void; refresh: () => void };
 
 /** Ligne de la liste (hors du composant parent : un composant recréé à chaque rendu serait démonté, ce qui casse le glisser au doigt). */
 function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
-  const { owner, dragging, over, setOver, isDragging, beginDrag, endDrag, drop, touchDrag, act: start, refresh } = c;
+  const { owner, dragging, over, setOver, isDragging, beginDrag, endDrag, drop, touchDrag, pressDrag, act: start, refresh } = c;
   const router = { refresh };
   const cls = r.due === "late" ? "late" : r.due === "today" ? "today" : r.due === "later" ? "later" : "";
   const txt = r.due === "late" ? `En retard · ${fmtDate(r.callbackDate)}` : r.due === "today" ? "Aujourd'hui" : r.due === "later" ? fmtDate(r.callbackDate) : "Choisir une date";
@@ -27,7 +27,9 @@ function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
         onDragOver={(e) => { if (dnd && isDragging()) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== r.id) setOver(r.id); } }}
         onDragLeave={() => { if (over === r.id) setOver(null); }}
         onDrop={(e) => { if (dnd) { e.preventDefault(); drop(r.id); } }}
-        onDragEnd={endDrag}>
+        onDragEnd={endDrag}
+        onPointerDown={(e) => { if (dnd) pressDrag(e, r.id); }}
+        onContextMenu={(e) => { if (dnd && isDragging()) e.preventDefault(); }}>
         <td className="c-hdl w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner" onPointerDown={(e) => touchDrag(e, r.id)}>⠿</span> : null}</td>
         <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
         <td className="c-tel whitespace-nowrap">
@@ -57,24 +59,65 @@ export default function CallList({ owner, late, nodate, later, canReorder }: { o
   const [dragging, setDragging] = useState<string | null>(null);
   const overRef = useRef<string | null>(null);
   const setOverBoth = (id: string | null) => { overRef.current = id; setOver(id); };
-  /** Mobile : glisser au doigt depuis la poignée (pointer events + capture ; la souris garde le drag & drop HTML5). */
-  const touchDrag = (e: React.PointerEvent<HTMLElement>, id: string) => {
-    if (e.pointerType === "mouse") return;
-    e.preventDefault();
-    const h = e.currentTarget; drag.current = id; setDragging(id); setOverBoth(null);
-    h.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      const tr = document.elementsFromPoint(ev.clientX, ev.clientY).map((x) => (x as HTMLElement).closest?.("tr.r[data-id]") as HTMLElement | null).find(Boolean);
-      const tid = tr?.dataset.id ?? null;
-      if (tid !== overRef.current) setOverBoth(tid && tid !== id && order.some((r) => r.id === tid) ? tid : null);
-      if (ev.clientY < 90) window.scrollBy(0, -10); else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 10);
+  const pressTimer = useRef<number | null>(null);
+  /** Réordonne `cur` : `src` passe avant ou après `target` (key people toujours en tête) ; null si rien ne change. */
+  const moved = (cur: CallRow[], src: string, target: string, after: boolean): CallRow[] | null => {
+    const from = cur.findIndex((r) => r.id === src); if (from < 0) return null;
+    const rest = cur.filter((r) => r.id !== src); const ti = rest.findIndex((r) => r.id === target); if (ti < 0) return null;
+    const to = after ? ti + 1 : ti; if (to === from) return null;
+    rest.splice(to, 0, cur[from]);
+    const sorted = rest.slice().sort((x, y) => Number(y.kp) - Number(x.kp));
+    return sorted.every((r, k) => r.id === cur[k].id) ? null : sorted;
+  };
+  /**
+   * Mobile : glisser au doigt. La liste se réordonne en direct sous le doigt (la carte soulevée suit la position),
+   * la page ne défile plus pendant le geste (sauf près des bords : défilement automatique), vibration au départ.
+   */
+  const startTouch = (el: HTMLElement, pointerId: number, id: string, x0: number, y0: number) => {
+    const before = order; let cur = order; // ordre courant pendant le geste (la fermeture reste à jour sans ref)
+    drag.current = id; setDragging(id); setOverBoth(null);
+    try { el.setPointerCapture(pointerId); } catch { /* élément déjà démonté */ }
+    try { navigator.vibrate?.(12); } catch { /* non supporté */ }
+    const block = (ev: TouchEvent) => ev.preventDefault();
+    document.addEventListener("touchmove", block, { passive: false });
+    let x = x0, y = y0, raf = 0, active = true;
+    const hit = () => {
+      const tr = document.elementsFromPoint(x, y).map((n) => (n as HTMLElement).closest?.("tr.r[data-id]") as HTMLElement | null).find(Boolean);
+      const tid = tr?.dataset.id; 
+      if (tr && tid && tid !== id) { const b = tr.getBoundingClientRect(); const next = moved(cur, id, tid, y > b.top + b.height / 2); if (next) { cur = next; setOrder(next); } }
     };
+    const tick = () => {
+      if (!active) return;
+      const edge = 90, h = window.innerHeight;
+      if (y < edge) window.scrollBy(0, -Math.ceil((edge - y) / 5)); else if (y > h - edge) window.scrollBy(0, Math.ceil((y - (h - edge)) / 5));
+      if (y < edge || y > h - edge) hit();
+      raf = requestAnimationFrame(tick);
+    };
+    const move = (ev: PointerEvent) => { x = ev.clientX; y = ev.clientY; hit(); };
     const end = () => {
-      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", end); document.removeEventListener("pointercancel", end);
-      const tid = overRef.current; overRef.current = null;
-      if (tid) drop(tid); else { drag.current = null; setDragging(null); setOver(null); }
+      active = false; cancelAnimationFrame(raf);
+      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", end); document.removeEventListener("pointercancel", end); document.removeEventListener("touchmove", block);
+      drag.current = null; setDragging(null); setOver(null);
+      if (cur !== before && !cur.every((r, k) => r.id === before[k]?.id)) { const ids = cur.map((r) => r.id); start(async () => { await reorderCallList(owner, ids); router.refresh(); }); }
     };
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+    raf = requestAnimationFrame(tick);
+  };
+  /** Poignée ⠿ : glisser immédiat (la souris garde le drag & drop HTML5). */
+  const touchDrag = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (e.pointerType === "mouse") return;
+    e.preventDefault(); e.stopPropagation();
+    startTouch(e.currentTarget, e.pointerId, id, e.clientX, e.clientY);
+  };
+  /** Carte entière : appui long (350 ms sans bouger) puis glisser ; un défilement ou un tap annule. */
+  const pressDrag = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (e.pointerType === "mouse" || drag.current) return;
+    const t = e.target as HTMLElement; if (t.closest("a, button, input, select, textarea, .hdl")) return;
+    const el = e.currentTarget, pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+    const cancel = () => { if (pressTimer.current) { clearTimeout(pressTimer.current); pressTimer.current = null; } document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", cancel); document.removeEventListener("pointercancel", cancel); };
+    const onMove = (ev: PointerEvent) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cancel(); };
+    document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", cancel); document.addEventListener("pointercancel", cancel);
+    pressTimer.current = window.setTimeout(() => { cancel(); startTouch(el, pid, id, x0, y0); }, 350);
   };
   const drop = (targetId: string) => {
     const src = drag.current; drag.current = null; setOver(null); setDragging(null);
@@ -87,7 +130,7 @@ export default function CallList({ owner, late, nodate, later, canReorder }: { o
     setOrder(sorted);
     start(async () => { await reorderCallList(owner, sorted.map((r) => r.id)); router.refresh(); });
   };
-  const ctx: RowCtx = { owner, dragging, over, setOver, isDragging: () => !!drag.current, beginDrag: (id) => { drag.current = id; setDragging(id); }, endDrag: () => { drag.current = null; setDragging(null); setOver(null); }, drop, touchDrag, act: (fn) => start(fn), refresh: () => router.refresh() };
+  const ctx: RowCtx = { owner, dragging, over, setOver, isDragging: () => !!drag.current, beginDrag: (id) => { drag.current = id; setDragging(id); }, endDrag: () => { drag.current = null; setDragging(null); setOver(null); }, drop, touchDrag, pressDrag, act: (fn) => start(fn), refresh: () => router.refresh() };
   const grp = (t: string, arr: CallRow[], dnd?: boolean) => arr.length ? <>
     <tr className="grp"><td colSpan={6}>{t} · {arr.length}</td></tr>
     {arr.map((r) => <Row key={r.id} r={r} dnd={!!dnd} c={ctx} />)}

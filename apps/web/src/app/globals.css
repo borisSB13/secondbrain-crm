@@ -40,6 +40,8 @@
 }
 
 html { font-size: 14px; }
+/* Zones sûres (barre d'état / barre de gestes) : variables injectées par la coque Android (Capacitor SystemBars), sinon env() (iOS, PWA), sinon 0. */
+:root { --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-weight: 300; }
 
 @layer base {
@@ -185,7 +187,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   /* Bandeau contact (fiche latérale) */
   .scrim { @apply fixed inset-0 z-[60] bg-[rgba(15,36,64,.35)]; }
   .drawer { @apply fixed bottom-0 right-0 top-0 z-[61] flex w-[min(480px,100%)] flex-col bg-white; box-shadow: -10px 0 40px rgba(15, 36, 64, .2); }
-  .drawer > header { @apply flex items-start gap-2.5 border-b border-[var(--line)] px-5 py-4; }
+  .drawer > header { @apply flex items-start gap-2.5 border-b border-[var(--line)] px-5 py-4; padding-top: calc(16px + var(--sat)); background: linear-gradient(to bottom, var(--navy) 0, var(--navy) var(--sat), #fff var(--sat), #fff 100%); }
   .drawer > header h3 { @apply flex flex-wrap items-center gap-2 text-[17px] font-semibold text-[var(--navy)]; }
   .drawer > header .sub { @apply mt-0.5 text-[12.5px] text-[var(--muted)]; }
   .drawer .body { @apply flex-1 overflow-auto px-5 py-4; }
@@ -244,14 +246,14 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .datepill:hover { @apply border-[var(--navy)] text-[var(--navy)]; }
   /* party */
   .party { @apply fixed inset-0 z-[70] overflow-y-auto bg-[var(--navy)]; }
-  .party .bar { @apply sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-[var(--navy)] px-4 py-2 text-[13px] text-white sm:px-5; }
+  .party .bar { @apply sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-[var(--navy)] px-4 py-2 text-[13px] text-white sm:px-5; padding-top: calc(8px + var(--sat)); }
   .party .bar .prog { @apply h-1.5 flex-1 overflow-hidden rounded-full bg-white/15; }
   .party .bar .prog i { @apply block h-full rounded-full bg-[var(--green)]; }
   .party .bar button { @apply whitespace-nowrap rounded-[10px] border border-white/20 bg-white px-3 py-1.5 text-[13px] font-semibold text-[var(--navy)] hover:bg-[#eef1f5]; }
   .party .pcard { @apply rounded-[16px] bg-white p-6 shadow-[0_10px_40px_rgba(0,0,0,.25)]; }
   .party .partyintro { @apply fixed inset-0 flex flex-col bg-[#2a0f4f]; }
   .party .partyintro img { @apply min-h-0 w-full flex-1 object-contain object-top; }
-  .party .partyintro .actions { @apply absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-16; background: linear-gradient(to top, rgba(20, 8, 40, .92) 45%, rgba(20, 8, 40, 0)); }
+  .party .partyintro .actions { @apply absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pt-16; padding-bottom: max(20px, var(--sab)); background: linear-gradient(to top, rgba(20, 8, 40, .92) 45%, rgba(20, 8, 40, 0)); }
   .party .partyintro .go { @apply w-full max-w-sm rounded-full bg-[var(--green)] px-6 py-3.5 text-[17px] font-bold text-[var(--navy)] shadow-[0_8px_30px_rgba(0,0,0,.35)] active:scale-[.98]; }
   .party .partyintro .cancel { @apply rounded-full px-4 py-1.5 text-[13px] font-medium text-white/80 hover:text-white; }
   .party .pcard h2 { @apply flex flex-wrap items-center gap-2 text-[24px] font-semibold text-[var(--navy)]; }
@@ -297,19 +299,30 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .hunt-call { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f0f3f7] text-[15px] no-underline hover:bg-[var(--green-soft)]; }
   .hunt-call.off { @apply bg-transparent text-[var(--muted)]; }
   /* ---- Version light (app mobile) : coque, onglets flottants, en-tête ---- */
-  .lighthead { @apply sticky top-0 z-30 text-white; padding-top: env(safe-area-inset-top); background: linear-gradient(135deg, #1b3b63 0%, #183455 55%, #122843 100%); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 6px 18px rgba(15, 36, 64, .18); }
+  .lighthead { @apply sticky top-0 z-30 text-white; padding-top: var(--sat); background: linear-gradient(135deg, #1b3b63 0%, #183455 55%, #122843 100%); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 6px 18px rgba(15, 36, 64, .18); }
   .lighthead .row { @apply flex h-[54px] items-center gap-2.5 px-4; }
   .lighthead .brand img { @apply h-[21px] w-auto; }
   .lighthead .full { @apply ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[.08] px-3 py-1.5 text-[12px] font-medium text-[#dbe5f2] no-underline active:bg-white/20; }
   .lighthead .av { @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-[12px] font-bold text-[var(--navy)]; box-shadow: 0 0 0 2px rgba(255,255,255,.18); }
-  .lighttabs { @apply fixed z-30 flex gap-1 rounded-[24px] bg-white/[.94] p-1.5; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(15, 36, 64, .08); box-shadow: 0 10px 30px rgba(15, 36, 64, .18), 0 2px 6px rgba(15, 36, 64, .08); }
-  .lighttabs a { @apply relative flex h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[18px] text-[11.5px] font-medium text-[var(--muted)] no-underline; transition: background .15s, color .15s; }
+  .lighttabs { @apply fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-[var(--line)] bg-white px-2 pt-1; padding-bottom: calc(4px + var(--sab)); box-shadow: 0 -4px 18px rgba(15, 36, 64, .07); }
+  .lighttabs a { @apply relative flex h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[14px] text-[11.5px] font-medium text-[var(--muted)] no-underline; transition: background .15s, color .15s; }
   .lighttabs a .ico { @apply relative inline-flex h-6 w-6 items-center justify-center; }
   .lighttabs a svg { @apply h-[22px] w-[22px]; }
   .lighttabs a.on { @apply bg-[var(--green-soft)] text-[var(--navy)] font-semibold; }
   .lighttabs a.on svg { @apply text-[var(--green-dark)]; }
   .lighttabs .navbadge { @apply absolute -right-3 -top-2 min-w-[20px] rounded-full px-1.5 py-px text-center text-[10.5px] font-bold leading-[16px] text-[var(--navy)]; background: var(--green); box-shadow: 0 0 0 2px #fff; }
   .lighttabs a.on .navbadge { box-shadow: 0 0 0 2px var(--green-soft); }
+  .lightmain { padding-bottom: calc(76px + var(--sab)) !important; }
+  /* Résumé Events (mobile) */
+  .sumtiles { @apply grid grid-cols-2 gap-2; }
+  .sumtiles .tile { @apply rounded-[14px] bg-white px-3 py-2.5 shadow-[var(--shadow)]; }
+  .sumtiles .tile .lab { @apply text-[11px] font-medium text-[var(--muted)]; }
+  .sumtiles .tile .val { @apply mt-0.5 text-[20px] font-semibold leading-none text-[var(--navy)]; }
+  .sumtiles .tile .val small { @apply text-[12px] font-normal text-[var(--muted)]; }
+  .sumcard { @apply rounded-[16px] bg-white px-3.5 py-3 shadow-[var(--shadow)]; }
+  .sumcard .top { @apply flex w-full items-center gap-2 text-left; }
+  .sumcard .top b { @apply block truncate text-[15px] text-[var(--navy)]; }
+  .sumcard .detail { @apply mt-2 border-t border-[var(--line)] pt-1; }
   /* Chasse (light) : accueil + tuiles */
   .lhero { @apply rounded-[20px] bg-white px-4 pb-4 pt-3.5; box-shadow: 0 1px 2px rgba(15,36,64,.05), 0 6px 18px rgba(15,36,64,.06); }
   .lhero .greet { @apply flex items-baseline justify-between gap-3; }
@@ -357,11 +370,14 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .cctable td.c-name { grid-area: name; align-self: center; }
   .cctable td.c-name a { font-size: 15px; }
   .cctable td.c-name .muted { white-space: normal; font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .cctable td.c-tel { grid-area: tel; display: flex; align-items: center; gap: 4px; white-space: normal; align-self: center; }
+  .cctable td.c-tel { grid-area: tel; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: normal; align-self: start; }
   .cctable td.c-tel .star { font-size: 16px; margin: 0; }
   .cctable td.c-tel .telpill { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 9999px; font-size: 20px; border-color: var(--green); background: var(--green); color: var(--navy); }
   .cctable td.c-tel .telpill .num { display: none; }
-  .cctable td.c-tel .telpill.none { background: var(--red-soft); border-color: #f6cfcd; color: var(--red); font-size: 16px; }
+  .cctable td.c-tel .telpill:not(.none), .cctable td.c-tel .telpill.plus { display: none; } /* l'appel se fait depuis la fiche ou la Party */
+  .cctable tbody tr.r[draggable="true"] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .cctable tbody tr.r.drag { opacity: 1; position: relative; z-index: 2; transform: scale(1.02); box-shadow: 0 12px 30px rgba(15, 36, 64, .22); background: #fff; transition: transform .12s; }
+  .cctable tbody tr.r.over { box-shadow: none; }
   .cctable td.c-tel .telpill.plus { width: 32px; height: 32px; font-size: 16px; margin-left: 2px; }
   .cctable td.c-tel .pill { display: none; }
   .cctable td.c-date { grid-area: date; display: flex; align-items: center; gap: 6px; }
@@ -387,13 +403,14 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   html.light .llist { background: transparent; box-shadow: none; border: 0; }
   html.light .cctable tr.grp td { background: transparent; border: 0; padding: 14px 6px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   html.light .cctable tbody tr.r { background: #fff; border: 1px solid rgba(15, 36, 64, .06); border-radius: 18px; margin-bottom: 8px; padding: 12px 12px 12px 4px; box-shadow: 0 1px 2px rgba(15,36,64,.05), 0 5px 16px rgba(15,36,64,.05); column-gap: 8px; }
-  html.light .cctable tbody tr.r.over { box-shadow: 0 0 0 2px var(--green), 0 5px 16px rgba(15,36,64,.05); }
-  html.light .cctable tbody tr.r.drag { background: var(--green-soft); }
+  html.light .cctable tbody tr.r.drag { background: #fff; border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 14px 32px rgba(15, 36, 64, .22); }
   html.light .cctable td.c-hdl .hdl { color: #d3dae4; font-size: 18px; width: 24px; }
   html.light .cctable td.c-name a { font-size: 15.5px; font-weight: 600; }
   html.light .cctable td.c-name .muted { font-size: 12.5px; margin-top: 1px; }
   html.light .cctable td.c-tel .telpill { width: 46px; height: 46px; background: linear-gradient(135deg, #5fd3a8, #3fb48a); border: 0; color: #fff; box-shadow: 0 6px 14px rgba(76, 193, 151, .4); }
-  html.light .cctable td.c-tel .telpill.none { background: var(--red-soft); color: var(--red); box-shadow: none; }
+  /* « pas de numéro » : petite pastille texte sous l’étoile (le bouton d’appel n’existe plus dans la liste mobile) */
+  .cctable td.c-tel .telpill.none, html.light .cctable td.c-tel .telpill.none { width: auto; height: auto; padding: 2px 8px; border-radius: 9999px; font-size: 10.5px; line-height: 1.4; font-weight: 500; background: var(--red-soft); border: 1px solid #f6cfcd; color: var(--red); box-shadow: none; }
+  .cctable td.c-tel .telpill.none .num { display: inline; } .cctable td.c-tel .telpill.none .ico { display: none; }
   html.light .cctable td.c-tel .telpill.plus { width: 30px; height: 30px; }
   html.light .cctable td.c-tel .star { color: #d3dae4; } html.light .cctable td.c-tel .star.on { color: #f0b429; }
   html.light .cctable td.c-date .datepill { border-radius: 9999px; font-weight: 500; }
@@ -416,7 +433,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .party .pcard h2 { font-size: 20px; }
   .party .phonebox a.num { font-size: 20px; }
   .fields.tight { grid-template-columns: 1fr; }
-  .drawer > header { padding: 12px 14px; }
+  .drawer > header { padding: calc(12px + var(--sat)) 14px 12px; }
   .drawer .body { padding: 12px 14px; }
   .acchead h1 { font-size: 22px; }
 }

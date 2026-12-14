@@ -12,6 +12,7 @@ export type EvPerson = {
   /** « déjà rencontré en RDV » */ rdv: { why: string[]; who: string[]; rdvDate: string } | null;
   /** dans ma liste de cold call */ cl: boolean;
 };
+export type EvOther = { p: EvPerson; a: { id: string; n: string } };
 /** Un RDV loggé avec le compte (pop-up « RDV » de l'écran Events). */
 export type EvRdv = { id: string; date: string; title: string; by: string; who: { id: string; name: string }[] };
 export type EvAccount = { id: string; n: string; o: string; who: string; added: boolean; people: EvPerson[]; others: EvPerson[]; brief: boolean; nRdv: number; rdvs: EvRdv[] };
@@ -84,7 +85,34 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
   const out: EvAccount[] = accounts.map((a) => {
     const all = (byAcc.get(a.id) ?? []).sort((x, y) => Number(y.reg) - Number(x.reg) || Number(!!y.met) - Number(!!x.met) || Number(!!y.rdv) - Number(!!x.rdv) || full(`${x.fn} ${x.ln}`, `${y.fn} ${y.ln}`));
     const t = trackBy.get(a.id);
-    return { id: a.id, n: a.name, o: a.ownerCode, who: t?.who ?? "", added: !!t?.addedManually, people: all.filter((p) => p.reg), others: all.filter((p) => !p.reg), brief: briefs.has(a.id), nRdv: (rdvsOf.get(a.id) ?? []).length, rdvs: rdvsOf.get(a.id) ?? [] };
+    // `others` : seulement les non-inscrits déjà rencontrés ou en RDV (la recherche des autres passe par `searchEventOthers`,
+    // sinon la page embarque des milliers de contacts et pèse plusieurs Mo sur mobile)
+    return { id: a.id, n: a.name, o: a.ownerCode, who: t?.who ?? "", added: !!t?.addedManually, people: all.filter((p) => p.reg), others: all.filter((p) => !p.reg && (p.met || p.rdv)), brief: briefs.has(a.id), nRdv: (rdvsOf.get(a.id) ?? []).length, rdvs: rdvsOf.get(a.id) ?? [] };
   }).sort((x, y) => full(x.n, y.n));
   return { me, ai: aiEnabled(), event, events: cfg.events, accounts: out, jc: cfg.jc, ct: cfg.ct, registrations: regs };
+}
+
+/** Comptes présents à l'évènement : inscrits + comptes ajoutés à la main. */
+async function eventAccountIds(eventId: string): Promise<string[]> {
+  const db = getDb();
+  const [ces, tracking] = await Promise.all([
+    db.contactEvent.findMany({ where: { eventId, contact: { deletedAt: null } }, select: { contact: { select: { accountId: true } } } }),
+    db.accountEventTracking.findMany({ where: { eventId }, select: { accountId: true, addedManually: true, data: true } }),
+  ]);
+  return [...new Set<string>([...ces.map((c) => c.contact.accountId), ...tracking.filter((t) => t.addedManually || (t.data as { add?: boolean } | null)?.add).map((t) => t.accountId)])];
+}
+
+/** Recherche « je viens de parler à… » parmi les contacts NON inscrits des comptes présents (nom, poste, société). */
+export async function searchEventOthers(eventId: string, q: string, limit = 15): Promise<EvOther[]> {
+  const words = q.trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  if (!words.length || q.trim().length < 2) return [];
+  const db = getDb(); const cfg = await getConfig();
+  const accIds = await eventAccountIds(eventId); if (!accIds.length) return [];
+  const rows = await db.contact.findMany({
+    where: { accountId: { in: accIds }, deletedAt: null, contactEvents: { none: { eventId } }, AND: words.map((w) => ({ OR: [{ firstName: { contains: w, mode: "insensitive" as const } }, { lastName: { contains: w, mode: "insensitive" as const } }, { title: { contains: w, mode: "insensitive" as const } }, { account: { name: { contains: w, mode: "insensitive" as const } } }] })) },
+    orderBy: [{ isKeyPeople: "desc" }, { lastName: "asc" }], take: limit,
+    select: { id: true, firstName: true, lastName: true, title: true, jobCategory: true, country: true, status: true, linkedinUrl: true, account: { select: { id: true, name: true } } },
+  });
+  const jcLabel = (jc: string) => labelOf(cfg.jc, jc);
+  return rows.map((c) => ({ a: { id: c.account.id, n: c.account.name }, p: { id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, jc: c.jobCategory, jcl: jcLabel(c.jobCategory), kp: isKeyPeopleCategory(c.jobCategory, jcLabel), co: c.country, st: c.status, li: /linkedin\.com\/in\//i.test(c.linkedinUrl), reg: false, met: null, fu: null, rdv: null, cl: false } }));
 }

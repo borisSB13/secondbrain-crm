@@ -1,7 +1,8 @@
 "use client";
+import { useMobile } from "@/lib/useMobile";
 import PhoneIcon from "@/components/PhoneIcon";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { HuntAccount } from "@/lib/queries/coldcall";
 import { toggleCallList } from "@/app/actions/coldcall";
@@ -9,10 +10,6 @@ import type { ValueItem } from "@/lib/config";
 import { telHref } from "@sbcrm/core";
 
 const NEVER = "Pas adressé";
-const MQ = "(max-width: 639px)";
-const subscribe = (cb: () => void) => { const m = window.matchMedia(MQ); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
-/** true sur mobile, false au rendu serveur et avant hydratation (évite un écart d'hydratation). */
-const useMobile = () => useSyncExternalStore(subscribe, () => window.matchMedia(MQ).matches, () => false);
 
 /**
  * Chasse : key people à adresser, compte par compte, avec ajout direct à la liste d'appels.

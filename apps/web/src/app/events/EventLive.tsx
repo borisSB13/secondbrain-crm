@@ -13,7 +13,7 @@ import type { AccountRow } from "@/lib/queries/accounts";
 import { norm, EVENT_OUTCOMES, metOutcome } from "@sbcrm/core";
 import { accSeen, accSeenBy, metTime } from "@/lib/eventStats";
 import { ownerName } from "@/lib/format";
-import { removeEncounter, addAccountToEvent, quickAddPerson } from "@/app/actions/events";
+import { removeEncounter, addAccountToEvent, quickAddPerson, searchEventOthers } from "@/app/actions/events";
 import { toggleCallList } from "@/app/actions/coldcall";
 import EncounterSheet from "./EncounterSheet";
 import FollowupLabel from "./FollowupLabel";
@@ -48,7 +48,9 @@ export default function EventLive({ data }: { data: EventData }) {
     }
     return h;
   }, [data.accounts, nq, searching]);
-  const others = useMemo(() => searching ? data.accounts.flatMap((a) => hits.get(a.id) === "ALL" ? [] : a.others.filter((p) => norm(`${p.fn} ${p.ln} ${a.n} ${p.ti}`).includes(nq)).map((p) => ({ p, a }))).slice(0, 15) : [], [data.accounts, hits, nq, searching]);
+  // contacts non inscrits des comptes présents : cherchés côté serveur (la page n'embarque plus les milliers de contacts)
+  const { data: othersRes } = useSWR(searching ? ["ev-others", E, nq] : null, () => searchEventOthers(E, dq), { keepPreviousData: true, revalidateOnFocus: false });
+  const others = useMemo(() => (othersRes ?? []).filter(({ a }) => hits.get(a.id) !== "ALL"), [othersRes, hits]);
   const present = useMemo(() => new Set(data.accounts.map((a) => a.id)), [data.accounts]);
   const otherAccounts = useMemo(() => searching && accIdx ? accIdx.rows.filter((a) => !present.has(a.id) && norm(a.n).includes(nq)).slice(0, 5) : [], [accIdx, nq, present, searching]);
 
@@ -57,7 +59,7 @@ export default function EventLive({ data }: { data: EventData }) {
   const list = (searching ? data.accounts.filter((a) => hits.has(a.id)) : data.accounts.filter((a) => flt === "all" || (flt === "todo" ? !accSeen(a) : flt === "done" ? accSeen(a) : ownerOf(a) === me)))
     .filter((a) => (searching && hits.get(a.id) === "ALL") || !catOn || people(a).length);
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const mark = (p: EvPerson, a: EvAccount) => {
+  const mark = (p: EvPerson, a: { n: string }) => {
     if (p.met) { if (confirm(`Retirer la rencontre avec ${p.fn} ${p.ln} ? Son follow up éventuel est aussi retiré. L'interaction déjà loggée reste dans l'historique.`)) start(async () => { await removeEncounter(p.id, E); router.refresh(); }); return; }
     setSheet({ id: p.id, fn: p.fn, ln: p.ln, ti: p.ti, an: a.n });
   };

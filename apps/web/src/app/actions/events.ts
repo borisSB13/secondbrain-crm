@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
 import { EVENT_OUTCOMES, STATUS_RANK, statusAfterEncounter, encounterText, isoDateOrNull, evKey, type EventOutcome, type Met, type Followup } from "@sbcrm/core";
 import { todayISO } from "@/lib/format";
+import { searchEventOthers as searchOthersQuery, type EvOther } from "@/lib/queries/events";
 import type { ActionResult } from "./contacts";
 
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -154,4 +155,10 @@ export async function addFollowupsToCallList(eventId: string): Promise<ActionRes
     await audit(tx, { userCode: me, entity: "call_list", entityId: eventId, action: "create", after: { contactIds: ids } });
   });
   reval(eventId); return { ok: true, id: eventId, count: ids.length };
+}
+
+/** Live › recherche parmi les contacts non inscrits des comptes présents (chargés à la demande, pas dans la page). */
+export async function searchEventOthers(eventId: string, q: string): Promise<EvOther[]> {
+  await getMe();
+  return searchOthersQuery(eventId, String(q ?? "").slice(0, 80));
 }
