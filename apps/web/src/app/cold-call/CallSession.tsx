@@ -28,6 +28,8 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
   /** off → bouton ; intro (mobile) → affiche un des posters COLD CALL PARTY au hasard ; run → session d'appels */
   const [stage, setStage] = useState<"off" | "intro" | "run">("off");
   const [poster, setPoster] = useState(1);
+  /** sur mobile : poster d'intro et pas de focus automatique sur la note (le clavier ne s'ouvre pas tout seul) */
+  const [mobile, setMobile] = useState(false);
   const open = stage !== "off";
   const [i, setI] = useState(0); const [calls, setCalls] = useState(0); const [rdv, setRdv] = useState(0);
   const [note, setNote] = useState(""); const [interim, setInterim] = useState(""); const [cb, setCb] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
   const [pending, start] = useTransition(); const [polishing, startPolish] = useTransition();
   const c = items[i];
   const next = () => { setI((x) => x + 1); setNote(""); setInterim(""); setCb(null); setErr(""); };
-  const launch = () => { setPoster(1 + Math.floor(Math.random() * PARTY_POSTERS)); setStage(typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "intro" : "run"); };
+  const launch = () => { const m = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches; setMobile(m); setPoster(1 + Math.floor(Math.random() * PARTY_POSTERS)); setStage(m ? "intro" : "run"); };
   const end = () => { setStage("off"); setI(0); setCalls(0); setRdv(0); setNote(""); setCb(null); router.refresh(); };
   const outcome = (oc: CallOutcome) => {
     if (!c || pending) return;
@@ -116,7 +118,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
           </section>
           <section className="pcard">
             <div className="lab">Note d'appel</div>
-            <textarea className="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui a été dit, prochaine étape…" autoFocus aria-label="Note d'appel" />
+            <textarea className="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui a été dit, prochaine étape…" autoFocus={!mobile} aria-label="Note d'appel" />
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <VoiceDictation onText={(t) => setNote((v) => (v ? v.replace(/\s+$/, "") + " " : "") + t)} onInterim={setInterim} />
               {interim && <span className="muted truncate text-xs italic">{interim}…</span>}

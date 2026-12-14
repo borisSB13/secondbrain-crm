@@ -282,6 +282,20 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .ctable tr.hasix td:first-child { box-shadow: inset 3px 0 0 var(--green); }
   .ctable td.ed .ci.name { @apply font-medium text-[var(--navy)]; }
   .ctable .ci.bad { @apply bg-[var(--red-soft)] text-[var(--red)] line-through; }
+  .hunt { @apply divide-y divide-[var(--line)]; }
+  .hunt-tools { @apply flex flex-wrap items-center gap-2 px-4 py-3; }
+  .hunt-tools .input { @apply w-full flex-1 sm:w-auto sm:max-w-xs; }
+  .hunt-acc { @apply px-4 py-2.5; }
+  .hunt-head { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1.5; }
+  .hunt-toggle { @apply inline-flex min-w-0 items-center gap-1 text-left text-[15px] font-semibold text-[var(--navy)] hover:underline; }
+  .hunt-toggle .chev { @apply inline-block text-[12px] text-[var(--muted)] transition-transform; }
+  .hunt-toggle .chev.open { transform: rotate(90deg); }
+  .hunt-all { @apply ml-auto; }
+  .hunt-rows { @apply mt-2 grid gap-x-6 gap-y-1 md:grid-cols-2; }
+  .hunt-row { @apply flex min-w-0 items-center gap-2.5 rounded-lg py-1 text-[13.5px]; }
+  .hunt-row.in { @apply bg-[var(--green-soft)]/40; }
+  .hunt-call { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f0f3f7] text-[15px] no-underline hover:bg-[var(--green-soft)]; }
+  .hunt-call.off { @apply bg-transparent text-[var(--muted)]; }
   .telbtn { @apply inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--green)] bg-white p-0 text-[var(--green-dark)] hover:bg-[var(--green-soft)] disabled:opacity-60; }
   .telbtn.on { @apply border-[var(--green)] bg-[var(--green)] text-white hover:bg-[var(--green-dark)] hover:border-[var(--green-dark)]; }
   .telbtn.bad { @apply border-[#f6cfcd] text-[var(--red)] hover:bg-[var(--red-soft)]; }
@@ -320,6 +334,10 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .cccard .n { margin-left: 0; text-align: left; display: flex; align-items: baseline; gap: 6px; }
   .cccard .n b { font-size: 22px; }
   .ownbtn { padding: 4px 12px 4px 4px; font-size: 13px; }
+  .hunt-acc { padding: 10px 12px; }
+  .hunt-head .hunt-all { width: 100%; justify-content: center; margin-left: 0; padding: 6px 10px; font-size: 12.5px; }
+  .hunt-row .telbtn { width: 36px; height: 36px; }
+  .hunt-row .pill { font-size: 10.5px; }
   .ownbtn .av { width: 26px; height: 26px; font-size: 11px; }
   .kpis { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .kpi { padding: 10px 12px; }
