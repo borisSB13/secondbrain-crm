@@ -13,11 +13,13 @@ function nativeSR(): SpeechRecognitionPlugin | null { return capPlugins()?.Speec
  * Navigateur : reconnaissance vocale du navigateur (Chrome / Edge / Safari iOS). App Android : plugin natif.
  * Sinon bouton désactivé.
  */
-export default function VoiceDictation({ onText, onInterim, disabled }: { onText: (t: string) => void; onInterim?: (t: string) => void; disabled?: boolean }) {
+export default function VoiceDictation({ onText, onInterim, disabled }: { onText: (t: string, first: boolean) => void; onInterim?: (t: string) => void; disabled?: boolean }) {
   const [rec, setRec] = useState(false);
   const [err, setErr] = useState("");
   const stopRef = useRef<(() => void) | null>(null);
   const want = useRef(false);
+  const first = useRef(true); // première phrase de la session de dictée (nouveau paragraphe)
+  const emit = (t: string) => { onText(t, first.current); first.current = false; };
   // faux côté serveur (pas de micro), évalué dans le navigateur après hydratation
   const supported = useSyncExternalStore(() => () => {}, () => !!nativeSR() || !!ctor(), () => false);
   const stop = () => { want.current = false; stopRef.current?.(); stopRef.current = null; setRec(false); onInterim?.(""); };
@@ -27,13 +29,13 @@ export default function VoiceDictation({ onText, onInterim, disabled }: { onText
     const x = new C(); x.lang = "fr-FR"; x.continuous = true; x.interimResults = true;
     x.onresult = (e) => {
       let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; const t = res[0].transcript; if (res.isFinal) onText(t.trim()); else interim += t; }
+      for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; const t = res[0].transcript; if (res.isFinal) emit(t.trim()); else interim += t; }
       onInterim?.(interim);
     };
     x.onerror = (e) => { if (e.error === "not-allowed") { setErr("Micro refusé par le navigateur"); want.current = false; setRec(false); } else if (e.error !== "no-speech" && e.error !== "aborted") setErr(`Dictée : ${e.error}`); };
     // Chrome coupe la reconnaissance après quelques secondes de silence : on relance tant que l'utilisateur n'a pas arrêté.
     x.onend = () => { if (want.current) { try { x.start(); } catch { setRec(false); } } else setRec(false); };
-    stopRef.current = () => x.stop(); want.current = true; setErr(""); x.start(); setRec(true);
+    stopRef.current = () => x.stop(); want.current = true; first.current = true; setErr(""); x.start(); setRec(true);
   };
 
   /**
@@ -46,9 +48,9 @@ export default function VoiceDictation({ onText, onInterim, disabled }: { onText
     let perm = "denied";
     try { perm = (await sr.requestPermissions()).speechRecognition; } catch { /* plugin indisponible */ }
     if (perm !== "granted") { setErr("Micro refusé : autorisez le micro dans les réglages Android de l'app"); return; }
-    want.current = true; setRec(true);
+    want.current = true; first.current = true; setRec(true);
     let partial = "", settle: number | null = null, starting = false, dead = false;
-    const commit = () => { const t = partial.trim(); partial = ""; onInterim?.(""); if (t) onText(t); };
+    const commit = () => { const t = partial.trim(); partial = ""; onInterim?.(""); if (t) emit(t); };
     const listen = async () => {
       if (dead || !want.current) return;
       starting = true;

@@ -6,8 +6,17 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Placeholder } from "@tiptap/extensions";
 import { htmlEscape } from "@sbcrm/core";
+import { DictationPreview, dictationPreviewKey } from "./dictationPreview";
 
-export type RichEditorHandle = { insertText: (t: string) => void; focus: () => void };
+export type RichEditorHandle = {
+  /** Ajoute un nouveau paragraphe à la fin. */
+  insertText: (t: string) => void;
+  /** Ajoute du texte à la suite du dernier paragraphe (dictée : les phrases d'une même session se suivent). */
+  appendText: (t: string) => void;
+  /** Texte provisoire de la dictée affiché en gris à la fin (vide pour l'effacer). */
+  setPreview: (t: string) => void;
+  focus: () => void;
+};
 
 /** HTML « vide » de Tiptap. */
 const EMPTY = /^(<p>\s*<\/p>)?$/;
@@ -23,6 +32,7 @@ const RichEditor = forwardRef<RichEditorHandle, { value: string; onChange: (html
         StarterKit.configure({ heading: { levels: [2, 3] }, codeBlock: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
         TaskList, TaskItem.configure({ nested: true }),
         Placeholder.configure({ placeholder: placeholder ?? "" }),
+        DictationPreview,
       ],
       content: value,
       immediatelyRender: false,
@@ -32,6 +42,14 @@ const RichEditor = forwardRef<RichEditorHandle, { value: string; onChange: (html
     });
     useImperativeHandle(ref, () => ({
       insertText: (t) => { if (!editor) return; editor.chain().focus("end").insertContent(`<p>${htmlEscape(t)}</p>`).run(); },
+      appendText: (t) => {
+        if (!editor) return;
+        const end = editor.state.doc.content.size; const $end = editor.state.doc.resolve(Math.max(0, end - 1));
+        // dernier bloc vide (ou pas de bloc de texte) : on écrit dedans ; sinon on ajoute après le texte existant
+        const empty = $end.parent.isTextblock && $end.parent.content.size === 0;
+        editor.chain().focus("end").insertContent((empty ? "" : " ") + htmlEscape(t)).run();
+      },
+      setPreview: (t) => { if (!editor) return; editor.view.dispatch(editor.state.tr.setMeta(dictationPreviewKey, t)); },
       focus: () => editor?.commands.focus(),
     }), [editor]);
     const st = useEditorState({

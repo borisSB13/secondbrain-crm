@@ -121,7 +121,7 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
             <textarea className="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui a été dit, prochaine étape…" autoFocus={!mobile} aria-label="Note d'appel" />
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <VoiceDictation onText={(t) => setNote((v) => (v ? v.replace(/\s+$/, "") + " " : "") + t)} onInterim={setInterim} />
-              {interim && <span className="muted truncate text-xs italic">{interim}…</span>}
+              {interim && <span className="dictating basis-full" aria-live="polite">{interim}</span>}
               <button type="button" className="micbtn ml-auto" disabled={!aiOn || polishing || !note.trim()} onClick={polish} title={aiOn ? "Reformuler la note dictée : ponctuation, orthographe, noms propres" : "IA désactivée (AI_PROVIDER)"}>{polishing ? "Mise au propre…" : "✦ Mettre au propre"}</button>
             </div>
             <div className="lab">Résultat <span className="muted font-normal">touches 1 à 7</span></div>

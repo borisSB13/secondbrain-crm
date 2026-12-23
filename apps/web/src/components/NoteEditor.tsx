@@ -36,7 +36,6 @@ export default function NoteEditor({ contactId, contactName, colleagues, initial
   const [withBrief, setWithBrief] = useState(start.withBrief);
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefErr, setBriefErr] = useState("");
-  const [interim, setInterim] = useState("");
   const [save, setSave] = useState<SaveState>(draft ? { s: "saved", at: draft.updatedAt } : { s: "idle" });
   const [pubErr, setPubErr] = useState("");
   const [publishing, setPublishing] = useState(false);
@@ -66,7 +65,9 @@ export default function NoteEditor({ contactId, contactName, colleagues, initial
   // Fermeture de l'onglet pendant la saisie : on tente une dernière sauvegarde.
   useEffect(() => { const h = () => { if (touched.current) void flush(); }; window.addEventListener("pagehide", h); return () => window.removeEventListener("pagehide", h); }, [flush]);
 
-  const dictate = (t: string) => { edRef.current?.insertText(t.trim()); };
+  // Dictée : première phrase de la session dans un nouveau paragraphe, les suivantes à la suite ; aperçu gris en direct.
+  const dictate = (t: string, first: boolean) => { if (first) edRef.current?.insertText(t.trim()); else edRef.current?.appendText(t.trim()); };
+  const preview = (t: string) => edRef.current?.setPreview(t);
 
   const genBrief = async () => {
     setBriefBusy(true); setBriefErr("");
@@ -148,9 +149,8 @@ export default function NoteEditor({ contactId, contactName, colleagues, initial
       {withBrief && brief && <details className="ctxbox mt-2"><summary>✦ Contexte (aperçu, inséré en tête de la note)</summary><Markdown src={brief} /></details>}
       <div className="mt-3">
         <RichEditor ref={edRef} value={body} ariaLabel="Contenu de la note" placeholder="Compte rendu, décisions, prochaines étapes…" onChange={(h) => { setBody(h); touch(); }} onBlur={() => { if (touched.current) void flush(); }}
-          extra={<span className="ml-auto inline-flex items-center gap-2"><GranolaButton state={initial.granola ?? null} onStart={startGranola} /><VoiceDictation onText={dictate} onInterim={setInterim} /></span>} />
+          extra={<span className="ml-auto inline-flex items-center gap-2"><GranolaButton state={initial.granola ?? null} onStart={startGranola} /><VoiceDictation onText={dictate} onInterim={preview} /></span>} />
       </div>
-      {interim && <div className="muted mt-1 text-xs">🎤 {interim}</div>}
       {pubErr && <div className="mt-2 text-xs text-[var(--red)]">{pubErr}</div>}
       <div className="actions">
         <span className="muted text-xs">Crée une interaction « RDV » avec les participants choisis.</span>
