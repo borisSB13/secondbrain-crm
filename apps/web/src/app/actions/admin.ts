@@ -181,3 +181,37 @@ export async function deleteEvent(id: string, replacement: string): Promise<Acti
   });
   revalAll(); return { ok: true, id, moved };
 }
+
+/**
+ * Admin › Fiches de test : suppression logique en bloc de comptes et contacts créés dans l'app, avec ce qui en dépend
+ * (contacts du compte, notes / interactions, deals, entrées de cold call, brouillons). Journalisée (batch).
+ */
+export async function purgeTestRecords(accountIds: string[], contactIds: string[]): Promise<{ ok: true; accounts: number; contacts: number; interactions: number; deals: number } | { ok: false; error: string }> {
+  const me = await getMe(); const db = getDb();
+  const A = [...new Set(accountIds)].slice(0, 500), C0 = [...new Set(contactIds)].slice(0, 2000);
+  if (!A.length && !C0.length) return { ok: false, error: "Rien de sélectionné" };
+  // garde-fou : uniquement des fiches non importées et créées dans l'app (journal d'audit)
+  const created = await db.auditLog.findMany({ where: { entity: { in: ["account", "contact"] }, action: "create", batchId: null, entityId: { in: [...A, ...C0] } }, select: { entity: true, entityId: true } });
+  const okA = new Set(created.filter((c) => c.entity === "account").map((c) => c.entityId)), okC = new Set(created.filter((c) => c.entity === "contact").map((c) => c.entityId));
+  const accounts = await db.account.findMany({ where: { id: { in: A.filter((id) => okA.has(id)) }, importId: null, deletedAt: null }, select: { id: true } });
+  const accIds = accounts.map((a) => a.id);
+  const contacts = await db.contact.findMany({ where: { deletedAt: null, OR: [{ accountId: { in: accIds } }, { id: { in: C0.filter((id) => okC.has(id)) } }] }, select: { id: true } });
+  const ctIds = contacts.map((c) => c.id);
+  if (!accIds.length && !ctIds.length) return { ok: false, error: "Aucune fiche éligible (fiches importées ou déjà supprimées)" };
+  const now = new Date(); const batchId = `purge-${now.getTime().toString(36)}`;
+  let interactions = 0, deals = 0;
+  await db.$transaction(async (tx) => {
+    // interactions : celles des comptes supprimés, et celles dont tous les participants sont supprimés
+    const ixByAcc = accIds.length ? await tx.interaction.findMany({ where: { accountId: { in: accIds }, deletedAt: null }, select: { id: true } }) : [];
+    const ixByCt = ctIds.length ? await tx.interaction.findMany({ where: { deletedAt: null, participants: { some: { contactId: { in: ctIds } }, none: { contactId: { notIn: ctIds } } } }, select: { id: true } }) : [];
+    const ixIds = [...new Set([...ixByAcc, ...ixByCt].map((i) => i.id))];
+    if (ixIds.length) { await tx.interaction.updateMany({ where: { id: { in: ixIds } }, data: { deletedAt: now } }); interactions = ixIds.length; }
+    if (accIds.length) { const r = await tx.deal.updateMany({ where: { accountId: { in: accIds }, deletedAt: null }, data: { deletedAt: now } }); deals = r.count; }
+    if (ctIds.length) { await tx.callListEntry.deleteMany({ where: { contactId: { in: ctIds } } }); await tx.noteDraft.deleteMany({ where: { contactId: { in: ctIds } } }).catch(() => {}); await tx.contact.updateMany({ where: { id: { in: ctIds } }, data: { deletedAt: now } }); }
+    if (accIds.length) await tx.account.updateMany({ where: { id: { in: accIds } }, data: { deletedAt: now } });
+    for (const id of ctIds) await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: now, reason: "fiche de test" }, batchId });
+    for (const id of accIds) await audit(tx, { userCode: me, entity: "account", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: now, reason: "fiche de test", interactions, deals }, batchId });
+  });
+  for (const p of ["/comptes", "/contacts", "/cold-call", "/pipeline", "/events", "/admin"]) revalidatePath(p, "layout");
+  return { ok: true, accounts: accIds.length, contacts: ctIds.length, interactions, deals };
+}
