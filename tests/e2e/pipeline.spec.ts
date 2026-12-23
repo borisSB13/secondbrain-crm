@@ -22,12 +22,20 @@ test("pipeline : création, kanban, trimestre, tableau, historique, suppression 
   await dlg.getByLabel("Nom du deal").fill(name);
   await dlg.getByRole("button", { name: "Créer le deal" }).click();
   await expect(dlg.getByText("Indique la signature prévue : trimestre et année")).toBeVisible();
+  // compte : la liste du sélecteur passe au-dessus de la pop-up et la recherche fonctionne
+  await dlg.getByRole("button", { name: "Compte" }).click();
+  await page.locator(".ppick-list input").fill("a");
+  await expect(page.locator(".ppick-it").first()).toBeVisible();
+  const accName = (await page.locator(".ppick-it").first().innerText()).split("\n")[0];
+  await page.locator(".ppick-it").first().click();
+  await expect(dlg.getByRole("button", { name: "Compte" })).toContainText(accName);
   await dlg.getByLabel("Trimestre").selectOption("Q1"); await dlg.getByLabel("Année").selectOption(year);
   await dlg.getByLabel("PS en k€").fill("12,5"); await dlg.getByLabel("ARR en k€").fill("40");
   await dlg.getByRole("button", { name: "Créer le deal" }).click();
   const card = page.locator(".dealcard", { hasText: name });
   await expect(card).toBeVisible();
   await expect(card.locator(".amts")).toContainText("40 k€"); await expect(card.locator(".amts")).toContainText("12,5 k€");
+  await expect(card.locator(".acc")).toContainText(accName);
   await expect(page.locator("section[aria-label='Étape Discovery']").locator(".dealcard", { hasText: name })).toBeVisible();
   // kanban : Discovery → Evaluation par glisser-déposer, puis historique dans l'éditeur
   await drag(page, card, page.locator("section[aria-label='Étape Evaluation']"));

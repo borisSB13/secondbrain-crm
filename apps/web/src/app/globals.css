@@ -116,7 +116,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .s-solid { background-color: var(--green); color: var(--navy); }
   .s-red { background-color: var(--red-soft); color: var(--red); }
   select.os.none { @apply border-[#f0d9ac] bg-[var(--amber-soft)] text-[#7d5410]; }
-  .ppick-list { @apply fixed z-50 max-h-72 w-64 overflow-auto rounded-[10px] border border-[var(--line)] bg-white p-1 shadow-lg; }
+  .ppick-list { @apply fixed z-[90] max-h-72 w-64 overflow-auto rounded-[10px] border border-[var(--line)] bg-white p-1 shadow-lg; }
   .ppick-it { @apply flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[#f4f6f9]; }
   .ppick-it.on { @apply bg-[var(--green-soft)] text-[var(--green-dark)]; }
   .ppick-it .ti { @apply text-[11px] text-[var(--muted)]; }
@@ -592,7 +592,7 @@ button.caret:hover { background: #f4f6f9; color: var(--navy); }
 .ppick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ppick .chip .rm { margin-left: 2px; font-size: 13px; opacity: .6; }
 .ppick .chip:hover .rm { opacity: 1; color: var(--red); }
-.ppick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
+.ppick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 90; /* au-dessus des pop-ups (modal-scrim z-70) */ max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
 .ppick-list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 7px; padding: 7px 10px; font-size: 12.5px; cursor: pointer; }
 .ppick-list button:hover { background: var(--blue-soft); }
 /* Barre d'actions de l'éditeur : toujours visible en bas du bandeau */
