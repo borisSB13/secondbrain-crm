@@ -34,3 +34,13 @@ export async function googleGet<T>(userCode: string, token: string, url: string)
   if (!res.ok) throw new GoogleError(`Google : HTTP ${res.status}`, "http");
   return (await res.json()) as T;
 }
+
+/** Appel JSON générique (GET / POST / PUT) sur une API Google avec le jeton d'accès ; 401 → jeton invalidé du cache. */
+export async function googleJson<T = unknown>(userCode: string, token: string, url: string, method: "GET" | "POST" | "PUT", body?: unknown): Promise<T> {
+  let res: Response;
+  try { res = await fetch(url, { method, headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20_000), cache: "no-store" }); }
+  catch { throw new GoogleError("Google injoignable", "network"); }
+  if (res.status === 401) { cache.delete(userCode); throw new GoogleError("Jeton Google refusé : reconnecte-toi avec Google (Mon profil).", "revoked"); }
+  if (!res.ok) { const txt = await res.text().catch(() => ""); throw new GoogleError(`Google : HTTP ${res.status}${txt ? " " + txt.slice(0, 120) : ""}`, "http"); }
+  return (res.status === 204 ? {} : await res.json()) as T;
+}

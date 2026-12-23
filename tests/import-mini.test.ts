@@ -57,7 +57,7 @@ describe("prepare() sur la fixture synthétique (pur, sans base)", () => {
     expect(P.eventAssignments.map((a) => `${a.owner_code}:${(a.contact_ids as string[]).join()}`)).toEqual(["BL:c1", "PM:c2"]);
     expect(P.aiSummaries.map((s) => `${s.entity}:${s.entity_id}:${s.kind}`).sort()).toEqual(["account:acme:summary", "contact:c1:summary"]);
     expect(P.importRuns).toHaveLength(1);
-    expect(P.appSettings.map((s) => s.key).sort()).toEqual(["call", "constants", "upd"].filter((k) => k !== "upd"));
+    expect(P.appSettings.map((s) => s.key).sort()).toEqual(["call", "constants", "pipeline"]);
   });
 });
 

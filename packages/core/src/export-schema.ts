@@ -34,6 +34,7 @@ export const ExportSchema = z.object({
   notionLinks: z.array(z.object({ accountId: z.string(), pageKey: z.string(), contactIds: z.array(z.string()).default([]) })),
   granolaMeetings: z.array(z.object({ id: z.string() }).passthrough()),
   eventDocs: z.array(loose),
+  deals: z.array(loose).optional(),
   raw: z.unknown().optional(),
 });
 

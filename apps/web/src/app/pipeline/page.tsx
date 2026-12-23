@@ -1,3 +1,12 @@
-export default function Page() {
-  return <div className="card"><h1 className="text-xl font-semibold">Pipeline</h1><p className="muted mt-2">Cet écran arrive à l'étape (e) du brief.</p></div>;
+import { getMe } from "@/lib/me";
+import { pipelineData } from "@/lib/queries/pipeline";
+import Pipeline from "./Pipeline";
+
+export const dynamic = "force-dynamic";
+
+/** Pipeline (deals / forecast) : filtres, KPIs, bandeau trimestriel, Kanban · Par trimestre · Tableau, éditeur de deal. */
+export default async function PipelinePage() {
+  const me = await getMe();
+  const { deals, settings, prefs, users } = await pipelineData(me);
+  return <Pipeline me={me} deals={deals} settings={settings} prefs={prefs} users={users} />;
 }

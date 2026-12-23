@@ -33,7 +33,7 @@ export async function runImport(file: string, opts: { connectionString?: string;
   const full = prepare(ex, { userEmails: opts.userEmails });
   const P = opts.sample ? sampleOf(full, opts.sample) : full;
   if (opts.sample) log(`Échantillon demandé : ${opts.sample.accounts} comptes × ${opts.sample.contacts} contacts (sur ${full.accounts.length} comptes et ${full.contacts.length} contacts dans l'export)`);
-  log(`Préparé : ${P.accounts.length} comptes, ${P.contacts.length} contacts, ${P.interactions.length} interactions (${P.participants.length} participants), ${P.contactEvents.length} inscriptions, ${P.callListEntries.length} entrées cold call`);
+  log(`Préparé : ${P.accounts.length} comptes, ${P.contacts.length} contacts, ${P.interactions.length} interactions (${P.participants.length} participants), ${P.contactEvents.length} inscriptions, ${P.callListEntries.length} entrées cold call, ${P.deals.length} deals`);
 
   const pool = new pg.Pool({ connectionString: opts.connectionString ?? process.env.DATABASE_URL, max: 2 });
   const client = await pool.connect();
@@ -74,6 +74,10 @@ export async function runImport(file: string, opts: { connectionString?: string;
     details.ai_summaries = await upsertRows(client, "ai_summaries", P.aiSummaries, ["entity", "entity_id", "kind"]);
     details.import_runs = await upsertRows(client, "import_runs", P.importRuns, ["id"]);
     details.app_settings = await upsertRows(client, "app_settings", P.appSettings, ["key"]);
+    // pipeline : deals (idempotent par id) et leur historique repris de l'export
+    details.deals = await upsertRows(client, "deals", P.deals, ["id"]);
+    await client.query(`DELETE FROM deal_history WHERE deal_id = ANY($1)`, [P.deals.map((r) => r.id as string)]);
+    details.deal_history = await upsertRows(client, "deal_history", P.dealHistory, ["id"]);
     // photos : data URL → Blob
     const photoRows = [];
     for (const ph of P.eventPhotos) {

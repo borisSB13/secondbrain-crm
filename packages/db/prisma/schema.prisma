@@ -73,6 +73,7 @@ model Account {
   notionNoteLinks NotionNoteLink[]
   granolaMeetings GranolaMeeting[]
   notionMigrations NotionMigration[]
+  deals          Deal[]
 
   @@index([ownerCode])
   @@index([status])
@@ -505,4 +506,52 @@ model ImportArchive {
   importedAt DateTime @default(now()) @map("imported_at")
 
   @@map("import_archives")
+}
+
+/// Opportunité commerciale (module Pipeline) : montants en k€, étape à probabilité (réglages `app_settings.pipeline`).
+model Deal {
+  id          String    @id
+  legacyId    String?   @unique @map("legacy_id")
+  name        String
+  /// Compte rattaché ; null = « à rattacher »
+  accountId   String?   @map("account_id")
+  ownerCode   String    @default("") @map("owner_code")
+  stage       String    @default("1. Discovery")
+  year        Int?
+  quarter     String    @default("")
+  /// Professional Services (k€, one-shot) ; null = non renseigné (compte 0 dans les calculs)
+  ps          Float?
+  /// Licences annuelles récurrentes (k€)
+  arr         Float?
+  notes       String    @default("")
+  contactIds  String[]  @default([]) @map("contact_ids")
+  createdBy   String    @default("") @map("created_by")
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  account     Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  history     DealHistory[]
+
+  @@index([accountId])
+  @@index([stage])
+  @@index([year, quarter])
+  @@map("deals")
+}
+
+/// Journal des changements d'un deal (40 dernières entrées conservées) : new, st, ps, arr, q, owner, year, account.
+model DealHistory {
+  id       String   @id @default(cuid())
+  dealId   String   @map("deal_id")
+  at       DateTime @default(now())
+  userCode String   @default("") @map("user_code")
+  kind     String
+  from     String   @default("")
+  to       String   @default("")
+
+  deal     Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, at])
+  @@map("deal_history")
 }

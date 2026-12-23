@@ -12,7 +12,7 @@ export default function AdminSide({ counts, dots }: { counts: Record<string, num
     ["Données", [{ href: "/admin/import", icon: "⬆", label: "Import de contacts" }, { href: "/admin/doublons", icon: "⇄", label: "Doublons & fusions" }, { href: "/admin/notion", icon: "N", label: "Notes Notion → CRM", extra: counts.notion ? <span className="pill pill-warn">{counts.notion}</span> : undefined }, { href: "/admin/sauvegarde", icon: "⬇", label: "Sauvegarde & export" }]],
     ["Intégrations", [{ href: "/admin/google-contacts", icon: "☎", label: "Google Contacts", extra: <Dot c={dots.gsync} /> }, { href: "/admin/integrations", icon: "N", label: "Notion · Gmail · FullEnrich", extra: <Dot c={dots.notion} /> }, { href: "/admin/granola", icon: "G", label: "Granola", extra: counts.granola ? <span className="pill pill-warn">{counts.granola}</span> : undefined }]],
     ["Listes de valeurs", [{ href: "/admin/listes/ct", icon: "≡", label: "Statuts contacts", extra: counts.ct }, { href: "/admin/listes/acc", icon: "≡", label: "Statuts comptes", extra: counts.acc }, { href: "/admin/listes/jc", icon: "≡", label: "Catégories", extra: counts.jc }, { href: "/admin/listes/ap", icon: "≡", label: "Canaux d'approche", extra: counts.ap }, { href: "/admin/evenements", icon: "≡", label: "Événements", extra: counts.ev }]],
-    ["Réglages", [{ href: "/admin/ia", icon: "✦", label: "IA" }]],
+    ["Réglages", [{ href: "/admin/pipeline", icon: "€", label: "Pipeline", extra: counts.deals }, { href: "/admin/ia", icon: "✦", label: "IA" }]],
   ];
   return (
     <aside className="card w-full shrink-0 p-2 md:sticky md:top-[70px] md:w-[230px]">

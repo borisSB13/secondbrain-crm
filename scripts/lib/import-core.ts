@@ -3,8 +3,7 @@
  * Pur (sans accès réseau) : testable unitairement. L'écriture est dans import-export.ts.
  */
 import {
-  ExportSchema, type SbExport, evKey, resolveAlias, isoDateOrNull, coerceIsoDate, msToDate, toBool, toIntOrNull, norm, type AliasMap,
-} from "@sbcrm/core";
+  ExportSchema, type SbExport, evKey, resolveAlias, isoDateOrNull, coerceIsoDate, msToDate, toBool, toIntOrNull, norm, type AliasMap, normalizeSettings, isStage, matchStage, parseYear, parseQuarter, parseAmount, HISTORY_MAX } from "@sbcrm/core";
 import { json, type Row } from "./pg-bulk";
 
 type Any = Record<string, unknown>;
@@ -46,6 +45,8 @@ export interface Prepared {
   importRuns: Row[];
   appSettings: Row[];
   aiSummaries: Row[];
+  deals: Row[];
+  dealHistory: Row[];
   warnings: string[];
   /** Lignes de l'export ignorées car orphelines (référence inexistante), par collection. */
   skipped: Record<string, number>;
@@ -101,6 +102,8 @@ export function sampleOf(P: Prepared, spec: SampleSpec): Prepared {
     notionNoteLinks: P.notionNoteLinks.filter((r) => accIds.has(r.account_id as string)).map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     granolaMeetings: [], eventPhotos: [], eventAssignments: P.eventAssignments.map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     importRuns: [],
+    deals: P.deals.filter((r) => !r.account_id || accIds.has(r.account_id as string)).map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
+    dealHistory: P.dealHistory.filter((r) => P.deals.some((d) => d.id === r.deal_id && (!d.account_id || accIds.has(d.account_id as string)))),
     aiSummaries: P.aiSummaries.filter((r) => (r.entity === "account" ? accIds : ctIds).has(r.entity_id as string)),
     warnings: [...P.warnings.filter((w) => !/^(Contact|Interaction|Lien Notion|eventDoc) /.test(w)), `Échantillon : ${accounts.length} compte(s) (${owners.map((o) => `${o} ${accounts.filter((a) => a.owner_code === o).length}`).join(", ")}) × ${m} contact(s) = ${contacts.length} contacts, ${ixOk.size} interactions`],
     skipped: { ...P.skipped, contacts: 0, interactions: 0, notionLinks: 0, granolaMeetings: 0, eventDocs: 0 },
@@ -268,8 +271,41 @@ export function prepare(ex: SbExport, opts: { userEmails?: Record<string, string
   // --- historique d'imports et réglages
   const importRuns: Row[] = (ex.settings.imports as Any[]).map((r) => ({ id: str(r.id), file: str(r.file), by_code: str(r.by), event_id: str(r.ev), event_created: toBool(r.evNew), accounts_added: toIntOrNull(r.nA) ?? 0, contacts_added: toIntOrNull(r.nC) ?? 0, merged: toIntOrNull(r.nM) ?? 0, merge_details: json(r.merged ?? {}), ran_at: msToDate(r.at) ?? new Date() }));
   const appSettings: Row[] = [];
-  for (const [k, v] of Object.entries(ex.settings)) if (!["ct", "acc", "jc", "ap", "ev", "alias", "imports"].includes(k)) appSettings.push({ key: k, value: json(v), updated_at: new Date() });
+  for (const [k, v] of Object.entries(ex.settings)) if (!["ct", "acc", "jc", "ap", "ev", "alias", "imports", "pipe"].includes(k)) appSettings.push({ key: k, value: json(v), updated_at: new Date() });
   appSettings.push({ key: "constants", value: json(ex.constants), updated_at: new Date() });
 
-  return { export: ex, users, valueLists, valueAliases, events, eventByKey, accounts, accountTracking, contacts, managerUpdates: validManagers, contactEvents, callListEntries, interactions, participants, notionNoteLinks, granolaMeetings, eventPhotos, eventAssignments, importRuns, appSettings, aiSummaries, warnings, skipped };
+  // --- pipeline : deals (section `deals[]`, sinon les données brutes raw.overlay.*.dl des exports antérieurs) + réglages (settings.pipe)
+  const { deals, dealHistory } = prepareDeals(ex, new Set(accounts.map((a) => a.id as string)), new Set(contacts.map((c) => c.id as string)), warnings, skipped);
+  const pipe = normalizeSettings(ex.settings.pipe ?? null);
+  const sheetId = str((ex.constants as { googleSheets?: { pipeline?: unknown } } | null)?.googleSheets?.pipeline);
+  appSettings.push({ key: "pipeline", value: json({ ...pipe, sheetId: pipe.sheetId || sheetId }), updated_at: new Date() });
+
+  return { export: ex, users, valueLists, valueAliases, events, eventByKey, accounts, accountTracking, contacts, managerUpdates: validManagers, contactEvents, callListEntries, interactions, participants, notionNoteLinks, granolaMeetings, eventPhotos, eventAssignments, importRuns, appSettings, aiSummaries, deals, dealHistory, warnings, skipped };
+}
+
+/** Deals de l'export → lignes `deals` et `deal_history` (40 dernières entrées). Compte inconnu → « à rattacher » ; deal sans nom ignoré. */
+export function prepareDeals(ex: SbExport, accIds: Set<string>, ctIds: Set<string>, warnings: string[], skipped: Record<string, number>): { deals: Row[]; dealHistory: Row[] } {
+  let src: Any[] = (ex.deals as Any[] | undefined) ?? [];
+  if (!src.length) {
+    const overlay = ((ex.raw as { overlay?: Record<string, { dl?: unknown }> } | undefined)?.overlay) ?? {};
+    for (const o of Object.values(overlay)) { const dl = o?.dl; if (!dl) continue; src = src.concat(Array.isArray(dl) ? dl : Object.values(dl as Record<string, Any>)); }
+  }
+  const deals: Row[] = []; const dealHistory: Row[] = []; const seen = new Set<string>();
+  skipped.deals = 0;
+  for (const d of src) {
+    const id = str(d.id) || `d-${deals.length}`; const name = str(d.n ?? d.name).trim();
+    if (!name) { skipped.deals++; warnings.push(`Deal ${id} sans nom : ignoré`); continue; }
+    if (seen.has(id)) continue; seen.add(id);
+    const acc = str(d.accountId ?? d.a); if (acc && !accIds.has(acc)) warnings.push(`Deal « ${name} » : compte ${acc} inconnu → à rattacher`);
+    const stage = isStage(d.st ?? d.stage) ? str(d.st ?? d.stage) : matchStage(d.st ?? d.stage);
+    const at = msToDate(d.at) ?? new Date();
+    deals.push({
+      id, legacy_id: id, name, account_id: acc && accIds.has(acc) ? acc : null, owner_code: str(d.o ?? d.owner), stage,
+      year: parseYear(d.y ?? d.year), quarter: parseQuarter(d.q ?? d.quarter), ps: parseAmount(d.ps as string), arr: parseAmount(d.arr as string), notes: str(d.nt ?? d.notes),
+      contact_ids: strArr(d.cts ?? d.contactIds).filter((c) => ctIds.has(c)), created_by: str(d.by ?? d.createdBy), version: 1, created_at: at, updated_at: at, deleted_at: toBool(d.del ?? d.deleted) ? at : null,
+    });
+    const h = (Array.isArray(d.h) ? d.h : []) as Any[];
+    h.slice(-HISTORY_MAX).forEach((e, i) => dealHistory.push({ id: `dh_${id}_${i}`, deal_id: id, at: msToDate(e.t) ?? at, user_code: str(e.by), kind: str(e.k) || "new", from: e.f == null ? "" : String(e.f), to: e.v == null ? "" : String(e.v) }));
+  }
+  return { deals, dealHistory };
 }
