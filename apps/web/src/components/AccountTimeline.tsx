@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fmtDate, ownerName, todayISO } from "@/lib/format";
 import { createInteraction, updateInteraction, deleteInteraction } from "@/app/actions/interactions";
-import NoteModal from "./NoteModal";
+import dynamic from "next/dynamic";
+const NoteModal = dynamic(() => import("./NoteModal"), { ssr: false });
 
 export type TlIx = { id: string; version: number; date: string; type: string; text: string; title?: string; body?: string; brief?: string; notionUrl: string; authorCode: string; callOutcome: string | null; secondMeetingDate: string | null; approved: boolean; source: string; participants: { id: string; name: string; title: string; isPrimary: boolean }[] };
 export type TlNote = { pageKey: string; date: string; title: string; url: string; contacts: { id: string; name: string }[]; partner?: string };

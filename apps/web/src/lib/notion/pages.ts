@@ -23,7 +23,7 @@ export function pageIdOf(urlOrId: string): string {
 }
 
 export async function notionGet(path: string): Promise<Record<string, unknown>> {
-  const r = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${process.env.NOTION_TOKEN!.trim()}`, "Notion-Version": VERSION }, cache: "no-store" });
+  const r = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${process.env.NOTION_TOKEN!.trim()}`, "Notion-Version": VERSION }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
   if (!r.ok) {
     const body = await r.text().catch(() => "");
     const err = new Error(`Notion HTTP ${r.status}${body ? " : " + body.slice(0, 160) : ""}`) as Error & { status?: number };

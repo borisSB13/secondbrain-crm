@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { writeFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import { apiUser, unauthorized } from "@/lib/me";
 import { getDb } from "@/lib/db";
 import { userEmailsFromEnv } from "@/lib/users";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   // Emails des utilisateurs : ceux déjà en base (connexion ou import précédent), complétés par SBCRM_USERS.
   const userEmails = userEmailsFromEnv();
   for (const u of await getDb().user.findMany({ select: { code: true, email: true } })) if (u.email) userEmails[u.code] = u.email;
-  const tmp = path.join(tmpdir(), `sbcrm-import-${Date.now()}.json`);
+  const tmp = path.join(tmpdir(), `sbcrm-import-${Date.now()}-${randomBytes(6).toString("hex")}.json`);
   const log: string[] = [];
   try {
     await writeFile(tmp, Buffer.from(await file.arrayBuffer()));
@@ -31,7 +32,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, report, log });
   } catch (e) {
     if (e instanceof ImportMismatch) return NextResponse.json({ ok: false, error: "Écarts de comptage : import annulé", report: e.report, log }, { status: 409 });
-    return NextResponse.json({ ok: false, error: (e as Error).message, log }, { status: 500 });
+    console.error("[import]", (e as Error).message);
+    return NextResponse.json({ ok: false, error: "Import interrompu : voir le journal du serveur", log }, { status: 500 });
   } finally {
     await unlink(tmp).catch(() => undefined);
   }

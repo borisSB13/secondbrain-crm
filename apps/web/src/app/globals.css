@@ -21,15 +21,15 @@
   --navy-2: #22456e;
   --navy-3: #0f2440;
   --green: #4cc197;
-  --green-dark: #2fa47c;
+  --green-dark: #1f7a5a; /* contraste AA sur --green-soft */
   --green-soft: #e4f6ef;
   --blue-soft: #e7edf5;
   --amber: #e8a33d;
   --amber-soft: #fbf3e4;
-  --red: #d9534f;
+  --red: #bf3733; /* contraste AA (≥ 4,5) sur --red-soft */
   --red-soft: #fbeaea;
   --ink: #1b2b41;
-  --muted: #6b7a90;
+  --muted: #5b6a80; /* contraste AA (≥ 4,5) sur blanc */
   --line: #e3e8ef;
   --bg: #f4f6f9;
   --card: #ffffff;
@@ -74,7 +74,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .pill { @apply inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-medium; }
   .pill-navy { @apply bg-[var(--blue-soft)] text-[var(--navy)]; }
   .pill-ok { @apply bg-[var(--green-soft)] text-[var(--green-dark)]; }
-  .pill-warn { @apply bg-[var(--amber-soft)] text-[#9a6614]; }
+  .pill-warn { @apply bg-[var(--amber-soft)] text-[#7d5410]; }
   .pill-red { @apply bg-[var(--red-soft)] text-[var(--red)]; }
   /* Sélecteur segmenté (Tous / Boris / Paul). */
   .seg { @apply inline-flex gap-0.5 rounded-[9px] border border-[var(--line)] bg-white p-0.5; }
@@ -111,11 +111,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   select.os { @apply w-full cursor-pointer rounded-lg border border-[var(--line)] bg-white py-1 pl-2 pr-6 text-xs text-[var(--ink)]; }
   .s-grey { background-color: #eef1f5; color: var(--muted); }
   .s-navy { background-color: var(--blue-soft); color: var(--navy); }
-  .s-amber { background-color: var(--amber-soft); color: #9a6614; }
+  .s-amber { background-color: var(--amber-soft); color: #7d5410; }
   .s-green { background-color: var(--green-soft); color: var(--green-dark); }
   .s-solid { background-color: var(--green); color: var(--navy); }
   .s-red { background-color: var(--red-soft); color: var(--red); }
-  select.os.none { @apply border-[#f0d9ac] bg-[var(--amber-soft)] text-[#9a6614]; }
+  select.os.none { @apply border-[#f0d9ac] bg-[var(--amber-soft)] text-[#7d5410]; }
   .ppick-list { @apply fixed z-50 max-h-72 w-64 overflow-auto rounded-[10px] border border-[var(--line)] bg-white p-1 shadow-lg; }
   .ppick-it { @apply flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[#f4f6f9]; }
   .ppick-it.on { @apply bg-[var(--green-soft)] text-[var(--green-dark)]; }
@@ -209,7 +209,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .quick { @apply mt-3 flex flex-wrap gap-2; }
   .quick a, .quick button { @apply inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--navy)] hover:border-[var(--navy)]; }
   .evchip { @apply inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2 py-0.5 text-[11.5px] text-[var(--ink)] hover:border-[var(--navy)]; }
-  .evchip.on { @apply border-[var(--amber)] bg-[var(--amber-soft)] text-[#9a6614]; }
+  .evchip.on { @apply border-[var(--amber)] bg-[var(--amber-soft)] text-[#7d5410]; }
 
   /* Cold call : liste et COLD CALL PARTY */
   .cchead { @apply mb-4 grid gap-3.5; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
@@ -241,7 +241,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .telpill.none { @apply border-[#f6cfcd] bg-[var(--red-soft)] text-[var(--red)] font-normal; }
   .datepill { @apply relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--line)] bg-[#f7f9fb] px-2.5 py-1 text-[12px] text-[var(--muted)]; }
   .datepill.late { @apply border-[#f6cfcd] bg-[var(--red-soft)] text-[var(--red)]; }
-  .datepill.today { @apply border-[#f3dfae] bg-[var(--amber-soft)] text-[#9a6614]; }
+  .datepill.today { @apply border-[#f3dfae] bg-[var(--amber-soft)] text-[#7d5410]; }
   .datepill.later { @apply border-[#cfe0f2] bg-[var(--blue-soft)] text-[var(--navy)]; }
   .datepill:hover { @apply border-[var(--navy)] text-[var(--navy)]; }
   /* party */
@@ -267,7 +267,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .oc-rdv { @apply border-[var(--green)] bg-[var(--green)] text-[var(--navy)]; }
   .oc-disc { @apply border-[#dde5ee] bg-[#eef2f7] text-[var(--navy)]; }
   .oc-int { @apply border-[#bfe8d6] bg-[var(--green-soft)] text-[var(--green-dark)]; }
-  .oc-nr { @apply col-span-full border-[#f3dfae] bg-[var(--amber-soft)] text-[#9a6614]; }
+  .oc-nr { @apply col-span-full border-[#f3dfae] bg-[var(--amber-soft)] text-[#7d5410]; }
   .oc-cb { @apply border-[#dde5ee] bg-[#f4f6f9] text-[var(--navy)]; }
   .oc-no { @apply border-[#f6cfcd] bg-[var(--red-soft)] text-[var(--red)]; }
   .oc-bad { @apply border-dashed border-[#f6cfcd] bg-white text-[var(--red)]; }
@@ -506,7 +506,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .evpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: inherit; padding-right: 2px; cursor: pointer; outline: none; max-width: 60vw; }
 .evpick .caret { font-size: 12px; color: var(--muted); }
 .evdates { display: inline-flex; gap: 6px; }
-.evdate { position: relative; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--amber-soft); color: #9a6614; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; overflow: hidden; }
+.evdate { position: relative; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--amber-soft); color: #7d5410; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; overflow: hidden; }
 .evdate.none { background: #f1f4f8; color: var(--muted); font-weight: 400; }
 .evdate input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .evmode { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 2px; }

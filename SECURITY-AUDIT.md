@@ -45,3 +45,24 @@ Modèle de menace : application interne à deux utilisateurs (`BL`, `PM`), donn�
 - **`eval`, `child_process`, `new Function`** : absents du code applicatif.
 - **CORS** : aucune en-tête CORS, donc aucune lecture inter-origine ; les cookies de session Auth.js sont `HttpOnly`, `Secure`, `SameSite=Lax`.
 - **Mode debug / routes oubliées** : pas de route `/debug`, `/metrics` ni de page de test déployée ; `productionBrowserSourceMaps` désactivé par défaut.
+
+## 5. Revue du 23 décembre 2026 (sécurité, UI, liens, temps de réponse)
+
+Seconde passe après l'ajout de l'app Android (Capacitor), du passage de session (`/api/handoff`), de la dictée native et du bouton Granola. Aucun constat critique ni élevé. Corrections faites dans le code :
+
+| # | Sévérité | Constat | État |
+|---|---|---|---|
+| 9 | moyenne | Une session restait valable 30 jours même si l'utilisateur était retiré de la table `users` (jeton relu seulement à la connexion). | **Corrigé** : utilisateur relu en base toutes les 15 min dans le callback `jwt` ; s'il n'existe plus, la session est invalidée. |
+| 10 | moyenne | Webhook Granola : corps lu en entier avant la vérification des 64 Ko ; pas de protection contre le rejeu dans la fenêtre de 5 min. | **Corrigé** : `Content-Length` vérifié avant lecture, `webhook-id` déjà traités ignorés (10 min). |
+| 11 | moyenne | Pas de limitation de débit sur les routes publiques (`/api/handoff`, `/api/gsync/*`, `/api/webhooks/*`). | **Corrigé** : 60 requêtes par minute et par adresse IP dans `proxy.ts` (429). |
+| 12 | faible | Le garde laissait passer sans session tout chemin se terminant par une extension d'image ou de script. | **Corrigé** : seuls les fichiers à la racine de `/public` et sous `/icons`, `/party` sont servis sans session. |
+| 13 | faible | `/api/gsync/[owner]` réécrivait tout le réglage (jetons compris) pour noter la date de lecture. | **Corrigé** : date de lecture dans une clé à part ; la route publique ne touche plus aux jetons. |
+| 14 | faible | `SBCRM_USERS` pouvait réaffecter l'email d'un code existant une fois la base remplie. | **Corrigé** : variable utilisée seulement tant que la table `users` est vide. |
+| 15 | faible | Admin › Listes de valeurs : `$queryRawUnsafe` avec colonne interpolée (liste blanche) et pas de `getMe()`. | **Corrigé** : `Prisma.sql` depuis une table constante, session vérifiée. |
+| 16 | faible | `notionUrl` libre, LinkedIn/email sans format ; HTML de la migration Notion sans échappement de l'URL. | **Corrigé** : URL Notion/LinkedIn et email validés, `htmlEscape`, valeurs bornées, `authorCode` limité à BL/PM. |
+| 17 | faible | Messages d'erreur Prisma renvoyés au navigateur à l'import ; fichier temporaire prévisible ; appel Notion sans délai ; contexte IA non borné. | **Corrigé** : messages génériques, suffixe aléatoire, `AbortSignal.timeout`, contexte tronqué. |
+| 18 | faible | `xlsx` 0.18 (npm) avec deux avis sans correctif sur npm. | **Corrigé** : SheetJS 0.20.3 depuis `cdn.sheetjs.com`. Restent `mysql2`/`effect`, dépendances de l'outil `prisma` non utilisées à l'exécution (PostgreSQL). |
+| 19 | faible | App Android : `allowBackup="true"`. | **Corrigé** : `allowBackup="false"`. |
+| 20 | informatif | En-tête `x-powered-by`, images publiques sans `Cache-Control`. | **Corrigé**. |
+
+Vérifications associées : crawl de toutes les pages sans erreur de console, 377 liens internes valides, contraste WCAG AA (axe-core) corrigé, JS initial réduit de 443 à 207 Ko compressés (éditeur chargé à la demande).

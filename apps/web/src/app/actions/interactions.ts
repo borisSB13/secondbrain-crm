@@ -11,13 +11,13 @@ const Input = z.object({
   date: z.string().refine((s) => !!isoDateOrNull(s), "Date invalide"),
   type: z.string().min(1, "Type requis"),
   text: z.string().max(20000).default(""),
-  notionUrl: z.string().trim().max(400).default(""),
+  notionUrl: z.string().trim().max(400).default("").refine((u) => !u || /^https:\/\/([a-z0-9-]+\.)?(notion\.so|notion\.site)\//i.test(u), "Lien Notion attendu (https://www.notion.so/…)"),
   callOutcome: z.string().trim().max(20).default(""),
   secondMeetingDate: z.string().trim().default(""),
   approved: z.boolean().default(false),
   contactId: z.string().min(1),
   participantIds: z.array(z.string()).default([]),
-  authorCode: z.string().trim().max(4).default(""),
+  authorCode: z.enum(["BL", "PM", ""]).default(""),
 });
 
 function parse(fd: FormData) {

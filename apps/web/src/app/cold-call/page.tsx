@@ -36,7 +36,7 @@ export default async function ColdCallPage({ searchParams }: { searchParams: Pro
       <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4 sm:gap-3">
         <span className="muted hidden text-sm sm:inline">Liste de</span>
         <span className="owners">
-          {[who, other].sort().map((o) => <Link key={o} href={q(o, hunt)} className={`ownbtn ${o === who ? "on" : ""}`} aria-pressed={o === who}><span className="av">{o}</span>{ownerName(o)}{o === me ? " (moi)" : ""} <small>· {o === who ? rows.length : otherCount} à appeler</small></Link>)}
+          {[who, other].sort().map((o) => <Link key={o} href={q(o, hunt)} className={`ownbtn ${o === who ? "on" : ""}`} aria-current={o === who ? "true" : undefined}><span className="av">{o}</span>{ownerName(o)}{o === me ? " (moi)" : ""} <small>· {o === who ? rows.length : otherCount} à appeler</small></Link>)}
         </span>
         <span className="w-full sm:ml-auto sm:w-auto"><CallSession items={startable} enabled={who === me && startable.length > 0} aiOn={aiEnabled()} /></span>
       </div>

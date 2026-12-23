@@ -101,7 +101,7 @@ export async function flagBad(id: string, kind: "phone" | "email", value: string
     const c = await tx.contact.findUnique({ where: { id }, select: { badPhones: true, badEmails: true } });
     if (!c) throw new Error("Contact introuvable");
     const list = kind === "phone" ? c.badPhones : c.badEmails;
-    const next = flagged ? [...new Set([...list, value])] : list.filter((x) => x !== value);
+    const next = flagged ? [...new Set([...list, value.slice(0, 200)])] : list.filter((x) => x !== value);
     await tx.contact.update({ where: { id }, data: kind === "phone" ? { badPhones: next } : { badEmails: next } });
     await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { [kind]: list }, after: { [kind]: next } });
   });
@@ -127,6 +127,8 @@ export async function setContactField(id: string, field: SheetField, value: stri
   if (!SHEET_FIELDS.includes(field)) return { ok: false, error: "Champ inconnu" };
   const me = await getMe();
   const v = field === "notes" ? value.slice(0, 20000) : value.trim().slice(0, MAXLEN[field] ?? 60);
+  if (field === "linkedinUrl" && v && !/^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\//i.test(v)) return { ok: false, error: "Lien LinkedIn attendu (linkedin.com/in/…)" };
+  if (field === "email" && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { ok: false, error: "Email invalide" };
   let accountId = "";
   try {
     await getDb().$transaction(async (tx) => {

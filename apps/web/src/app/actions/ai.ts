@@ -94,7 +94,7 @@ export async function polishCallNote(text: string, context: { contact: string; a
     const r = await runAi({
       feature: "call_note_polish", tier: "fast", maxTokens: 600,
       system: "Tu es l'assistant d'un commercial qui vient de passer un appel de prospection. On te donne une note dictée à la voix (transcription brute, en français). Réécris-la proprement : ponctuation, orthographe, phrases courtes, à la première personne, en gardant TOUT le contenu et sans rien ajouter ni interpréter. Les noms propres du contexte doivent être orthographiés correctement. Réponds en JSON {\"note\": \"...\"}.",
-      prompt: `Contexte : contact ${context.contact} chez ${context.account}.\nNote dictée :\n${raw}`,
+      prompt: `Contexte : contact ${context.contact.slice(0, 200)} chez ${context.account.slice(0, 200)}.\nNote dictée :\n${raw}`,
       schema: z.object({ note: z.string().min(1).max(4000) }),
     });
     return { ok: true, data: r.data.note.trim() };

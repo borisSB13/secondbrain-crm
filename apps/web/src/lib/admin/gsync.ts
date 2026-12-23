@@ -14,10 +14,22 @@ const KEY = "gsync";
 export async function gsyncSettings(): Promise<GsyncSettings> {
   const row = await getDb().appSetting.findUnique({ where: { key: KEY } });
   const v = (row?.value as Partial<GsyncSettings> | null) ?? {};
-  return { tokens: v.tokens ?? {}, fetched: v.fetched ?? {}, onRemove: v.onRemove ?? "unlabel" };
+  return { tokens: v.tokens ?? {}, fetched: { ...(v.fetched ?? {}), ...(await gsyncFetched()) }, onRemove: v.onRemove ?? "unlabel" };
 }
 export async function saveGsyncSettings(s: GsyncSettings): Promise<void> {
   await getDb().appSetting.upsert({ where: { key: KEY }, create: { key: KEY, value: s }, update: { value: s } });
+}
+/** Date de dernière lecture par le script Apps Script, stockée à part : la route publique ne réécrit jamais les jetons. */
+export async function markGsyncFetched(owner: string): Promise<string> {
+  const at = new Date().toISOString();
+  await getDb().appSetting.upsert({ where: { key: `${KEY}:fetched:${owner}` }, create: { key: `${KEY}:fetched:${owner}`, value: at }, update: { value: at } });
+  return at;
+}
+export async function gsyncFetched(): Promise<Record<string, string>> {
+  const rows = await getDb().appSetting.findMany({ where: { key: { startsWith: `${KEY}:fetched:` } } });
+  const out: Record<string, string> = {};
+  for (const r of rows) out[r.key.slice(`${KEY}:fetched:`.length)] = String(r.value);
+  return out;
 }
 export const newToken = (): string => randomBytes(24).toString("base64url");
 export function tokenMatches(given: string, expected: string | undefined): boolean {

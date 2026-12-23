@@ -2,7 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { Prisma } from "@sbcrm/db";
-import { notionPageKey, isHtmlNote, mdToHtml, htmlPlain } from "@sbcrm/core";
+import { notionPageKey, isHtmlNote, mdToHtml, htmlPlain, htmlEscape } from "@sbcrm/core";
 import { notionGetSlow, pageIdOf, titleOf, fetchBlockTree } from "@/lib/notion/pages";
 import { blocksToHtml, dateInTitle, pageDateProperty } from "@/lib/notion/html";
 import { matchNotionNote } from "@/lib/notionMatch";
@@ -119,7 +119,7 @@ export async function applyMigration(me: string, id: string, o: ApplyInput = {})
   const title = (o.title ?? m.title).trim().slice(0, 300) || "Note Notion";
   const wanted = o.contactIds ?? m.contactIds;
   const contactIds = wanted.length ? (await db.contact.findMany({ where: { id: { in: wanted }, accountId, deletedAt: null }, select: { id: true } })).map((c) => c.id) : [];
-  const body = m.bodyHtml || `<p><a href="${m.url}" target="_blank" rel="noopener noreferrer">Ouvrir la note dans Notion ↗</a></p>`;
+  const body = m.bodyHtml || `<p><a href="${htmlEscape(m.url)}" target="_blank" rel="noopener noreferrer">Ouvrir la note dans Notion ↗</a></p>`;
   const extra = { notionMigration: { pageKey: id, at: new Date().toISOString(), by: me } };
   let ixId: string;
   await db.$transaction(async (tx) => {
@@ -135,7 +135,7 @@ export async function applyMigration(me: string, id: string, o: ApplyInput = {})
       const cur = ix.body ?? "";
       const curHtml = isHtmlNote(cur) ? cur : mdToHtml(cur);
       const already = (ix.extra as { notionMigration?: { pageKey?: string } } | null)?.notionMigration?.pageKey === id;
-      const newBody = already ? curHtml : action === "update" && !curHtml.trim() ? body : `${curHtml}<h3>Note Notion${title !== ix.title ? " · " + title.replace(/</g, "&lt;") : ""}</h3>${body}`;
+      const newBody = already ? curHtml : action === "update" && !curHtml.trim() ? body : `${curHtml}<h3>Note Notion${title !== ix.title ? " · " + htmlEscape(title) : ""}</h3>${body}`;
       const have = new Set(ix.participants.map((p) => p.contactId));
       const add = contactIds.filter((c) => !have.has(c));
       await tx.interaction.update({ where: { id: ix.id }, data: { body: newBody.slice(0, 60000), title: ix.title || title, notionUrl: ix.notionUrl || m.url, editedAt: new Date(), version: { increment: 1 }, extra: { ...((ix.extra as object) ?? {}), ...extra }, participants: add.length ? { create: add.map((contactId) => ({ contactId, isPrimary: !have.size && contactId === add[0] })) } : undefined } });

@@ -58,9 +58,24 @@ function guard(req: { auth?: { user?: unknown } | null; headers: Headers; nextUr
   const r = secure(NextResponse.redirect(url)); r.cookies.set(LIGHT_COOKIE, "1", { path: "/", maxAge: 365 * 86400, sameSite: "lax" }); return r;
 }
 
+/** Limitation de débit des routes publiques : au plus `LIMIT` requêtes par adresse IP et par minute (mémoire de l'instance). */
+const LIMIT = 60; const hits = new Map<string, { n: number; t: number }>();
+function limited(req: { headers: Headers }, key: string): boolean {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "?";
+  const now = Date.now(); const k = `${key}|${ip}`;
+  if (hits.size > 5000) for (const [kk, v] of hits) if (now - v.t > 60_000) hits.delete(kk);
+  const h = hits.get(k);
+  if (!h || now - h.t > 60_000) { hits.set(k, { n: 1, t: now }); return false; }
+  h.n++; return h.n > LIMIT;
+}
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/webhooks") || pathname.startsWith("/api/gsync/") || pathname === "/connexion" || pathname === "/api/handoff") return next(req);
+  if (pathname.startsWith("/api/webhooks") || pathname.startsWith("/api/gsync/") || pathname === "/api/handoff") {
+    if (limited(req, pathname.split("/")[2] ?? "")) return secure(NextResponse.json({ error: "trop de requêtes" }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } }));
+    return next(req);
+  }
+  if (pathname.startsWith("/api/auth") || pathname === "/connexion") return next(req);
   // Version light (app mobile) : /app/… pose le cookie sb_light, lu par la coque (barre d'onglets Chasse · Events).
   // Seules les navigations réelles posent le cookie : un préchargement RSC (onglet « Chasse » depuis Events, après /app/quitter) ne doit pas le remettre.
   const dest = req.headers.get("sec-fetch-dest");
@@ -69,7 +84,8 @@ export default auth((req) => {
     const res = next(req); res.cookies.set(LIGHT_COOKIE, "1", { path: "/", maxAge: 365 * 86400, sameSite: "lax", secure: req.nextUrl.protocol === "https:" }); return guard(req, res);
   }
   // Fichiers publics (logo, icônes, polices) : servis sans session, la page de connexion en a besoin.
-  if (/\.(png|svg|ico|jpg|jpeg|webp|gif|css|js|woff2?|txt|webmanifest)$/i.test(pathname)) return secure(NextResponse.next());
+  // Uniquement les fichiers à la racine de /public ou sous /icons et /party : une page de l'app ne peut pas être servie sans session par son extension.
+  if (/^\/(icons|party)\/[^/]+\.(png|svg|ico|jpg|jpeg|webp|gif)$/i.test(pathname) || /^\/[^/]+\.(png|svg|ico|jpg|jpeg|webp|gif|txt|webmanifest)$/i.test(pathname)) return secure(NextResponse.next());
   if (authBypass(req.headers.get("host"))) return next(req);
   if (req.auth?.user) return next(req);
   if (pathname.startsWith("/api/")) return secure(NextResponse.json({ error: "non connecté" }, { status: 401, headers: { "Cache-Control": "no-store" } }));

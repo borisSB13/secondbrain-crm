@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { notePlain } from "@sbcrm/core";
 import { fmtDate, ownerName } from "@/lib/format";
-import NoteModal from "./NoteModal";
+import dynamic from "next/dynamic";
+const NoteModal = dynamic(() => import("./NoteModal"), { ssr: false });
 import type { HistoryIx } from "./history";
 
 /** Une interaction est une « note de RDV » dès qu'elle a un titre ou un corps. */

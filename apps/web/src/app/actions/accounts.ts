@@ -101,7 +101,7 @@ export async function setAccountField(id: string, field: InlineField, value: str
 
 /** Suggestions IA : accepter (applique la valeur) ou rejeter (mémorisé dans suggestions_dismissed). */
 export async function resolveSuggestion(id: string, field: string, value: string, accept: boolean): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); value = value.slice(0, 300);
   const map: Record<string, string> = { sa: "fieldReps", crm: "crmInPlace", nba: "nbaTool", rfp: "rfpTool", vr: "voiceReporting", mk: "marketingTool" };
   const col = map[field]; if (!col) return { ok: false, error: "Champ inconnu" };
   await getDb().$transaction(async (tx) => {

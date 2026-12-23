@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gsyncSettings, saveGsyncSettings, tokenMatches, gsyncRows } from "@/lib/admin/gsync";
+import { gsyncSettings, markGsyncFetched, tokenMatches, gsyncRows } from "@/lib/admin/gsync";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ owner: string }
   const s = await gsyncSettings();
   if (!/^[A-Z]{2,4}$/.test(owner) || !tokenMatches(key, s.tokens[owner])) return NextResponse.json({ error: "jeton invalide" }, { status: 401 });
   const rows = await gsyncRows(owner);
-  s.fetched[owner] = new Date().toISOString();
-  await saveGsyncSettings(s).catch(() => {});
-  return NextResponse.json({ rows, at: s.fetched[owner] }, { headers: { "Cache-Control": "no-store" } });
+  const at = await markGsyncFetched(owner).catch(() => new Date().toISOString());
+  return NextResponse.json({ rows, at }, { headers: { "Cache-Control": "no-store" } });
 }

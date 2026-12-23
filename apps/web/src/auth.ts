@@ -26,8 +26,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       let user = await db.user.findFirst({ where: { email } });
       if (!user) {
         // Base vide (avant l'import) : correspondance par SBCRM_USERS, même id que l'import (user_<code>).
+        // Une fois la table remplie, un email inconnu est refusé (la variable ne peut plus réaffecter un code existant).
         const code = codeForEmail(email);
-        if (!code) return "/connexion?error=Unknown";
+        if (!code || (await db.user.count()) > 0) return "/connexion?error=Unknown";
         user = await db.user.upsert({ where: { code }, create: { id: `user_${code.toLowerCase()}`, code, name: profile?.name?.split(" ")[0] ?? code, email }, update: { email } });
       }
       const data: { lastLoginAt: Date; googleRefreshTokenEnc?: string; googleScope?: string; googleConnectedAt?: Date } = { lastLoginAt: new Date() };
@@ -36,9 +37,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true;
     },
     async jwt({ token, profile, trigger }) {
-      if (trigger === "signIn" || !token.code) {
+      // L'utilisateur est relu en base à la connexion puis toutes les 15 min : un compte retiré de `users`
+      // (ou dont l'email change) perd l'accès rapidement, sans attendre l'expiration du jeton (30 j).
+      const chk = typeof token.chk === "number" ? token.chk : 0;
+      if (trigger === "signIn" || !token.code || Date.now() - chk > 15 * 60 * 1000) {
         const email = (profile?.email ?? token.email ?? "").toLowerCase();
-        if (email) { const u = await getDb().user.findFirst({ where: { email }, select: { code: true } }); token.code = u?.code ?? ""; }
+        const u = email ? await getDb().user.findFirst({ where: { email }, select: { code: true } }) : null;
+        if (!u) return null; // session invalidée
+        token.code = u.code; token.chk = Date.now();
       }
       return token;
     },

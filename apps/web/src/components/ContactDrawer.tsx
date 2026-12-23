@@ -11,7 +11,10 @@ import AiSummary from "./AiSummary";
 import CallListButton from "./CallListButton";
 import InteractionForm, { type Colleague, type IxValues } from "./InteractionForm";
 import type { HistoryIx, HistoryNote, HistoryEvent } from "./history";
-import NoteEditor, { type NoteInitial } from "./NoteEditor";
+import dynamic from "next/dynamic";
+import type { NoteInitial } from "./NoteEditor";
+// L'éditeur (Tiptap) n'est chargé qu'à l'ouverture d'une note : il pèse plus que tout le reste du site.
+const NoteEditor = dynamic(() => import("./NoteEditor"), { ssr: false, loading: () => <div className="muted p-4 text-sm">Chargement de l’éditeur…</div> });
 import NoteItem, { isNote } from "./NoteItem";
 import EnrichButton from "./EnrichButton";
 import { enrichBlockReason } from "@/lib/enrichRules";

@@ -15,5 +15,5 @@ export async function POST(req: Request) {
     const r = await runImport(me, { fileName: String(body.fileName ?? ""), def: body.def, records: body.records.slice(0, 5000) });
     for (const p of ["/admin", "/contacts", "/comptes", "/events"]) revalidatePath(p, "layout");
     return NextResponse.json({ ok: true, ...r });
-  } catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
+  } catch (e) { console.error("[import/run]", (e as Error).message); return NextResponse.json({ ok: false, error: "Import interrompu : voir le journal du serveur" }, { status: 500 }); }
 }
