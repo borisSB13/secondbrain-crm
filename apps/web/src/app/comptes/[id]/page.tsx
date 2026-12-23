@@ -14,11 +14,15 @@ import DangerButton from "@/components/DangerButton";
 import { getMe } from "@/lib/me";
 import { deleteAccount } from "@/app/actions/accounts";
 import { fmtDate, ownerName } from "@/lib/format";
+import { after } from "next/server";
 import NotionRefresh from "@/components/NotionRefresh";
+import { notionInventory } from "@/lib/notion/notes";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [a, cfg, me, values] = await Promise.all([accountDetail(id), getConfig(), getMe(), accountFieldValues()]);
+  // Notes Notion : la page affiche le cache ; s'il est périmé (24 h) ou ancien (sans la liste des bases), Notion est relu après la réponse.
+  if (a) after(() => notionInventory(a.id).catch(() => {}));
   if (!a) notFound();
   const sugRaw = a.suggestions as { t?: number; by?: string; items?: SuggestionItem[] } | null;
   const sugCurrent = currentSugValues(a);

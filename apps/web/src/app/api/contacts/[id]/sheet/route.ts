@@ -5,6 +5,8 @@ import { aiEnabled } from "@/lib/ai";
 import { summaryRecord, newSince } from "@/lib/ai/summary";
 import { noteDrafts } from "@/app/actions/notes";
 import { feEnabled } from "@/lib/fullenrich";
+import { after } from "next/server";
+import { notionInventory } from "@/lib/notion/notes";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [c, cfg] = await Promise.all([contactDetail(id), getConfig()]);
   if (!c) return Response.json({ error: "Contact introuvable" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   const [colleagues, drafts] = await Promise.all([accountColleagues(c.accountId), noteDrafts(id)]);
+  after(() => notionInventory(c.accountId).catch(() => {})); // notes Notion du compte relues si le cache est périmé
   const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : "");
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
   const types = (cfg.constants.interactionTypes as string[] | undefined) ?? ["Voice note", "LinkedIn", "Email", "Call", "RDV", "Événement", "Relance", "Note"];

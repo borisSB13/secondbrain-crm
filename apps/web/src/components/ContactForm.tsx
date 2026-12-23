@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import Combobox from "./Combobox";
 import { useActionState } from "react";
 import { useEditClose } from "./EditToggle";
 import { createContact, updateContact, type ActionResult } from "@/app/actions/contacts";
@@ -19,13 +21,14 @@ export default function ContactForm({ cfg, initial, accounts, colleagues, onDone
   const F = (name: keyof ContactFormValues, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div><label className="label">{label}</label><input className="input" name={name} defaultValue={String(initial[name] ?? "")} {...props} /></div>
   );
+  const [acc, setAcc] = useState(initial.accountId); const [mgr, setMgr] = useState(initial.managerId);
   const Sel = (name: keyof ContactFormValues, label: string, opts: { value: string; label: string }[], allowEmpty = true) => (
     <div><label className="label">{label}</label><select className="input" name={name} defaultValue={String(initial[name] ?? "")}>{allowEmpty && <option value="">—</option>}{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
   );
   return (
     <form action={formAction} className={`${plain ? "" : "card "}flex flex-col gap-3`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="col-span-2"><label className="label">Compte</label><select className="input" name="accountId" defaultValue={initial.accountId} required onChange={(e) => onAccountChange?.(e.target.value)}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+        <div className="col-span-2"><label className="label">Compte</label><input type="hidden" name="accountId" value={acc} required /><Combobox className="w-full" ariaLabel="Compte" placeholder="Rechercher un compte…" value={acc} options={accounts.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => { setAcc(v); setMgr(""); onAccountChange?.(v); }} /></div>
         {F("firstName", "Prénom")}{F("lastName", "Nom")}
         <div className="col-span-2">{F("title", "Intitulé de poste")}</div>
         {Sel("jobCategory", "Catégorie de poste", cfg.jc)}
@@ -35,7 +38,7 @@ export default function ContactForm({ cfg, initial, accounts, colleagues, onDone
         {Sel("approachedBy", "Approché par", cfg.users.map((u) => ({ value: u.code, label: u.name })))}
         {F("campaign", "Campagne")}
         {F("city", "Ville")}{F("cityCountry", "Pays de la ville")}{F("country", "Pays")}
-        <div><label className="label">Manager</label><select className="input" name="managerId" defaultValue={initial.managerId}><option value="">—</option>{colleagues.filter((c) => c.id !== initial.id).map((c) => <option key={c.id} value={c.id}>{c.firstName} {c.lastName}</option>)}</select></div>
+        <div><label className="label">Manager</label><input type="hidden" name="managerId" value={mgr} /><Combobox className="w-full" ariaLabel="Manager" placeholder="Rechercher un contact du compte…" empty="—" value={mgr} options={colleagues.filter((c) => c.id !== initial.id).map((c) => ({ value: c.id, label: `${c.firstName} ${c.lastName}`.trim(), hint: c.title || undefined }))} onChange={setMgr} /></div>
       </div>
       <div>
         <div className="label">Évènements</div>
