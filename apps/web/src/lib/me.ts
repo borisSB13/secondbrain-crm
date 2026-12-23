@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { authBypass, openAccess } from "@/auth.config";
+import { authBypass } from "@/auth.config";
 import { getDb } from "@/lib/db";
 
 export const ME_COOKIE = "sb_me";
@@ -33,12 +33,12 @@ export async function apiUser(): Promise<UserCode | null> {
 }
 export const unauthorized = () => Response.json({ error: "non connecté" }, { status: 401, headers: { "Cache-Control": "no-store" } });
 
-export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean; open: boolean }> {
+export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean }> {
   if (await isBypass()) {
     const code = await getMe();
     const u = await getDb().user.findUnique({ where: { code }, select: { name: true, email: true } });
-    return { code, name: u?.name ?? (code === "PM" ? "Paul" : "Boris"), email: u?.email ?? "", bypass: true, open: openAccess() };
+    return { code, name: u?.name ?? (code === "PM" ? "Paul" : "Boris"), email: u?.email ?? "", bypass: true };
   }
   const s = await auth();
-  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", bypass: false, open: false };
+  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", bypass: false };
 }

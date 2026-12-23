@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
  * est échangé contre un cookie de session Auth.js posé dans le WebView, puis l'app s'ouvre sur Chasse.
  */
 export async function GET(req: Request) {
-  const t = new URL(req.url).searchParams.get("t") ?? "";
-  const code = t ? await consumeHandoff(t) : null;
+  const sp = new URL(req.url).searchParams; const t = sp.get("t") ?? "", v = sp.get("v") ?? "";
+  const code = t && v ? await consumeHandoff(t, v) : null;
   if (!code) return new NextResponse("Lien de connexion invalide ou expiré : recommence la connexion depuis l'app.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const user = await getDb().user.findUnique({ where: { code }, select: { id: true, name: true, email: true } });
   if (!user) return new NextResponse("Utilisateur inconnu.", { status: 400 });

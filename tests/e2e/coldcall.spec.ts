@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { contactsIndex } from "./helpers";
 
@@ -123,7 +124,11 @@ test("app light (mobile) : /app → Chasse cold call avec onglets bas, fiche con
 test("app Android : passage de session (jeton à usage unique) et CSP du WebView", async ({ browser, request }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (Linux; Android 14; wv) SecondBrainApp" });
   const page = await ctx.newPage();
+  // sans empreinte fournie par l'app : pas de jeton
   await page.goto("/app/handoff");
+  await expect(page.getByRole("heading", { name: "Page réservée à l’application" })).toBeVisible();
+  const verifier = "v".repeat(43); const challenge = createHash("sha256").update(verifier).digest("base64url");
+  await page.goto(`/app/handoff?c=${challenge}`);
   await expect(page.getByRole("link", { name: "Ouvrir SecondBrain" })).toBeVisible();
   const href = (await page.getByRole("link", { name: "Ouvrir SecondBrain" }).getAttribute("href")) ?? "";
   expect(href.startsWith("io.sbrain.crm://auth?t=")).toBe(true);
@@ -131,12 +136,16 @@ test("app Android : passage de session (jeton à usage unique) et CSP du WebView
   // le WebView de l'app a une CSP sans nonce (pont Capacitor en script inline)
   const res = await page.request.get("/app/chasse");
   expect(res.headers()["content-security-policy"]).toContain("script-src 'self' 'unsafe-inline'");
-  // échange du jeton : cookie de session + redirection vers Chasse ; une seule fois
-  const first = await request.get(`/api/handoff?t=${encodeURIComponent(t)}`, { maxRedirects: 0 });
+  // échange du jeton : cookie de session + redirection vers Chasse ; une seule fois, et seulement avec le bon vérificateur
+  const wrong = await request.get(`/api/handoff?t=${encodeURIComponent(t)}&v=${"w".repeat(43)}`, { maxRedirects: 0 });
+  expect(wrong.status()).toBe(400); // jeton consommé par la tentative : on en recrée un
+  await page.goto(`/app/handoff?c=${challenge}`);
+  const t2 = decodeURIComponent(((await page.getByRole("link", { name: "Ouvrir SecondBrain" }).getAttribute("href")) ?? "").split("t=")[1]);
+  const first = await request.get(`/api/handoff?t=${encodeURIComponent(t2)}&v=${verifier}`, { maxRedirects: 0 });
   expect(first.status()).toBe(307);
   expect(first.headers()["location"]).toBe("/app/chasse");
   expect(first.headers()["set-cookie"]).toContain("authjs.session-token=");
-  const again = await request.get(`/api/handoff?t=${encodeURIComponent(t)}`, { maxRedirects: 0 });
+  const again = await request.get(`/api/handoff?t=${encodeURIComponent(t2)}&v=${verifier}`, { maxRedirects: 0 });
   expect(again.status()).toBe(400);
   // un navigateur ordinaire garde la CSP à nonce
   const normal = await request.get("/app/chasse");

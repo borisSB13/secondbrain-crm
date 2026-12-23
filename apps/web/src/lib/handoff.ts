@@ -1,25 +1,30 @@
 import "server-only";
 import { getDb } from "@/lib/db";
-import { makeToken, verifyToken } from "./handoffToken";
+import { makeToken, verifyToken, verifierMatches } from "./handoffToken";
 
 const KEY = (id: string) => `handoff:${id}`;
 function secret(): string { const s = (process.env.AUTH_SECRET ?? "").trim(); if (!s) throw new Error("AUTH_SECRET manquant"); return s; }
 
-/** Crée un jeton à usage unique pour l'utilisateur `code` (ligne app_settings supprimée à la consommation). */
-export async function createHandoff(code: string): Promise<string> {
+/** Crée un jeton à usage unique pour l'utilisateur `code`, lié à l'empreinte `challenge` fournie par l'app (ligne app_settings supprimée à la consommation). */
+export async function createHandoff(code: string, challenge: string): Promise<string> {
   const { id, token } = makeToken(secret());
-  await getDb().appSetting.create({ data: { key: KEY(id), value: { code, at: new Date().toISOString() } } });
+  await getDb().appSetting.create({ data: { key: KEY(id), value: { code, challenge, at: new Date().toISOString() } } });
   return token;
 }
 
-/** Consomme le jeton : renvoie le code utilisateur une seule fois, null si invalide, expiré ou déjà utilisé. */
-export async function consumeHandoff(token: string): Promise<string | null> {
+/**
+ * Consomme le jeton : renvoie le code utilisateur une seule fois, null si invalide, expiré, déjà utilisé,
+ * ou si `verifier` ne correspond pas à l'empreinte enregistrée (jeton intercepté par une autre application).
+ */
+export async function consumeHandoff(token: string, verifier: string): Promise<string | null> {
   const id = verifyToken(token, secret()); if (!id) return null;
   const db = getDb();
   const row = await db.appSetting.findUnique({ where: { key: KEY(id) } });
-  const code = (row?.value as { code?: string } | null)?.code; if (!code) return null;
-  const { count } = await db.appSetting.deleteMany({ where: { key: KEY(id) } });
-  return count === 1 ? code : null; // deux requêtes simultanées : une seule gagne
+  const v = row?.value as { code?: string; challenge?: string } | null;
+  if (!v?.code) return null;
+  const { count } = await db.appSetting.deleteMany({ where: { key: KEY(id) } }); // deux requêtes simultanées : une seule gagne
+  if (count !== 1) return null;
+  return verifierMatches(v.challenge ?? "", verifier) ? v.code : null; // le jeton est consommé même si le vérificateur est faux
 }
 
 /** Ménage des jetons jamais consommés (plus vieux que 10 min). */

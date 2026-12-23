@@ -18,7 +18,7 @@ export default async function ProfilePage() {
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <section className="card">
         <h1 className="text-xl font-semibold">Mon profil</h1>
-        <div className="mt-1 text-sm">{u.name} <span className="muted">· {u.email ?? "—"} · code {u.code}</span>{me.bypass && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">{me.open ? "accès ouvert, sans authentification" : "mode sans authentification (dev)"}</span>}</div>
+        <div className="mt-1 text-sm">{u.name} <span className="muted">· {u.email ?? "—"} · code {u.code}</span>{me.bypass && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">mode sans authentification (dev)</span>}</div>
       </section>
       <section className="card">
         <h2 className="font-semibold">Google</h2>
@@ -31,6 +31,11 @@ export default async function ProfilePage() {
         ) : (
           <p className="muted mt-1 text-sm">Aucun jeton Google stocké : il est enregistré (chiffré) à la connexion avec Google, en acceptant les accès Gmail, Sheets et Contacts.</p>
         )}
+      </section>
+      <section className="card">
+        <h2 className="font-semibold">Application Android</h2>
+        <p className="muted mb-2 text-sm">Version light du CRM (Chasse et Events) dans une app. Depuis le téléphone, connecté au CRM : télécharger le fichier puis l’ouvrir pour l’installer (autoriser l’installation depuis ce navigateur). Une version déjà installée se met à jour en réinstallant par-dessus.</p>
+        <a className="btn-sm" href="/secondbrain.apk" download>⬇ Télécharger secondbrain.apk</a>
       </section>
       <section className="card">
         <h2 className="font-semibold">Granola</h2>

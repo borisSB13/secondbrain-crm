@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write # relance du déploiement web pour embarquer le nouvel APK
 concurrency:
   group: android
   cancel-in-progress: true
@@ -58,3 +59,6 @@ jobs:
           body: "APK construit depuis ${{ github.sha }}. Télécharge secondbrain.apk sur le téléphone et ouvre-le pour l'installer (autoriser « sources inconnues » pour ce navigateur). L'app charge la version light du CRM en ligne : les mises à jour du CRM sont automatiques."
           files: app-android/android/secondbrain.apk
           prerelease: false
+      - name: Relance du déploiement web (le CRM sert l'APK à /secondbrain.apk)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run deploy.yml --ref main -R "$GITHUB_REPOSITORY"

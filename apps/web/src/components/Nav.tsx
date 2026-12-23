@@ -65,7 +65,6 @@ export default function Nav({ me, users, calls, light }: { me: { code: string; n
             );
           })}
         </nav>
-        {me.open && <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[11px] font-medium text-[#9a6614]" title="AUTH_OPEN_ACCESS=1 : aucune authentification. Configurez le client OAuth Google pour fermer l'accès.">accès ouvert</span>}
         {me.bypass ? (
           <label className="flex items-center gap-2 text-sm text-[#c6d3e4]">
             moi =

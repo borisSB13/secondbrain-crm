@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
  * Jeton de passage de session pour l'app Android : la connexion Google se fait dans le navigateur système
@@ -7,6 +7,18 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  * (ligne app_settings supprimée à la consommation, voir `handoff.ts`).
  */
 export const HANDOFF_TTL_MS = 2 * 60_000;
+
+/**
+ * Liaison à l'app (style PKCE) : avant d'ouvrir le navigateur, l'app tire un secret `v` (vérificateur) qu'elle garde,
+ * et transmet son empreinte `c = sha256(v)` à /app/handoff, enregistrée avec le jeton. À l'échange, l'app fournit `v` :
+ * une autre application qui aurait intercepté io.sbrain.crm://auth?t=… ne connaît pas `v` et ne peut rien en faire.
+ */
+export const CHALLENGE_RE = /^[\w-]{43}$/;
+export function verifierMatches(challenge: string, verifier: string): boolean {
+  if (!CHALLENGE_RE.test(challenge) || !/^[\w-]{20,128}$/.test(verifier)) return false;
+  const want = Buffer.from(challenge), got = Buffer.from(createHash("sha256").update(verifier).digest("base64url"));
+  return want.length === got.length && timingSafeEqual(want, got);
+}
 
 function sign(id: string, exp: number, secret: string): string { return createHmac("sha256", secret).update(`${id}.${exp}`).digest("base64url"); }
 

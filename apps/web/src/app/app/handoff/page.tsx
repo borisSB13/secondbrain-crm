@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/me";
 import { createHandoff, purgeHandoffs } from "@/lib/handoff";
 import { NATIVE_SCHEME } from "@/lib/native";
+import { CHALLENGE_RE } from "@/lib/handoffToken";
 import HandoffReturn from "./HandoffReturn";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +11,19 @@ export const dynamic = "force-dynamic";
  * Passage de session vers l'app Android : cette page s'ouvre dans le navigateur système (Chrome) une fois la
  * connexion Google faite, crée un jeton à usage unique et renvoie vers l'app (io.sbrain.crm://auth?t=…).
  */
-export default async function HandoffPage() {
+export default async function HandoffPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const me = await currentUser();
-  if (!me.code) redirect("/connexion?callbackUrl=/app/handoff");
+  const { c } = await searchParams;
+  const challenge = CHALLENGE_RE.test(c ?? "") ? (c as string) : "";
+  if (!me.code) redirect(`/connexion?callbackUrl=${encodeURIComponent(`/app/handoff${challenge ? `?c=${challenge}` : ""}`)}`);
+  if (!challenge) return (
+    <div className="mx-auto mt-10 max-w-sm text-center"><section className="card px-6 py-8">
+      <h1 className="text-lg">Page réservée à l’application</h1>
+      <p className="muted mt-2 text-sm">Cette page termine la connexion de l’app Android et doit être ouverte depuis l’app. Dans un navigateur, utilise <a className="underline" href="/app/chasse">la version light</a>.</p>
+    </section></div>
+  );
   await purgeHandoffs().catch(() => {});
-  const token = await createHandoff(me.code);
+  const token = await createHandoff(me.code, challenge);
   const url = `${NATIVE_SCHEME}://auth?t=${encodeURIComponent(token)}`;
   return (
     <div className="mx-auto mt-10 max-w-sm text-center">
