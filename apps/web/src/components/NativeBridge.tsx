@@ -1,11 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-type CapPlugins = {
-  App?: { addListener: (ev: string, cb: (d: { url: string }) => void) => unknown; getLaunchUrl?: () => Promise<{ url?: string } | null> };
-  Browser?: { open: (o: { url: string }) => Promise<void>; close: () => Promise<void> };
-};
-declare global { interface Window { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: CapPlugins } } }
+import { capPlugins, type CapPlugins } from "@/lib/capacitor";
 
 /** Jeton reçu via io.sbrain.crm://auth?t=… → échange contre la session dans le WebView. */
 function handleUrl(url: string | undefined | null, plugins: CapPlugins) {
@@ -24,8 +20,8 @@ function handleUrl(url: string | undefined | null, plugins: CapPlugins) {
  */
 export default function NativeBridge() {
   useEffect(() => {
-    const cap = window.Capacitor; const plugins = cap?.Plugins;
-    if (!cap?.isNativePlatform?.() || !plugins) return;
+    const plugins = capPlugins();
+    if (!plugins) return;
     plugins.App?.addListener("appUrlOpen", ({ url }) => handleUrl(url, plugins));
     plugins.App?.getLaunchUrl?.().then((r) => handleUrl(r?.url, plugins)).catch(() => {});
     const onClick = (e: MouseEvent) => {

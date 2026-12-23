@@ -47,4 +47,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dictée : micro (le plugin de reconnaissance vocale ajoute aussi la requête du service de reconnaissance) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Bouton Granola : l'app peut vérifier que Granola est installée et l'ouvrir (visibilité des packages, Android 11+) -->
+    <queries>
+        <package android:name="ai.granola" />
+    </queries>
 </manifest>
