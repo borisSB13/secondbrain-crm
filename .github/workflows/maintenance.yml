@@ -15,9 +15,14 @@ on:
         type: boolean
         default: false
       expect:
-        description: "Garde-fou : nombres attendus « comptes,contacts » (vide = pas de contrôle)"
+        description: "Garde-fou : nombres attendus « comptes,contacts » (vide = pas de contrôle ; obligatoire avec le périmètre « all »)"
         type: string
         default: ""
+      scope:
+        description: "Périmètre : tests = fiches créées à la main ; all = TOUS les comptes et contacts actifs (base d'essai)"
+        type: choice
+        options: [tests, all]
+        default: tests
 permissions:
   id-token: write
   contents: read
@@ -62,6 +67,7 @@ jobs:
           if [ "${{ inputs.apply }}" = "true" ]; then ARGS="--apply"; fi
           EXP="${{ inputs.expect }}"
           if [ -n "$EXP" ]; then ARGS="$ARGS --expect-accounts ${EXP%%,*} --expect-contacts ${EXP##*,}"; fi
+          if [ "${{ inputs.scope }}" = "all" ]; then ARGS="$ARGS --scope all"; fi
           case "${{ inputs.task }}" in
             purge-tests) npx tsx scripts/purge-tests.ts $ARGS ;;
             *) echo "::error::Tâche inconnue"; exit 1 ;;

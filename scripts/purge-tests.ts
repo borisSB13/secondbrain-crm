@@ -4,22 +4,31 @@
  *   npx tsx scripts/purge-tests.ts                 → liste seulement (aucune écriture)
  *   npx tsx scripts/purge-tests.ts --apply [--expect-accounts N] [--expect-contacts M]
  * Avec --expect-*, rien n'est supprimé si les nombres trouvés diffèrent (garde-fou).
+ * Le mode liste affiche aussi l'inventaire de la base (comptes et contacts actifs, imports), et --scope all vise
+ * TOUS les comptes et contacts actifs (base d'essai avant la migration finale) : --expect-* obligatoires.
  */
 import { createPrisma } from "@sbcrm/db";
 
 const arg = (k: string): string | null => { const i = process.argv.indexOf(k); return i >= 0 ? (process.argv[i + 1] ?? "") : null; };
 const apply = process.argv.includes("--apply");
 const expA = arg("--expect-accounts"), expC = arg("--expect-contacts");
+const scopeAll = arg("--scope") === "all";
 
 async function main() {
   const db = createPrisma();
   const created = await db.auditLog.findMany({ where: { entity: { in: ["account", "contact"] }, action: "create", batchId: null }, select: { entity: true, entityId: true, userCode: true } });
   const accIds = [...new Set(created.filter((c) => c.entity === "account").map((c) => c.entityId))];
   const ctIds = [...new Set(created.filter((c) => c.entity === "contact").map((c) => c.entityId))];
-  const accounts = await db.account.findMany({ where: { id: { in: accIds }, deletedAt: null, importId: null }, select: { id: true, name: true, createdAt: true, _count: { select: { contacts: { where: { deletedAt: null } } } } } });
+  // Inventaire de la base (pour savoir ce que contient la production avant d'agir)
+  const [nAcc, nCt, nIx, imports] = await Promise.all([db.account.count({ where: { deletedAt: null } }), db.contact.count({ where: { deletedAt: null } }), db.interaction.count({ where: { deletedAt: null } }), db.importArchive.findMany({ orderBy: { importedAt: "desc" }, take: 5 })]);
+  console.log(`Inventaire : ${nAcc} compte(s) actif(s), ${nCt} contact(s) actif(s), ${nIx} interaction(s) active(s)`);
+  for (const i of imports) console.log(`  import JSON du ${i.importedAt.toISOString().slice(0, 16)} : ${JSON.stringify(i).slice(0, 300)}`);
+  if (nAcc <= 40) for (const a of await db.account.findMany({ where: { deletedAt: null }, select: { name: true, importId: true, createdAt: true, _count: { select: { contacts: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } })) console.log(`  · ${a.name} · ${a._count.contacts} contact(s) · import ${a.importId ?? "—"} · ${a.createdAt.toISOString().slice(0, 10)}`);
+  const accounts = await db.account.findMany({ where: scopeAll ? { deletedAt: null } : { id: { in: accIds }, deletedAt: null, importId: null }, select: { id: true, name: true, createdAt: true, _count: { select: { contacts: { where: { deletedAt: null } } } } } });
   const own = accounts.map((a) => a.id);
-  const contacts = await db.contact.findMany({ where: { deletedAt: null, OR: [{ accountId: { in: own } }, { id: { in: ctIds } }] }, select: { id: true, firstName: true, lastName: true, accountId: true, createdAt: true, account: { select: { name: true } } } });
-  console.log(`Comptes créés dans l'app : ${accounts.length}`);
+  const contacts = await db.contact.findMany({ where: scopeAll ? { deletedAt: null } : { deletedAt: null, OR: [{ accountId: { in: own } }, { id: { in: ctIds } }] }, select: { id: true, firstName: true, lastName: true, accountId: true, createdAt: true, account: { select: { name: true } } } });
+  if (scopeAll && (expA === null || expC === null)) { console.error("::error::--scope all exige --expect-accounts et --expect-contacts"); process.exitCode = 2; await db.$disconnect(); return; }
+  console.log(`${scopeAll ? "Comptes actifs (périmètre : tous)" : "Comptes créés dans l'app"} : ${accounts.length}`);
   for (const a of accounts) console.log(`  - ${a.name} (${a.id}) · ${a._count.contacts} contact(s) · ${a.createdAt.toISOString().slice(0, 10)}`);
   console.log(`Contacts à supprimer (créés dans l'app, ou rattachés à ces comptes) : ${contacts.length}`);
   for (const c of contacts) console.log(`  - ${c.firstName} ${c.lastName} (${c.id}) · ${c.account.name} · ${c.createdAt.toISOString().slice(0, 10)}`);
