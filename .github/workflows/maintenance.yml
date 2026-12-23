@@ -1,0 +1,71 @@
+# Maintenance de la base de production (sans accès direct) : lance un script sur la base Azure, comme l'étape
+# « prisma migrate deploy » du déploiement (connexion OIDC Azure, mot de passe depuis le Key Vault, pare-feu ouvert
+# le temps du job). Déclenchement manuel uniquement (Run workflow) ; par défaut, liste sans rien écrire.
+name: Maintenance base
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Tâche"
+        type: choice
+        options: [purge-tests]
+        default: purge-tests
+      apply:
+        description: "Appliquer (sinon liste seulement)"
+        type: boolean
+        default: false
+      expect:
+        description: "Garde-fou : nombres attendus « comptes,contacts » (vide = pas de contrôle)"
+        type: string
+        default: ""
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: production
+  cancel-in-progress: false
+env:
+  RESOURCE_GROUP: rg-sb-webapp
+  SUFFIX: sbcrm
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Tâche ${{ inputs.task }} · appliquer ${{ inputs.apply }} · attendu ${{ inputs.expect || 'aucun contrôle' }}"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:generate
+      - name: Base de données (serveur, mot de passe Key Vault, pare-feu)
+        id: db
+        run: |
+          set -euo pipefail
+          KV=$(az keyvault list -g "$RESOURCE_GROUP" --query "[?starts_with(name, 'kv-$SUFFIX')].name | [0]" -o tsv)
+          PWD_=$(az keyvault secret show --vault-name "$KV" --name pg-admin-password --query value -o tsv); echo "::add-mask::$PWD_"
+          SRV=$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv); HOST=$(az postgres flexible-server list -g "$RESOURCE_GROUP" --query "[0].fullyQualifiedDomainName" -o tsv)
+          IP=$(curl -s https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g "$RESOURCE_GROUP" -s "$SRV" -n gh-maint --start-ip-address "$IP" --end-ip-address "$IP" -o none
+          URL="postgresql://sbcrm:$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$PWD_")@$HOST:5432/sbcrm?sslmode=require"; echo "::add-mask::$URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"; echo "srv=$SRV" >> "$GITHUB_OUTPUT"
+      - name: Exécution
+        env:
+          DATABASE_URL: ${{ steps.db.outputs.url }}
+        run: |
+          set -euo pipefail
+          ARGS=""
+          if [ "${{ inputs.apply }}" = "true" ]; then ARGS="--apply"; fi
+          EXP="${{ inputs.expect }}"
+          if [ -n "$EXP" ]; then ARGS="$ARGS --expect-accounts ${EXP%%,*} --expect-contacts ${EXP##*,}"; fi
+          case "${{ inputs.task }}" in
+            purge-tests) npx tsx scripts/purge-tests.ts $ARGS ;;
+            *) echo "::error::Tâche inconnue"; exit 1 ;;
+          esac
+      - name: Refermer le pare-feu
+        if: always()
+        run: az postgres flexible-server firewall-rule delete -g "$RESOURCE_GROUP" -s "${{ steps.db.outputs.srv }}" -n gh-maint -y -o none || true
