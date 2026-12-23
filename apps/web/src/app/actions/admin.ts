@@ -215,3 +215,57 @@ export async function purgeTestRecords(accountIds: string[], contactIds: string[
   for (const p of ["/comptes", "/contacts", "/cold-call", "/pipeline", "/events", "/admin"]) revalidatePath(p, "layout");
   return { ok: true, accounts: accIds.length, contacts: ctIds.length, interactions, deals };
 }
+
+/* ---------- Suppression en bloc depuis les listes (réservée à Boris, code BL) ---------- */
+const BULK_ADMIN = "BL";
+type BulkResult = { ok: true; batchId: string; accounts: number; contacts: number; interactions: number; deals: number } | { ok: false; error: string };
+async function bulkDelete(me: string, accountIds: string[], contactIds: string[], reason: string): Promise<BulkResult> {
+  const db = getDb();
+  const own = accountIds.length ? (await db.account.findMany({ where: { id: { in: accountIds }, deletedAt: null }, select: { id: true } })).map((a) => a.id) : [];
+  const cts = await db.contact.findMany({ where: { deletedAt: null, OR: [...(own.length ? [{ accountId: { in: own } }] : []), ...(contactIds.length ? [{ id: { in: contactIds } }] : [])] }, select: { id: true } });
+  const cids = cts.map((c) => c.id);
+  if (!own.length && !cids.length) return { ok: false, error: "Rien à supprimer" };
+  const now = new Date(); const batchId = `bulk-${now.getTime().toString(36)}`;
+  let ixIds: string[] = [], dealIds: string[] = [];
+  await db.$transaction(async (tx) => {
+    const ixA = own.length ? await tx.interaction.findMany({ where: { accountId: { in: own }, deletedAt: null }, select: { id: true } }) : [];
+    const ixC = cids.length ? await tx.interaction.findMany({ where: { deletedAt: null, participants: { some: { contactId: { in: cids } }, none: { contactId: { notIn: cids } } } }, select: { id: true } }) : [];
+    ixIds = [...new Set([...ixA, ...ixC].map((i) => i.id))];
+    if (ixIds.length) await tx.interaction.updateMany({ where: { id: { in: ixIds } }, data: { deletedAt: now } });
+    if (own.length) { dealIds = (await tx.deal.findMany({ where: { accountId: { in: own }, deletedAt: null }, select: { id: true } })).map((d) => d.id); if (dealIds.length) await tx.deal.updateMany({ where: { id: { in: dealIds } }, data: { deletedAt: now } }); }
+    if (cids.length) { await tx.callListEntry.deleteMany({ where: { contactId: { in: cids } } }); await tx.noteDraft.deleteMany({ where: { contactId: { in: cids } } }); await tx.contact.updateMany({ where: { id: { in: cids } }, data: { deletedAt: now } }); }
+    if (own.length) await tx.account.updateMany({ where: { id: { in: own } }, data: { deletedAt: now } });
+    await tx.auditLog.createMany({ data: [
+      { userCode: me, entity: "bulk_delete", entityId: batchId, action: "delete", after: { reason, accounts: own, contacts: cids, interactions: ixIds, deals: dealIds }, batchId },
+      ...cids.map((id) => ({ userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: now.toISOString(), reason }, batchId })),
+      ...own.map((id) => ({ userCode: me, entity: "account", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: now.toISOString(), reason }, batchId })),
+    ] });
+  });
+  revalAll();
+  return { ok: true, batchId, accounts: own.length, contacts: cids.length, interactions: ixIds.length, deals: dealIds.length };
+}
+/** Liste des contacts › sélection › Supprimer : suppression logique des contacts cochés (notes dont ils sont les seuls participants, cold call, brouillons). */
+export async function bulkDeleteContacts(contactIds: string[]): Promise<BulkResult> {
+  const me = await getMe(); if (me !== BULK_ADMIN) return { ok: false, error: "Action réservée à Boris" };
+  return bulkDelete(me, [], [...new Set(contactIds)].slice(0, 2000), "suppression en bloc (liste des contacts)");
+}
+/** Liste des comptes › sélection › Supprimer : suppression logique des comptes cochés avec leurs contacts, notes et deals. */
+export async function bulkDeleteAccounts(accountIds: string[]): Promise<BulkResult> {
+  const me = await getMe(); if (me !== BULK_ADMIN) return { ok: false, error: "Action réservée à Boris" };
+  return bulkDelete(me, [...new Set(accountIds)].slice(0, 500), [], "suppression en bloc (liste des comptes)");
+}
+/** Annulation d'une suppression en bloc (lot `bulk-…`) : comptes, contacts, interactions et deals rétablis ; les entrées de cold call ne le sont pas. */
+export async function undoBulkDelete(batchId: string): Promise<ActionResult> {
+  const me = await getMe(); if (me !== BULK_ADMIN) return { ok: false, error: "Action réservée à Boris" };
+  const db = getDb(); const row = await db.auditLog.findFirst({ where: { entity: "bulk_delete", entityId: batchId, action: "delete" } });
+  const a = row?.after as { accounts?: string[]; contacts?: string[]; interactions?: string[]; deals?: string[] } | null; if (!a) return { ok: false, error: "Lot introuvable" };
+  await db.$transaction(async (tx) => {
+    if (a.accounts?.length) await tx.account.updateMany({ where: { id: { in: a.accounts } }, data: { deletedAt: null } });
+    if (a.contacts?.length) await tx.contact.updateMany({ where: { id: { in: a.contacts } }, data: { deletedAt: null } });
+    if (a.interactions?.length) await tx.interaction.updateMany({ where: { id: { in: a.interactions } }, data: { deletedAt: null } });
+    if (a.deals?.length) await tx.deal.updateMany({ where: { id: { in: a.deals } }, data: { deletedAt: null } });
+    await audit(tx, { userCode: me, entity: "bulk_delete", entityId: batchId, action: "restore", after: a });
+  });
+  revalAll();
+  return { ok: true };
+}

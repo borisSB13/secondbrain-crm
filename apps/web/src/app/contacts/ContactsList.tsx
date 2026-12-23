@@ -11,6 +11,7 @@ import MultiSelect from "@/components/MultiSelect";
 import NewContactModal from "@/components/NewContactModal";
 import { fmtDate, relDate, ownerName, todayISO } from "@/lib/format";
 import { toggleKeyPeople, setContactField, setStatusMany, type SheetField } from "@/app/actions/contacts";
+import { bulkDeleteContacts, undoBulkDelete } from "@/app/actions/admin";
 import { toggleCallList, setCallListMany } from "@/app/actions/coldcall";
 
 type Cfg = { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[] };
@@ -54,7 +55,7 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
   const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState("");
-  const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
+  const flash = (t: string, ms = 3000) => { setMsg(t); setTimeout(() => { setMsg(""); setUndo(null); }, ms); };
 
   const base = useMemo(() => rows.filter((r) => owner === "all" || r.ao === owner), [rows, owner]);
   const lab = (list: ValueItem[], v: string) => list.find((x) => x.value === v)?.label ?? v;
@@ -107,6 +108,14 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
   const bulkStatus = (status: string) => { if (!status) return; const ids = [...sel]; mutate((d) => d && { ...d, rows: d.rows.map((x) => (sel.has(x.id) ? { ...x, st: status } : x)) }, { revalidate: false }); start(async () => { const res = await setStatusMany(ids, status); flash(res.ok ? `${res.n ?? 0} contact${(res.n ?? 0) > 1 ? "s" : ""} passé${(res.n ?? 0) > 1 ? "s" : ""} en « ${lab(cfg.ct, status)} »` : res.error); mutate(); }); setSel(new Set()); };
   const bulkCall = (on: boolean) => { const ids = [...sel]; mutate((d) => d && { ...d, rows: d.rows.map((x) => (sel.has(x.id) ? { ...x, cl: on ? [...new Set([...x.cl, me])] : x.cl.filter((o) => o !== me) } : x)) }, { revalidate: false }); start(async () => { const res = await setCallListMany(ids, on); flash(res.ok ? `${res.n ?? 0} contact${(res.n ?? 0) > 1 ? "s" : ""} ${on ? "ajouté" : "retiré"}${(res.n ?? 0) > 1 ? "s" : ""} ${on ? "à" : "de"} ma liste d'appels` : res.error); mutate(); }); setSel(new Set()); };
   const toggleSel = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // Suppression en bloc (réservée à Boris) : logique, annulable depuis le message
+  const [undo, setUndo] = useState<string | null>(null);
+  const bulkDelete = () => {
+    const ids = [...sel]; if (!ids.length || !confirm(`Supprimer ${ids.length} contact${ids.length > 1 ? "s" : ""} ? Leurs notes (dont ils sont les seuls participants), entrées de cold call et brouillons sont supprimés avec eux. Suppression logique, annulable juste après.`)) return;
+    mutate((d) => d && { ...d, rows: d.rows.filter((x) => !sel.has(x.id)) }, { revalidate: false }); setSel(new Set());
+    start(async () => { const r = await bulkDeleteContacts(ids); if (!r.ok) { flash(r.error); mutate(); return; } setUndo(r.batchId); flash(`${r.contacts} contact${r.contacts > 1 ? "s" : ""} supprimé${r.contacts > 1 ? "s" : ""}${r.interactions ? ` · ${r.interactions} note${r.interactions > 1 ? "s" : ""}` : ""}`, 15000); mutate(); });
+  };
+  const undoDelete = () => { const b = undo; if (!b) return; setUndo(null); start(async () => { const r = await undoBulkDelete(b); flash(r.ok ? "Suppression annulée" : r.error); mutate(); }); };
   const allSel = shown.length > 0 && shown.every((r) => sel.has(r.id));
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const th = (k: SortKey, label: string, title?: string) => (
@@ -168,7 +177,8 @@ export default function ContactsList({ cfg, me, initial }: { cfg: Cfg; me: strin
               <button type="button" className="btn-sm border-[var(--green)] bg-[var(--green)] text-white" onClick={() => bulkCall(true)}><PhoneIcon size={12} /> Ajouter à ma liste d&apos;appels</button>
               <button type="button" className="btn-sm bg-white text-[var(--navy)]" onClick={() => bulkCall(false)}>Retirer de ma liste</button>
               <button type="button" className="btn-sm bg-white text-[var(--navy)]" onClick={() => setSel(new Set())}>Désélectionner</button>
-            </> : <span>{msg}</span>}
+              {me === "BL" && <button type="button" className="btn-sm border-[var(--red)] bg-[var(--red)] text-white" onClick={bulkDelete}>Supprimer</button>}
+            </> : <span>{msg}{undo && <button type="button" className="ml-3 underline" onClick={undoDelete}>Annuler la suppression</button>}</span>}
             {sel.size > 0 && msg && <span className="basis-full text-xs opacity-80">{msg}</span>}
           </div>
         )}

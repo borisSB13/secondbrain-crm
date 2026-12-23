@@ -6,6 +6,7 @@ import { norm } from "@sbcrm/core";
 import type { AccountRow } from "@/lib/queries/accounts";
 import type { ValueItem } from "@/lib/config";
 import { useIndex, countBy } from "@/components/useIndex";
+import { bulkDeleteAccounts, undoBulkDelete } from "@/app/actions/admin";
 import MultiSelect from "@/components/MultiSelect";
 import NewAccountModal from "@/components/NewAccountModal";
 import ValuePicker from "@/components/ValuePicker";
@@ -19,7 +20,7 @@ const DEF_IND_EXCL = ["CDMO", "CRO"];
 const fmtN = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("fr-FR"));
 
 /** Vue liste des comptes, reprise de l'artefact : sélecteur owner, KPI, grande recherche, filtres, puces de statut, tableau éditable en ligne. */
-export default function AccountsList({ cfg, nouveau }: { cfg: { acc: ValueItem[]; users: { code: string; name: string }[] }; nouveau?: boolean }) {
+export default function AccountsList({ cfg, nouveau, me = "" }: { cfg: { acc: ValueItem[]; users: { code: string; name: string }[] }; nouveau?: boolean; me?: string }) {
   const router = useRouter();
   const [creating, setCreating] = useState(!!nouveau);
   const { rows, isLoading, error, mutate } = useIndex<AccountRow>("/api/accounts/index");
@@ -61,6 +62,19 @@ export default function AccountsList({ cfg, nouveau }: { cfg: { acc: ValueItem[]
     return L.sort((x, y) => { const a = f(x), b = f(y); if (a < b) return -d; if (a > b) return d; return (y.em ?? 0) - (x.em ?? 0) || x.n.localeCompare(y.n, "fr"); });
   }, [base, dq, co, indX, crm, st, top, sort]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
+  // Sélection et suppression en bloc (réservées à Boris) : logique, annulable depuis le message
+  const canBulk = me === "BL";
+  const [sel, setSel] = useState<Set<string>>(new Set()); const [msg, setMsg] = useState(""); const [undo, setUndo] = useState<string | null>(null);
+  const flash = (t: string, ms = 3000) => { setMsg(t); setTimeout(() => { setMsg(""); setUndo(null); }, ms); };
+  const toggleSel = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allSel = shown.length > 0 && shown.every((r) => sel.has(r.id));
+  const bulkDelete = () => {
+    const ids = [...sel]; const nct = rows.filter((r) => sel.has(r.id)).reduce((n, r) => n + r.nc, 0);
+    if (!ids.length || !confirm(`Supprimer ${ids.length} compte${ids.length > 1 ? "s" : ""} et ${nct} contact${nct > 1 ? "s" : ""} rattaché${nct > 1 ? "s" : ""} ? Notes, deals et entrées de cold call sont supprimés avec eux. Suppression logique, annulable juste après.`)) return;
+    mutate((d) => d && { ...d, rows: d.rows.filter((x) => !sel.has(x.id)) }, { revalidate: false }); setSel(new Set());
+    start(async () => { const r = await bulkDeleteAccounts(ids); if (!r.ok) { flash(r.error); mutate(); return; } setUndo(r.batchId); flash(`${r.accounts} compte${r.accounts > 1 ? "s" : ""}, ${r.contacts} contact${r.contacts > 1 ? "s" : ""}, ${r.interactions} note${r.interactions > 1 ? "s" : ""}, ${r.deals} deal${r.deals > 1 ? "s" : ""} supprimés`, 15000); mutate(); });
+  };
+  const undoDelete = () => { const b = undo; if (!b) return; setUndo(null); start(async () => { const r = await undoBulkDelete(b); flash(r.ok ? "Suppression annulée" : r.error); mutate(); }); };
 
   /** Édition en ligne : mise à jour optimiste de l'index, puis action serveur et rafraîchissement. */
   const edit = (r: AccountRow, field: InlineField, value: string | boolean | number | null, patch: Partial<AccountRow>) => {
@@ -75,6 +89,7 @@ export default function AccountsList({ cfg, nouveau }: { cfg: { acc: ValueItem[]
   );
 
   const columns: Column<AccountRow>[] = [
+    ...(canBulk ? [{ key: "sel", header: <input type="checkbox" className="accent-[var(--green)]" checked={allSel} aria-label="Tout sélectionner sur la page" onChange={() => setSel(allSel ? new Set() : new Set(shown.map((r) => r.id)))} />, width: "30px", cell: (r: AccountRow) => <input type="checkbox" className="accent-[var(--green)]" checked={sel.has(r.id)} onClick={stop} onChange={() => toggleSel(r.id)} aria-label={`Sélectionner ${r.n}`} /> } satisfies Column<AccountRow>] : []),
     { key: "t", header: "", width: "30px", cell: (r) => <button type="button" className={`star ${r.t ? "on" : ""}`} title="Top target" aria-label="Top target" aria-pressed={r.t} onClick={(e) => { stop(e); edit(r, "isTarget", !r.t, { t: !r.t }); }}>★</button> },
     { key: "n", header: th("n", "Compte"), width: "minmax(170px,1.3fr)", cell: (r) => <Link href={`/comptes/${r.id}`} className="whitespace-nowrap font-medium text-[var(--navy)] hover:underline" title={r.n} onClick={stop}>{r.n}{r.stub && !r.d && <span className="pill pill-warn ml-1.5 align-middle" title="Compte créé à partir des contacts, à qualifier">à qualifier</span>}</Link> },
     { key: "em", header: th("em", "Employés"), width: "92px", className: "text-right", cell: (r) => <EmployeesCell value={r.em} onCommit={(v) => edit(r, "employees", v, { em: v })} /> },
@@ -121,6 +136,13 @@ export default function AccountsList({ cfg, nouveau }: { cfg: { acc: ValueItem[]
         <div className="flex flex-wrap gap-1.5 px-4 pb-3 pt-2.5">
           {cfg.acc.map((s) => <button key={s.value} type="button" className={`chip ${st.includes(s.value) ? "on-navy" : ""}`} onClick={() => setSt(st.includes(s.value) ? st.filter((x) => x !== s.value) : [...st, s.value])}>{stLabel(s.value)}<span className="c">{stCount.get(s.value) ?? 0}</span></button>)}
         </div>
+        {(sel.size > 0 || msg) && (
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-[var(--navy)] px-3 py-2 text-[13px] text-white">
+            {sel.size > 0 ? <><b>{sel.size} sélectionné{sel.size > 1 ? "s" : ""}</b><span className="flex-1" /><button type="button" className="btn-sm bg-white text-[var(--navy)]" onClick={() => setSel(new Set())}>Désélectionner</button><button type="button" className="btn-sm border-[var(--red)] bg-[var(--red)] text-white" onClick={bulkDelete}>Supprimer la sélection</button></>
+              : <span>{msg}{undo && <button type="button" className="ml-3 underline" onClick={undoDelete}>Annuler la suppression</button>}</span>}
+            {sel.size > 0 && msg && <span className="basis-full text-xs opacity-80">{msg}</span>}
+          </div>
+        )}
         {error && <p className="mx-4 mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Chargement impossible : {String(error.message)}</p>}
         <div className="px-4 pb-4">
           {filtered.length || isLoading ? (
