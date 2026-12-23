@@ -8,7 +8,7 @@ export const ValueItem = z.object({ id: z.string(), l: z.string().optional(), c:
 export const ExportSchema = z.object({
   app: z.string(),
   format: z.literal("sbcrm-export"),
-  version: z.literal(2),
+  version: z.number().int().min(2), // 2 = format actuel ; une version supérieure (ex. export avec deals[]) est acceptée telle quelle
   exportedAt: z.string(),
   exportedBy: z.string().optional(),
   counts: z.object({

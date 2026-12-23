@@ -74,6 +74,9 @@ export async function runImport(file: string, opts: { connectionString?: string;
     details.ai_summaries = await upsertRows(client, "ai_summaries", P.aiSummaries, ["entity", "entity_id", "kind"]);
     details.import_runs = await upsertRows(client, "import_runs", P.importRuns, ["id"]);
     details.app_settings = await upsertRows(client, "app_settings", P.appSettings, ["key"]);
+    // réglages pipeline : repris de l'export s'il en a (settings.pipe), sinon créés une seule fois (objectifs saisis dans l'app conservés)
+    if (P.pipelineFromExport) await upsertRows(client, "app_settings", [P.pipelineSetting], ["key"]);
+    else await client.query(`INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now()) ON CONFLICT (key) DO NOTHING`, [P.pipelineSetting.key, JSON.stringify((P.pipelineSetting.value as { value: unknown }).value)]);
     // pipeline : deals (idempotent par id) et leur historique repris de l'export
     details.deals = await upsertRows(client, "deals", P.deals, ["id"]);
     await client.query(`DELETE FROM deal_history WHERE deal_id = ANY($1)`, [P.deals.map((r) => r.id as string)]);

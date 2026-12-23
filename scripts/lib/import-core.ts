@@ -44,6 +44,9 @@ export interface Prepared {
   eventAssignments: Row[];
   importRuns: Row[];
   appSettings: Row[];
+  /** Réglages pipeline : écrasés seulement si l'export en contient (`pipelineFromExport`). */
+  pipelineSetting: Row;
+  pipelineFromExport: boolean;
   aiSummaries: Row[];
   deals: Row[];
   dealHistory: Row[];
@@ -102,6 +105,7 @@ export function sampleOf(P: Prepared, spec: SampleSpec): Prepared {
     notionNoteLinks: P.notionNoteLinks.filter((r) => accIds.has(r.account_id as string)).map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     granolaMeetings: [], eventPhotos: [], eventAssignments: P.eventAssignments.map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     importRuns: [],
+    pipelineSetting: P.pipelineSetting, pipelineFromExport: P.pipelineFromExport,
     deals: P.deals.filter((r) => !r.account_id || accIds.has(r.account_id as string)).map((r) => ({ ...r, contact_ids: (r.contact_ids as string[]).filter((c) => ctIds.has(c)) })),
     dealHistory: P.dealHistory.filter((r) => P.deals.some((d) => d.id === r.deal_id && (!d.account_id || accIds.has(d.account_id as string)))),
     aiSummaries: P.aiSummaries.filter((r) => (r.entity === "account" ? accIds : ctIds).has(r.entity_id as string)),
@@ -278,9 +282,10 @@ export function prepare(ex: SbExport, opts: { userEmails?: Record<string, string
   const { deals, dealHistory } = prepareDeals(ex, new Set(accounts.map((a) => a.id as string)), new Set(contacts.map((c) => c.id as string)), warnings, skipped);
   const pipe = normalizeSettings(ex.settings.pipe ?? null);
   const sheetId = str((ex.constants as { googleSheets?: { pipeline?: unknown } } | null)?.googleSheets?.pipeline);
-  appSettings.push({ key: "pipeline", value: json({ ...pipe, sheetId: pipe.sheetId || sheetId }), updated_at: new Date() });
+  const pipelineSetting: Row = { key: "pipeline", value: json({ ...pipe, sheetId: pipe.sheetId || sheetId }), updated_at: new Date() };
+  const pipelineFromExport = ex.settings.pipe != null; // sinon : valeurs par défaut, posées seulement si aucun réglage n'existe déjà (objectifs saisis dans l'app conservés)
 
-  return { export: ex, users, valueLists, valueAliases, events, eventByKey, accounts, accountTracking, contacts, managerUpdates: validManagers, contactEvents, callListEntries, interactions, participants, notionNoteLinks, granolaMeetings, eventPhotos, eventAssignments, importRuns, appSettings, aiSummaries, deals, dealHistory, warnings, skipped };
+  return { export: ex, users, valueLists, valueAliases, events, eventByKey, accounts, accountTracking, contacts, managerUpdates: validManagers, contactEvents, callListEntries, interactions, participants, notionNoteLinks, granolaMeetings, eventPhotos, eventAssignments, importRuns, appSettings, pipelineSetting, pipelineFromExport, aiSummaries, deals, dealHistory, warnings, skipped };
 }
 
 /** Deals de l'export → lignes `deals` et `deal_history` (40 dernières entrées). Compte inconnu → « à rattacher » ; deal sans nom ignoré. */
