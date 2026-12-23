@@ -15,7 +15,9 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("heading", { name: new RegExp(main.ln) })).toBeVisible();
   // Plus de bloc dédié : le type « RDV » de « Nouvelle interaction » ouvre l'éditeur de compte rendu.
-  await drawer.getByRole("button", { name: "RDV →" }).click();
+  // « RDV → Notion » ouvre la préparation de fiche Notion ; la note interne au CRM reste accessible depuis cette fenêtre
+  await drawer.getByRole("button", { name: "RDV → Notion" }).click();
+  await page.getByRole("dialog", { name: "Préparer un call ou un RDV" }).getByRole("button", { name: "rédiger une note dans le CRM" }).click();
   const editor = drawer.getByTestId("note-editor");
   await expect(editor).toBeVisible();
   await expect(drawer).toHaveClass(/wide/);
@@ -61,7 +63,7 @@ test("note de RDV : brouillon auto, reprise, publication, modification et suppre
   await expect(item).toBeVisible();
   await expect(item.getByText("Note de RDV")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Brouillon de CR en cours · Reprendre" })).toHaveCount(0);
-  await expect(drawer.getByRole("button", { name: "RDV →" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "RDV → Notion" })).toBeVisible();
   // Lecture en pop-up (les comptes rendus sont longs) : titres, gras, cases à cocher modifiables.
   await item.getByRole("button", { name: /Ouvrir la note/ }).click();
   const modal = page.locator(".modal.notemodal");

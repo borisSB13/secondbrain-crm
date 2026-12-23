@@ -13,6 +13,7 @@ import InteractionForm, { type Colleague, type IxValues } from "./InteractionFor
 import type { HistoryIx, HistoryNote, HistoryEvent } from "./history";
 import dynamic from "next/dynamic";
 import type { NoteInitial } from "./NoteEditor";
+import NotionNoteModal from "./NotionNoteModal";
 // L'éditeur (Tiptap) n'est chargé qu'à l'ouverture d'une note : il pèse plus que tout le reste du site.
 const NoteEditor = dynamic(() => import("./NoteEditor"), { ssr: false, loading: () => <div className="muted p-4 text-sm">Chargement de l’éditeur…</div> });
 import NoteItem, { isNote } from "./NoteItem";
@@ -61,6 +62,7 @@ export default function ContactDrawer() {
   const [msg, setMsg] = useState("");
   const [focusNew, setFocusNew] = useState(false);
   const [note, setNote] = useState<NoteMode | null>(null);
+  const [prep, setPrep] = useState(false); // « Préparer un call ou un RDV » → note Notion
   const router = useRouter();
   const pathname = usePathname();
   const firstPath = useRef(pathname);
@@ -143,8 +145,9 @@ export default function ContactDrawer() {
               ? { interactionId: ix.id, title: ix.title, date: ix.date, participantIds: ix.participants.filter((p) => p.id !== c.id).map((p) => p.id), body: ix.body, brief: ix.brief, withBrief: !!ix.brief, granola: ix.granola ?? null }
               : { interactionId: null, title: "", date: todayISO(), participantIds: [], body: "", brief: "", withBrief: true };
             const draft = sheet.drafts.find((d) => d.interactionId === (ix?.id ?? null)) ?? null;
-            return <NoteEditor key={note.ixId ?? "new"} contactId={c.id} contactName={name} colleagues={colleagues(sheet)} initial={initial} draft={draft} aiEnabled={sheet.ai.enabled} onClose={() => { setNote(null); reload(); }} onSaved={() => { setNote(null); flash("Note enregistrée ✓"); reload(); }} onLinked={async (ixId) => { await load(c.id, true); setNote({ ixId }); flash("Note enregistrée · en attente du résumé Granola"); router.refresh(); }} />;
+            return <NoteEditor key={note.ixId ?? "new"} contactId={c.id} contactName={name} colleagues={colleagues(sheet)} initial={initial} draft={draft} aiEnabled={sheet.ai.enabled} onClose={() => { setNote(null); reload(); }} onSaved={() => { setNote(null); flash("Note enregistrée ✓"); reload(); }} />;
           })()}
+          {sheet && c && prep && <NotionNoteModal contactId={c.id} contactName={name} accountName={c.accountName} colleagues={sheet.colleagues.map((x) => ({ id: x.id, firstName: x.firstName, lastName: x.lastName, title: x.title ?? "" }))} statuses={sheet.cfg.ct} aiEnabled={sheet.ai.enabled} onClose={() => setPrep(false)} onInternal={() => { setPrep(false); setNote({ ixId: null }); bodyRef.current?.scrollTo(0, 0); }} onCreated={(r) => { setPrep(false); flash(r.interactionId ? "Fiche créée dans Notion et RDV enregistré ✓" : "Fiche créée dans Notion ✓"); window.open(r.url, "_blank", "noopener"); reload(); router.refresh(); }} />}
           {sheet && c && !note && (
             <>
               <div className="quick">
@@ -156,7 +159,7 @@ export default function ContactDrawer() {
                 <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={sheet.ai.record} newSince={sheet.ai.newSince} enabled={sheet.ai.enabled} hint="Synthèse de l'historique, des rencontres et des notes de RDV de ce contact." onChange={reload} />
               </div>
               <div className="sect">Nouvelle interaction</div>
-              <NewForm contactId={c.id} users={sheet.cfg.users} me={sheet.me} textRef={newRef} draft={sheet.drafts.some((d) => !d.interactionId)} onDone={reload} onRdv={() => { setNote({ ixId: null }); bodyRef.current?.scrollTo(0, 0); }} />
+              <NewForm contactId={c.id} users={sheet.cfg.users} me={sheet.me} textRef={newRef} draft={sheet.drafts.some((d) => !d.interactionId)} onDone={reload} onRdv={() => setPrep(true)} onDraft={() => { setNote({ ixId: null }); bodyRef.current?.scrollTo(0, 0); }} />
               <History sheet={sheet} onChange={reload} onEditNote={(ixId) => { setNote({ ixId }); bodyRef.current?.scrollTo(0, 0); }} />
               <div className="sect">Fiche</div>
               <Fields sheet={sheet} onChange={reload} flash={flash} />
@@ -181,7 +184,7 @@ function StatusSelect({ value, list, onChange }: { value: string; list: ValueIte
 }
 
 /** Nouvelle interaction rapide (voice note, LinkedIn, email, call) ; le type « RDV » ouvre directement l'éditeur de compte rendu. */
-function NewForm({ contactId, users, me, textRef, draft, onDone, onRdv }: { contactId: string; users: { code: string; name: string }[]; me: string; textRef: React.RefObject<HTMLTextAreaElement | null>; draft: boolean; onDone: () => void; onRdv: () => void }) {
+function NewForm({ contactId, users, me, textRef, draft, onDone, onRdv, onDraft }: { contactId: string; users: { code: string; name: string }[]; me: string; textRef: React.RefObject<HTMLTextAreaElement | null>; draft: boolean; onDone: () => void; onRdv: () => void; onDraft: () => void }) {
   const [type, setType] = useState("Voice note");
   const [date, setDate] = useState(todayISO());
   const [by, setBy] = useState(me);
@@ -195,8 +198,8 @@ function NewForm({ contactId, users, me, textRef, draft, onDone, onRdv }: { cont
   return (
     <div className="ixform">
       <div className="flex flex-wrap items-center gap-1.5">
-        {IX_NEW.map((t) => <button key={t} type="button" className={`chip ${type === t ? "on-navy" : ""}`} title={t === "RDV" ? "Compte rendu de RDV : ouvre l'éditeur de note" : undefined} onClick={() => (t === "RDV" ? onRdv() : setType(t))}>{t}{t === "RDV" && " →"}</button>)}
-        {draft && <button type="button" className="ixdraft" onClick={onRdv}>Brouillon de CR en cours · Reprendre</button>}
+        {IX_NEW.map((t) => <button key={t} type="button" className={`chip ${type === t ? "on-navy" : ""}`} title={t === "RDV" ? "Préparer un call ou un RDV : crée la fiche dans la base de notes Notion du compte" : undefined} onClick={() => (t === "RDV" ? onRdv() : setType(t))}>{t}{t === "RDV" && " → Notion"}</button>)}
+        {draft && <button type="button" className="ixdraft" onClick={onDraft}>Brouillon de CR en cours · Reprendre</button>}
       </div>
       <div className="row2">
         <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />

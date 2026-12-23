@@ -254,7 +254,7 @@ export function prepare(ex: SbExport, opts: { userEmails?: Record<string, string
 
   // --- réunions Granola
   const granolaMeetings: Row[] = (ex.granolaMeetings as Any[]).map((g) => ({
-    id: str(g.id), status: str(g.st) || "pending", account_id: accountIds.has(str(g.aid)) ? str(g.aid) : null,
+    id: str(g.id), status: str(g.st) === "skip" ? "skipped" : str(g.st) || "pending", account_id: accountIds.has(str(g.aid)) ? str(g.aid) : null,
     contact_ids: strArr(g.cids).filter((c) => contactIds.has(c)), candidate_account_ids: strArr(g.cand), title: str(g.t), date: isoDateOrNull(g.dt),
     summary: str(g.sum), external_emails: strArr(g.ext), notion_url: str(g.nu), reason: str(g.why), owner_code: str(g.by),
     fetched_at: msToDate(g.at), processed_at: msToDate(g.done), extra: json(extraOf(g, new Set(["id","st","aid","cids","cand","t","dt","sum","ext","nu","why","by","at","done"]))), updated_at: new Date(),

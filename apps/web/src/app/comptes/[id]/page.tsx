@@ -14,12 +14,11 @@ import DangerButton from "@/components/DangerButton";
 import { getMe } from "@/lib/me";
 import { deleteAccount } from "@/app/actions/accounts";
 import { fmtDate, ownerName } from "@/lib/format";
-import GranolaProposals from "@/components/GranolaProposals";
-import { proposalsFor } from "@/lib/admin/granola";
+import NotionRefresh from "@/components/NotionRefresh";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [a, cfg, me, values, proposals] = await Promise.all([accountDetail(id), getConfig(), getMe(), accountFieldValues(), proposalsFor(id)]);
+  const [a, cfg, me, values] = await Promise.all([accountDetail(id), getConfig(), getMe(), accountFieldValues()]);
   if (!a) notFound();
   const sugRaw = a.suggestions as { t?: number; by?: string; items?: SuggestionItem[] } | null;
   const sugCurrent = currentSugValues(a);
@@ -39,9 +38,11 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     secondMeetingDate: ix.secondMeetingDate ? ix.secondMeetingDate.toISOString().slice(0, 10) : null, approved: ix.approved, source: ix.source,
     participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), title: a.contacts.find((c) => c.id === p.contactId)?.title ?? "", isPrimary: p.isPrimary })),
   }));
-  const notionToolbar = pages.length
-    ? <span className="flex items-center gap-1.5">{pages.map((p) => <a key={p.url} className="btn-sm" href={p.url} target="_blank" rel="noreferrer" title={p.title || p.url}><span className="inline-flex h-[14px] w-[14px] items-center justify-center rounded-[3px] border border-current text-[9px] font-bold">N</span> Fiche Notion</a>)}</span>
-    : <span className="muted text-xs">{a.notionNone ? "Aucune fiche Notion (confirmé)" : "Aucune fiche Notion liée"}</span>;
+  const notionToolbar = <span className="flex items-center gap-1.5">
+    {pages.map((p) => <a key={p.url} className="btn-sm" href={p.url} target="_blank" rel="noreferrer" title={p.title || p.url}><span className="inline-flex h-[14px] w-[14px] items-center justify-center rounded-[3px] border border-current text-[9px] font-bold">N</span> Fiche Notion</a>)}
+    {!pages.length && <span className="muted text-xs">{a.notionNone ? "Aucune fiche Notion (confirmé)" : "Aucune fiche Notion liée"}</span>}
+    <NotionRefresh accountId={a.id} />
+  </span>;
   return (
     <div className="flex flex-col gap-4">
       <div className="crumb"><Link href="/comptes">Comptes</Link> / {a.name}</div>
@@ -49,7 +50,6 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         a={{ id: a.id, name: a.name, region: a.region, country: a.country, ownerCode: a.ownerCode, isTarget: a.isTarget, isQualified: a.isQualified, isStub: a.isStub, employees: a.employees, fieldReps: a.fieldReps, segment: a.segment, status: a.status, industry: a.industry, crmInPlace: a.crmInPlace, nbaTool: a.nbaTool, rfpTool: a.rfpTool, voiceReporting: a.voiceReporting, marketingTool: a.marketingTool, notes: a.notes, nContacts: a.contacts.length, nRdv, last: a.last }}>
         <Suggestions accountId={a.id} items={sug} current={sugCurrent} last={sugRaw?.t ? { t: sugRaw.t, by: sugRaw.by ?? "" } : null} enabled={ai} />
       </AccountHeader>
-      <GranolaProposals accountId={a.id} items={proposals} />
       <AiSummary kind="account_summary" entityId={a.id} title="Résumé IA du compte" record={summaryRecord(a.summary)} newSince={newSince(a.summary, a.interactions)} enabled={ai} hint="Synthèse en quelques puces de l'historique, des rencontres et des notes Notion du compte." />
       <AccountBody accountId={a.id} accountName={a.name} contacts={contacts} interactions={interactions} notes={a.notionNotes} cfg={{ ct: cfg.ct, jc: cfg.jc, ap: cfg.ap, events: cfg.events, users: cfg.users }} me={me} types={types} notionToolbar={notionToolbar}
         aside={<>

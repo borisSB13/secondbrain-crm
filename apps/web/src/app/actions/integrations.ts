@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
 import { gsyncSettings, saveGsyncSettings, newToken } from "@/lib/admin/gsync";
-import { syncGranola, attachMeeting, appendToInteraction, type SyncReport } from "@/lib/admin/granola";
+import { syncGranola, attachMeeting, type SyncReport } from "@/lib/admin/granola";
 import { syncGmail, type GmailReport } from "@/lib/admin/gmail";
 import { undoImport as undoImportRun } from "@/lib/admin/import";
 import type { ActionResult } from "./contacts";
@@ -34,25 +34,18 @@ export async function syncGmailNow(): Promise<GmailReport> {
   for (const p of ["/admin/integrations", "/contacts", "/comptes"]) revalidatePath(p, "layout");
   return r;
 }
-/** Réunion en attente ou proposée → RDV séparé sur le compte choisi (participants reconnus). */
+/** Admin › Granola › À rattacher › « Créer la note » : note Notion + interaction sur le compte choisi (spec §5 / §7). */
 export async function attachGranolaMeeting(id: string, accountId: string): Promise<ActionResult> {
   const me = await getMe(); const db = getDb();
   const a = await db.account.findFirst({ where: { id: accountId, deletedAt: null }, select: { id: true } }); if (!a) return { ok: false, error: "Choisis un compte" };
-  try { const ix = await attachMeeting(me, id, accountId); for (const p of ["/admin/granola", "/contacts", `/comptes/${accountId}`]) revalidatePath(p, "layout"); return { ok: true, id: ix }; }
-  catch (e) { return { ok: false, error: (e as Error).message }; }
-}
-/** Proposition acceptée : le résumé Granola est ajouté à la note existante du même jour. */
-export async function appendGranolaMeeting(id: string): Promise<ActionResult> {
-  const me = await getMe(); const db = getDb();
-  const m = await db.granolaMeeting.findUnique({ where: { id } }); if (!m || m.status !== "proposed") return { ok: false, error: "Proposition introuvable" };
-  const ixId = (m.extra as { proposeIx?: string }).proposeIx ?? ""; if (!ixId) return { ok: false, error: "Note d'origine inconnue : crée un RDV séparé." };
-  try { await appendToInteraction(me, id, ixId); for (const p of ["/admin/granola", "/contacts", `/comptes/${m.accountId}`]) revalidatePath(p, "layout"); return { ok: true, id: ixId }; }
-  catch (e) { return { ok: false, error: (e as Error).message }; }
+  const r = await attachMeeting(me, id, accountId);
+  for (const p of ["/admin/granola", "/contacts", `/comptes/${accountId}`]) revalidatePath(p, "layout");
+  return r.ok ? { ok: true, id } : r;
 }
 export async function skipGranolaMeeting(id: string): Promise<ActionResult> {
   const me = await getMe(); const db = getDb();
   await db.$transaction(async (tx) => {
-    await tx.granolaMeeting.update({ where: { id }, data: { status: "skipped", reason: "ignorée", processedAt: new Date() } });
+    await tx.granolaMeeting.update({ where: { id }, data: { status: "skipped", reason: "Ignorée", processedAt: new Date() } });
     await audit(tx, { userCode: me, entity: "granola_meeting", entityId: id, action: "skip" });
   });
   revalidatePath("/admin/granola"); return { ok: true, id };

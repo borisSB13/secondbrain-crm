@@ -6,6 +6,8 @@ import { isoDateOrNull, notePlain } from "@sbcrm/core";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
+import { createManualNote } from "@/lib/notion/manualNote";
+import { notionInventory } from "@/lib/notion/notes";
 import { runAi, aiEnabled, aiErrorMessage } from "@/lib/ai";
 import { noteContextInput } from "@/lib/ai/gather";
 
@@ -105,21 +107,35 @@ export async function publishNote(input: NoteDraftInput): Promise<NoteResult<{ i
 }
 
 /**
- * « Granola » dans l'éditeur : la note est enregistrée tout de suite (créée si besoin, titre par défaut) et marquée
- * `extra.granolaAwait` ; la synchro Granola rattachera automatiquement le résumé de la réunion à cette note
- * (voir lib/admin/granola.ts, awaitingNote). Renvoie l'id de l'interaction pour continuer la saisie dessus.
+ * « Préparer un call ou un RDV » (spec §9) : note Notion dans la base de notes du compte, lien note → contacts,
+ * interaction Call / RDV si « journaliser » (jamais pour Prep), statut des contacts. Le brief IA est généré ici si demandé.
  */
-export async function startGranolaNote(input: NoteDraftInput, contactName: string): Promise<NoteResult<{ id: string }>> {
+const Manual = z.object({
+  contactId: z.string().min(1), participantIds: z.array(z.string()).max(30).default([]),
+  title: z.string().trim().min(1, "Indique un titre").max(180), date: z.string().refine((s) => !!isoDateOrNull(s), "Indique une date"),
+  type: z.enum(["Call", "RDV", "Prep"]), log: z.boolean().default(true), status: z.string().trim().max(40).default(""), withBrief: z.boolean().default(false),
+});
+export async function createNotionNote(input: z.input<typeof Manual>): Promise<NoteResult<{ url: string; interactionId: string | null; dbTitle: string }>> {
   const me = await getMe();
-  const p = Draft.safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues.map((i) => i.message).join(", ") };
-  const d = p.data; const db = getDb();
-  const title = d.title.trim() || `RDV avec ${contactName}`.slice(0, 300);
-  const r = await publishNote({ ...d, title });
-  if (!r.ok) return r;
-  const ix = await db.interaction.findUnique({ where: { id: r.data.id }, select: { extra: true } });
-  await db.interaction.update({ where: { id: r.data.id }, data: { extra: { ...((ix?.extra as object) ?? {}), granolaAwait: { by: me, at: new Date().toISOString() } } } });
-  return { ok: true, data: { id: r.data.id } };
+  const p = Manual.safeParse(input); if (!p.success) return { ok: false, error: p.error.issues.map((i) => i.message).join(", ") };
+  const d = p.data;
+  let brief = "";
+  if (d.withBrief && aiEnabled()) { const b = await noteBrief(d.contactId, d.participantIds, d.date); brief = b.ok ? b.data : `_Brief IA indisponible : ${b.error}_`; }
+  try {
+    const r = await createManualNote(me, { contactIds: [d.contactId, ...d.participantIds.filter((x) => x !== d.contactId)], title: d.title, date: d.date, type: d.type, log: d.log, status: d.status, brief });
+    revalidatePath("/contacts"); revalidatePath("/comptes", "layout");
+    return { ok: true, data: r };
+  } catch (e) {
+    const msg = (e as Error).message;
+    return { ok: false, error: /délai|injoignable/i.test(msg) ? `Résultat incertain : vérifie dans Notion avant de recréer la note. ${msg}` : msg };
+  }
+}
+
+/** Fiche compte › « ↻ Notion » : relit la page Notion du compte (bases, sous-pages, lignes des bases de notes). */
+export async function refreshNotionInventory(accountId: string): Promise<NoteResult<{ notes: number; databases: number; nolink: boolean }>> {
+  await getMe();
+  try { const inv = await notionInventory(accountId, true); revalidatePath(`/comptes/${accountId}`); return { ok: true, data: { notes: inv.notes.length, databases: inv.databases.length, nolink: inv.nolink } }; }
+  catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
 /** Coche / décoche une tâche dans le corps d'une note déjà enregistrée. */
