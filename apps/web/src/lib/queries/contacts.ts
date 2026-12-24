@@ -18,7 +18,7 @@ export interface ContactRow {
 type NotionCache = { n?: { d?: string; t?: string; u?: string }[] } | null;
 
 /** Notes Notion rattachées à chaque contact (via notion_note_links + cache du compte), hors notes déjà liées à une interaction. */
-async function notionByContact(linkedUrls: Set<string>): Promise<Map<string, string[]>> {
+export async function notionByContact(linkedUrls: Set<string>): Promise<Map<string, string[]>> {
   const db = getDb();
   const [links, accounts] = await Promise.all([
     db.notionNoteLink.findMany({ select: { accountId: true, pageKey: true, contactIds: true } }),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { stopCampaignsForContact } from "@/lib/outreach/engine";
 import { getMe } from "@/lib/me";
 import { isoDateOrNull } from "@sbcrm/core";
 import type { ActionResult } from "./contacts";
@@ -53,6 +54,7 @@ export async function createInteraction(_prev: ActionResult | null, fd: FormData
     if (d.type === "Call" && d.callOutcome === "bad") { const c = await tx.contact.findUnique({ where: { id: d.contactId }, select: { phone: true, badPhones: true } }); if (c?.phone && !c.badPhones.includes(c.phone)) await tx.contact.update({ where: { id: d.contactId }, data: { badPhones: [...c.badPhones, c.phone] } }); }
     await audit(tx, { userCode: me, entity: "interaction", entityId: id, action: "create", after: { ...ix, participants: [d.contactId, ...others] } });
   });
+  if (d.type === "RDV" || (d.type === "Call" && d.callOutcome === "rdv")) for (const cid of [d.contactId, ...others]) await stopCampaignsForContact(cid, "RDV pris").catch(() => {}); // Outreach
   await revalidateFor([d.contactId, ...others], primary.accountId);
   return { ok: true, id };
 }

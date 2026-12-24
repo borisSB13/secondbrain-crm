@@ -107,7 +107,10 @@ export default function CallSession({ items, enabled, aiOn }: { items: CallRow[]
             {c.t2 && <div className="muted mt-1.5 text-xs">Autre numéro : <a className="link" href={`tel:${telHref(c.t2.split(/[|;,]/)[0])}`}>{c.t2}</a></div>}
             <div className="mt-3 flex flex-wrap gap-2">
               {c.callbackDate && <span className={`pill ${c.due === "late" ? "pill-red" : "pill-warn"}`}>Rappel {fmtDate(c.callbackDate)}</span>}
+              {c.origin && <span className="pill pill-ok" title="Contact d'une campaign Outreach">Outreach · {c.origin.campaignName} · étape {c.origin.step}</span>}
+              {c.origin && <span className="pill pill-warn">{c.origin.windowEnd ? `Fenêtre jusqu'au ${fmtDate(c.origin.windowEnd)}` : "Fenêtre"} · essai {c.origin.attempts + 1}/{c.origin.maxAttempts}</span>}
             </div>
+            {c.origin?.script && <><div className="lab">Script de la campaign</div><div className="whitespace-pre-wrap rounded-xl border border-[var(--green)] bg-[#f6fcf9] px-3 py-2 text-[13.5px]">{c.origin.script}</div></>}
             <div className="lab">Historique</div>
             {c.history.length || c.notion.length ? (
               <ul className="flex flex-col gap-1.5 text-[13.5px]">

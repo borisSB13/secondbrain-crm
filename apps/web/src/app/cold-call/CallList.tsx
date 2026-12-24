@@ -15,12 +15,24 @@ import DatePill from "@/components/DatePill";
  */
 type RowCtx = { owner: string; dragging: string | null; over: string | null; setOver: (id: string | null) => void; isDragging: () => boolean; beginDrag: (id: string) => void; endDrag: () => void; drop: (id: string) => void; touchDrag: (e: React.PointerEvent<HTMLElement>, id: string) => void; pressDrag: (e: React.PointerEvent<HTMLElement>, id: string) => void; act: (fn: () => Promise<void>) => void; refresh: () => void };
 
+/** Origine Outreach (campaign, étape, script) affichée sous le nom : le script se déplie au clic. */
+function OriginLine({ o }: { o: NonNullable<CallRow["origin"]> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-0.5 text-[12px] text-[var(--green-dark)]">
+      <Link className="hover:underline" href={`/outreach/campaigns/${o.campaignId}`}>{o.campaignName}</Link> · étape {o.step} · Cold call{o.script && <> · <button type="button" className="underline" onClick={() => setOpen(!open)}>{open ? "masquer le script" : "script"}</button></>}
+      {open && o.script && <div className="mt-1 whitespace-pre-wrap rounded-lg border border-[var(--line)] bg-[#f8fafc] px-2.5 py-1.5 text-[12.5px] text-[var(--ink)]">{o.script}</div>}
+    </div>
+  );
+}
+
 /** Ligne de la liste (hors du composant parent : un composant recréé à chaque rendu serait démonté, ce qui casse le glisser au doigt). */
 function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
   const { owner, dragging, over, setOver, isDragging, beginDrag, endDrag, drop, touchDrag, pressDrag, act: start, refresh } = c;
   const router = { refresh };
   const cls = r.due === "late" ? "late" : r.due === "today" ? "today" : r.due === "later" ? "later" : "";
   const txt = r.due === "late" ? `En retard · ${fmtDate(r.callbackDate)}` : r.due === "today" ? "Aujourd'hui" : r.due === "later" ? fmtDate(r.callbackDate) : "Choisir une date";
+  const o = r.origin;
   return (
       <tr className={`r ${dragging === r.id ? "drag" : ""} ${over === r.id ? "over" : ""}`} draggable={dnd} data-id={r.id}
         onDragStart={(e) => { if (!dnd) return; beginDrag(r.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); }}
@@ -31,7 +43,7 @@ function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
         onPointerDown={(e) => { if (dnd) pressDrag(e, r.id); }}
         onContextMenu={(e) => { if (dnd && isDragging()) e.preventDefault(); }}>
         <td className="c-hdl w-6 pr-0">{dnd ? <span className="hdl" title="Glisser pour réordonner" aria-label="Réordonner" onPointerDown={(e) => touchDrag(e, r.id)}>⠿</span> : null}</td>
-        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link><div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div></td>
+        <td className="c-name min-w-0"><Link className="font-medium text-[var(--navy)] hover:underline" href={`/contacts/${r.id}`}>{r.fn} {r.ln}</Link>{o && <span className="pill pill-ok ml-1.5 align-middle" title={`Campaign « ${o.campaignName} » · étape ${o.step}`}>Outreach</span>}<div className="muted truncate text-[12px] md:max-w-[380px]">{r.an}{r.ti && ` · ${r.ti}`}</div>{o && <OriginLine o={o} />}</td>
         <td className="c-tel whitespace-nowrap">
           <span className={`star mr-1 ${r.kp ? "on" : ""}`} title={r.kp ? "Key people" : ""} aria-hidden="true">{r.kp ? "★" : "☆"}</span>
           {r.te ? <a className="telpill" href={`tel:${telHref(r.te)}`} title={`Appeler ${r.te}`} aria-label={`Appeler ${r.fn} ${r.ln}`}><span className="ico" aria-hidden="true">☎</span><span className="num">{r.te}</span></a> : <><span className="telpill none"><span className="num">pas de numéro</span><span className="ico" aria-hidden="true">☎</span></span><button type="button" className="telpill none plus ml-1 px-2" title="Renseigner un numéro" aria-label="Renseigner un numéro" onClick={() => openContact(r.id)}>+</button></>}
@@ -41,7 +53,7 @@ function Row({ r, dnd, c }: { r: CallRow; dnd: boolean; c: RowCtx }) {
           <DatePill value={r.callbackDate ?? ""} cls={cls} text={txt} title={r.callbackDate ? "Modifier la date de rappel" : "Choisir une date de rappel : calendrier ou saisie au clavier"} label="Date de rappel" onChange={(v) => start(async () => { await setCallback(r.id, owner, v); router.refresh(); })} />
           {r.callbackDate && <button type="button" className="ml-1 text-[var(--muted)] hover:text-[var(--navy)]" title="Retirer la date" onClick={() => start(async () => { await setCallback(r.id, owner, ""); router.refresh(); })}>×</button>}
         </td>
-        <td className="c-last muted truncate md:max-w-[360px]" title={r.lastLine}>{r.lastLine}</td>
+        <td className="c-last muted truncate md:max-w-[360px]" title={r.lastLine}>{o && !r.callbackDate && <span className="pill pill-warn mr-1.5">{o.windowEnd ? `Fenêtre jusqu'au ${fmtDate(o.windowEnd)}` : "Fenêtre"} · essai {o.attempts}/{o.maxAttempts}</span>}{r.lastLine}</td>
         <td className="c-rm whitespace-nowrap text-right"><button type="button" className="text-[13px] font-semibold text-[var(--navy)] hover:underline" onClick={() => start(async () => { await removeFromCallList(r.id, owner); router.refresh(); })}>Retirer</button></td>
       </tr>
   );

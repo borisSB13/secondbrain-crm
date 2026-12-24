@@ -7,6 +7,7 @@ import { noteDrafts } from "@/app/actions/notes";
 import { feEnabled } from "@/lib/fullenrich";
 import { after } from "next/server";
 import { notionInventory } from "@/lib/notion/notes";
+import { contactOutreach } from "@/lib/outreach/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const me = await apiUser(); if (!me) return unauthorized();
   const [c, cfg] = await Promise.all([contactDetail(id), getConfig()]);
   if (!c) return Response.json({ error: "Contact introuvable" }, { status: 404, headers: { "Cache-Control": "no-store" } });
-  const [colleagues, drafts] = await Promise.all([accountColleagues(c.accountId), noteDrafts(id)]);
+  const [colleagues, drafts, outreach] = await Promise.all([accountColleagues(c.accountId), noteDrafts(id), contactOutreach(id)]);
   after(() => notionInventory(c.accountId).catch(() => {})); // notes Notion du compte relues si le cache est périmé
   const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : "");
   const typeColors = ((cfg.constants.statusColors as { interactions?: Record<string, string> } | undefined)?.interactions) ?? {};
@@ -27,8 +28,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       linkedinUrl: c.linkedinUrl, status: c.status, approachChannel: c.approachChannel, approachedBy: c.approachedBy, jobCategory: c.jobCategory, isKeyPeople: c.isKeyPeople, campaign: c.campaign,
       country: c.country, city: c.city, managerId: c.managerId ?? "", notes: c.notes, badPhones: c.badPhones, badEmails: c.badEmails, events: c.contactEvents.map((e) => e.eventId),
       reports: c.reports.map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}`.trim(), title: r.title })),
-      inCallList: c.callListEntries.some((e) => e.ownerCode === me), lastDate: c.last.date, lastSource: c.last.source, enrich: c.enrichMeta ?? {},
+      inCallList: c.callListEntries.some((e) => e.ownerCode === me), lastDate: c.last.date, lastSource: c.last.source, enrich: c.enrichMeta ?? {}, doNotContact: c.doNotContact,
     },
+    outreach,
     interactions: c.interactions.map((ix) => ({ id: ix.id, version: ix.version, date: d(ix.date), type: ix.type, text: ix.text, title: ix.title, body: ix.body, brief: ix.brief, notionUrl: ix.notionUrl, authorCode: ix.authorCode, callOutcome: ix.callOutcome, secondMeetingDate: ix.secondMeetingDate ? d(ix.secondMeetingDate) : null, approved: ix.approved, source: ix.source, granola: ix.granolaId ? "done" : null, participants: ix.participants.map((p) => ({ id: p.contactId, name: `${p.contact.firstName} ${p.contact.lastName}`.trim(), isPrimary: p.isPrimary })) })),
     notes: c.notionNotes,
     mails: c.gmail.map((g) => ({ key: g.key, threadId: g.threadId, date: g.date, dir: g.dir, by: g.by, n: g.n, subject: g.subject })),

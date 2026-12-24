@@ -21,17 +21,19 @@ import EnrichButton from "./EnrichButton";
 import { enrichBlockReason } from "@/lib/enrichRules";
 import type { EnrichMeta } from "@/app/actions/enrich";
 import type { NoteDraftData } from "@/app/actions/notes";
+import type { ProspectMessages } from "@/lib/outreach/queries";
+import OutreachBlock from "./OutreachBlock";
 
 type SheetContact = {
   id: string; version: number; accountId: string; accountName: string; firstName: string; lastName: string; title: string; email: string; phone: string; phone2: string; linkedinUrl: string;
   status: string; approachChannel: string; approachedBy: string; jobCategory: string; isKeyPeople: boolean; campaign: string; country: string; city: string; managerId: string; notes: string;
-  badPhones: string[]; badEmails: string[]; events: string[]; reports: { id: string; name: string; title: string }[]; inCallList: boolean; lastDate: string | null; lastSource: string | null; enrich: EnrichMeta;
+  badPhones: string[]; badEmails: string[]; events: string[]; reports: { id: string; name: string; title: string }[]; inCallList: boolean; lastDate: string | null; lastSource: string | null; enrich: EnrichMeta; doNotContact: boolean;
 };
 type SheetMail = { key: string; threadId: string; date: string; dir: string; by: string; n: number; subject?: string };
 type Sheet = {
   contact: SheetContact; interactions: HistoryIx[]; notes: HistoryNote[]; mails: SheetMail[]; events: HistoryEvent[]; colleagues: (Colleague & { managerId: string | null })[];
   cfg: { ct: ValueItem[]; jc: ValueItem[]; ap: ValueItem[]; events: EventItem[]; users: { code: string; name: string }[]; types: string[]; typeColors: Record<string, string> };
-  me: string; drafts: NoteDraftData[]; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean }; fe: { enabled: boolean };
+  me: string; drafts: NoteDraftData[]; ai: { record: SummaryRecord | null; newSince: number; enabled: boolean }; fe: { enabled: boolean }; outreach: ProspectMessages[];
 };
 /** Mode « note de RDV » du bandeau : nouvelle note (ixId null) ou modification d'une note existante. */
 type NoteMode = { ixId: string | null };
@@ -155,6 +157,7 @@ export default function ContactDrawer() {
                 {c.phone && <a href={`tel:${c.phone.replace(/\s+/g, "")}`}>☎ {c.phone}</a>}
                 {c.lastDate && <span className="muted self-center text-xs">Dernier contact {relDate(c.lastDate)}{c.lastSource && ` · ${c.lastSource}`}</span>}
               </div>
+              <OutreachBlock contactId={c.id} items={sheet.outreach ?? []} doNotContact={c.doNotContact} me={sheet.me} onChange={reload} flash={flash} />
               <div className="mt-3">
                 <AiSummary kind="contact_summary" entityId={c.id} title="Résumé IA" record={sheet.ai.record} newSince={sheet.ai.newSince} enabled={sheet.ai.enabled} hint="Synthèse de l'historique, des rencontres et des notes de RDV de ce contact." onChange={reload} />
               </div>

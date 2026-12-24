@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { moveProspects } from "@/lib/outreach/engine";
 import { getMe } from "@/lib/me";
 import { getConfig } from "@/lib/config";
 import { norm, nameKey, liKey, CT_MERGE_FIELDS, ACC_MERGE_FIELDS, mergeDefault, STATUS_RANK, type MergePick } from "@sbcrm/core";
@@ -94,6 +95,7 @@ export async function mergeContacts(keepId: string, otherId: string, picks: Reco
   const me = await getMe(); const db = getDb();
   try { await db.$transaction(async (tx) => { await mergeContactPair(tx, me, keepId, otherId, picks, uid("mrg-")); }, { timeout: 60_000 }); }
   catch (e) { return bad((e as Error).message); }
+  await moveProspects(otherId, keepId).catch(() => {}); // Outreach : les campaigns suivent la fiche conservée
   revalAll(); return { ok: true, id: keepId };
 }
 

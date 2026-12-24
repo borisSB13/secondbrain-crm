@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 
-export type IndexContact = { id: string; fn: string; ln: string; a: string; an: string; kp: boolean; te: string; em: string; li: string; cl: string[]; badTe: boolean };
+export type IndexContact = { id: string; fn: string; ln: string; a: string; an: string; ao: string; kp: boolean; te: string; em: string; li: string; cl: string[]; badTe: boolean };
 export type IndexAccount = { id: string; n: string; nc: number };
 
 /** Les index omettent les champs égaux à leur valeur par défaut (`d`) : on les rétablit comme le fait useIndex. */

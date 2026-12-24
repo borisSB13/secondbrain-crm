@@ -7,6 +7,8 @@ export type CallRow = {
   id: string; fn: string; ln: string; ti: string; a: string; an: string; ao: string; st: string; kp: boolean;
   te: string; t2: string; badTe: boolean; em: string; li: string; nt: string;
   callbackDate: string | null; note: string; addedAt: number; sortOrder: number; due: DueState;
+  /** origine Outreach : campaign, étape, script, fenêtre, essais */
+  origin: { campaignId: string; campaignName: string; step: number; script: string; windowEnd: string | null; maxAttempts: number; attempts: number } | null;
   /** dernier échange (texte) */ lastLine: string;
   /** pour la session : 5 dernières interactions et 3 dernières notes Notion */
   history: { date: string; type: string; text: string }[];
@@ -37,6 +39,7 @@ export async function callList(owner: string): Promise<CallRow[]> {
       id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, a: c.accountId, an: c.account.name, ao: c.account.ownerCode, st: c.status, kp: c.isKeyPeople,
       te: c.phone, t2: c.phone2, badTe: !!c.phone && c.badPhones.includes(c.phone), em: c.email, li: c.linkedinUrl, nt: c.notes,
       callbackDate: cb, note: e.note, addedAt: e.addedAt.getTime(), sortOrder: e.sortOrder, due: dueState(cb, today),
+      origin: e.source === "outreach" ? { campaignId: e.campaignId ?? "", campaignName: e.campaignName, step: e.step ?? 0, script: e.script, windowEnd: e.windowEnd ? d(e.windowEnd) : null, maxAttempts: e.maxAttempts ?? 3, attempts: e.attempts } : null,
       lastLine: first ? `${d(first.date).split("-").reverse().join("/")} · ${first.type}${first.text ? " · " + first.text : ""}` : "Jamais contacté",
       history: ixs.slice(0, 5).map((i) => ({ date: d(i.date), type: i.type, text: i.text })), notion,
     };

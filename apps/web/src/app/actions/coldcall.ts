@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { touchIndex } from "@/lib/indexCache";
+import { onCallOutcome } from "@/lib/outreach/engine";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -100,6 +101,7 @@ export async function logCallOutcome(input: { contactId: string; outcome: string
     const ix = await tx.interaction.create({ data: { id: ixId, accountId: c.accountId, date: new Date(today), type: "Call", text: fx.text, authorCode: me, callOutcome: p.data.outcome, source: "cold-call", participants: { create: [{ contactId: c.id, isPrimary: true }] } } });
     await audit(tx, { userCode: me, entity: "interaction", entityId: ix.id, action: "create", after: ix, batchId: ixId });
   });
+  await onCallOutcome(c.id, me, p.data.outcome).catch(() => {}); // Outreach : abouti, RDV, pas intéressé → suite de la campaign
   revalidateCall(c.id, c.accountId);
   return { ok: true, id: ixId, message: `${c.firstName} ${c.lastName} · ${CALL_OUTCOMES[p.data.outcome].label}${fx.switchedToSecondary ? " · bascule sur le n° secondaire, reste en liste" : ""}` };
 }

@@ -25,6 +25,12 @@ param notionToken string = ''
 param fullenrichApiKey string = ''
 @secure()
 param granolaWebhookSecret string = ''
+@secure()
+param unipileApiKey string = ''
+@secure()
+param unipileDsn string = ''
+@secure()
+param unipileWebhookSecret string = ''
 
 @description('Version du modèle Claude : 2 = hébergé sur Azure, 1 = hébergé chez Anthropic.')
 param claudeModelVersion string = '2'
@@ -189,6 +195,9 @@ resource webSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     NOTION_TOKEN: '@Microsoft.KeyVault(SecretUri=${kvRef}notion-token/)'
     FULLENRICH_API_KEY: '@Microsoft.KeyVault(SecretUri=${kvRef}fullenrich-api-key/)'
     GRANOLA_WEBHOOK_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}granola-webhook-secret/)'
+    UNIPILE_API_KEY: '@Microsoft.KeyVault(SecretUri=${kvRef}unipile-api-key/)'
+    UNIPILE_DSN: '@Microsoft.KeyVault(SecretUri=${kvRef}unipile-dsn/)'
+    UNIPILE_WEBHOOK_SECRET: '@Microsoft.KeyVault(SecretUri=${kvRef}unipile-webhook-secret/)'
     AI_PROVIDER: 'azure-foundry'
     AZURE_FOUNDRY_ENDPOINT: 'https://${aiName}.services.ai.azure.com/anthropic'
     AI_MODEL_FAST: 'claude-haiku-5-5'
@@ -232,6 +241,9 @@ var secretValues = {
   'notion-token': empty(notionToken) ? '-' : notionToken
   'fullenrich-api-key': empty(fullenrichApiKey) ? '-' : fullenrichApiKey
   'granola-webhook-secret': empty(granolaWebhookSecret) ? '-' : granolaWebhookSecret
+  'unipile-api-key': empty(unipileApiKey) ? '-' : unipileApiKey
+  'unipile-dsn': empty(unipileDsn) ? '-' : unipileDsn
+  'unipile-webhook-secret': empty(unipileWebhookSecret) ? '-' : unipileWebhookSecret
   'storage-connection-string': assignRoles ? '-' : 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
   'foundry-api-key': assignRoles ? '-' : foundry.listKeys().key1
 }

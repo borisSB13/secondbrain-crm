@@ -113,6 +113,7 @@ model Contact {
   importMeta      Json?     @map("import_meta")
   /// Recherche : nom complet normalisé (sans accents, minuscules)
   searchText      String    @default("") @map("search_text")
+  doNotContact    Boolean   @default(false) @map("do_not_contact")
   extra           Json      @default("{}")
   version         Int       @default(1)
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -126,6 +127,7 @@ model Contact {
   contactEvents   ContactEvent[]
   callListEntries CallListEntry[]
   eventPhotos     EventPhoto[]
+  outreachProspects OutreachProspect[]
 
   @@index([accountId])
   @@index([status])
@@ -167,6 +169,8 @@ model ContactEvent {
   met        Json?
   /// Suivi / à faire : {at, by, done, doneAt, doneBy, rdv}
   followup   Json?
+  /// Participation (webinar) : "" | registered | attended | noshow
+  participation String @default("")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
@@ -187,6 +191,15 @@ model CallListEntry {
   note         String    @default("")
   /// ordre manuel (glisser-déposer) dans le groupe « à appeler »
   sortOrder    Int       @default(0) @map("sort_order")
+  /// Origine Outreach : campaign, étape, script, fenêtre, essais
+  source       String    @default("")
+  campaignId   String?   @map("campaign_id")
+  campaignName String    @default("") @map("campaign_name")
+  step         Int?
+  script       String    @default("")
+  windowEnd    DateTime? @map("window_end") @db.Date
+  maxAttempts  Int?      @map("max_attempts")
+  attempts     Int       @default(0)
   addedAt      DateTime  @default(now()) @map("added_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -554,4 +567,194 @@ model DealHistory {
 
   @@index([dealId, at])
   @@map("deal_history")
+}
+
+/* ---------- Outreach (campaigns email + LinkedIn, intégré au CRM) ---------- */
+model OutreachTemplate {
+  id        String   @id @default(cuid())
+  legacyKey String?  @unique @map("legacy_key")
+  name      String
+  purpose   String   @default("")
+  targets   String   @default("")
+  note      String   @default("")
+  anchor    Json?
+  rules     Json     @default("{}")
+  steps     Json     @default("[]")
+  active    Boolean  @default(true)
+  createdBy String   @default("") @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  campaigns OutreachCampaign[]
+
+  @@map("outreach_templates")
+}
+
+model OutreachCampaign {
+  id           String    @id @default(cuid())
+  name         String
+  templateId   String?   @map("template_id")
+  templateName String    @default("") @map("template_name")
+  /// owner | BL | PM | LO
+  sender       String    @default("owner")
+  purpose      String    @default("")
+  targets      String    @default("")
+  anchor       Json?
+  rules        Json      @default("{}")
+  steps        Json      @default("[]")
+  /// draft | scheduled | running | paused | done
+  status       String    @default("draft")
+  startDate    DateTime? @map("start_date") @db.Date
+  criteria     Json?
+  sourceLabel  String    @default("") @map("source_label")
+  dryRun       Boolean   @default(true) @map("dry_run")
+  changeLog    Json      @default("[]") @map("change_log")
+  createdBy    String    @default("") @map("created_by")
+  launchedAt   DateTime? @map("launched_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  template     OutreachTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  prospects    OutreachProspect[]
+
+  @@index([status])
+  @@map("outreach_campaigns")
+}
+
+model OutreachProspect {
+  id            String    @id @default(cuid())
+  campaignId    String    @map("campaign_id")
+  contactId     String    @map("contact_id")
+  /// exécute les tâches manuelles (propriétaire du contact)
+  ownerCode     String    @default("") @map("owner_code")
+  /// compte expéditeur des envois automatiques (BL | PM | LO)
+  senderCode    String    @default("") @map("sender_code")
+  /// index de l'étape courante (0 = première)
+  step          Int       @default(0)
+  /// active | task | paused | replied | stopped | done | removed
+  state         String    @default("active")
+  stopReason    String    @default("") @map("stop_reason")
+  shiftDays     Int       @default(0) @map("shift_days")
+  /// { "<étape>": index de version }
+  versions      Json      @default("{}")
+  /// { "<étape>": "yes" | "no" }
+  branch        Json      @default("{}")
+  baseDate      DateTime  @map("base_date") @db.Date
+  inviteSentAt  DateTime? @map("invite_sent_at")
+  connectedAt   DateTime? @map("connected_at")
+  pausedUntil   DateTime? @map("paused_until")
+  emailBounced  Boolean   @default(false) @map("email_bounced")
+  callConnected Boolean   @default(false) @map("call_connected")
+  addedManually Boolean   @default(false) @map("added_manually")
+  providerChatId   String? @map("provider_chat_id")
+  providerThreadId String? @map("provider_thread_id")
+  importedAt    DateTime  @default(now()) @map("imported_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  campaign      OutreachCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact       Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  overrides     OutreachOverride[]
+  sends         OutreachSend[]
+  tasks         OutreachTask[]
+
+  @@unique([campaignId, contactId])
+  @@index([contactId])
+  @@index([state])
+  @@map("outreach_prospects")
+}
+
+model OutreachOverride {
+  id         String   @id @default(cuid())
+  prospectId String   @map("prospect_id")
+  step       Int
+  subject    String   @default("")
+  body       String   @default("")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  prospect   OutreachProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+
+  @@unique([prospectId, step])
+  @@map("outreach_overrides")
+}
+
+model OutreachSend {
+  id                String    @id @default(cuid())
+  prospectId        String    @map("prospect_id")
+  step              Int
+  /// email | invite | limsg | inmail
+  channel           String
+  senderCode        String    @default("") @map("sender_code")
+  /// queued | locked | sent | failed | skipped | canceled
+  status            String    @default("queued")
+  scheduledAt       DateTime  @map("scheduled_at")
+  lockedAt          DateTime? @map("locked_at")
+  sentAt            DateTime? @map("sent_at")
+  providerMessageId String?   @map("provider_message_id")
+  providerThreadId  String?   @map("provider_thread_id")
+  subject           String    @default("")
+  body              String    @default("")
+  error             String    @default("")
+  dryRun            Boolean   @default(false) @map("dry_run")
+  interactionId     String?   @map("interaction_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  prospect          OutreachProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+
+  @@unique([prospectId, step])
+  @@index([status, scheduledAt])
+  @@index([senderCode, sentAt])
+  @@map("outreach_sends")
+}
+
+model OutreachTask {
+  id         String    @id @default(cuid())
+  prospectId String    @map("prospect_id")
+  step       Int
+  /// voice | reply | custom
+  kind       String
+  ownerCode  String    @default("") @map("owner_code")
+  dueAt      DateTime  @map("due_at")
+  doneAt     DateTime? @map("done_at")
+  skippedAt  DateTime? @map("skipped_at")
+  text       String    @default("")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  prospect   OutreachProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+
+  @@unique([prospectId, step])
+  @@index([ownerCode, doneAt, skippedAt])
+  @@map("outreach_tasks")
+}
+
+model OutreachAccount {
+  id                String    @id @default(cuid())
+  ownerCode         String    @map("owner_code")
+  /// linkedin | email
+  channel           String
+  provider          String    @default("unipile")
+  providerAccountId String    @default("") @map("provider_account_id")
+  label             String    @default("")
+  /// connected | disconnected | pending
+  status            String    @default("pending")
+  rampStart         DateTime? @map("ramp_start") @db.Date
+  lastError         String    @default("") @map("last_error")
+  connectedAt       DateTime? @map("connected_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@unique([ownerCode, channel])
+  @@map("outreach_accounts")
+}
+
+model OutreachInbox {
+  id          String    @id
+  kind        String    @default("")
+  payload     Json
+  receivedAt  DateTime  @default(now()) @map("received_at")
+  processedAt DateTime? @map("processed_at")
+  error       String    @default("")
+
+  @@index([processedAt])
+  @@map("outreach_inbox")
 }

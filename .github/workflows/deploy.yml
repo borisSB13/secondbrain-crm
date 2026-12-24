@@ -85,6 +85,9 @@ jobs:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           FULLENRICH_API_KEY: ${{ secrets.FULLENRICH_API_KEY }}
           GRANOLA_WEBHOOK_SECRET: ${{ secrets.GRANOLA_WEBHOOK_SECRET }}
+          UNIPILE_API_KEY: ${{ secrets.UNIPILE_API_KEY }}
+          UNIPILE_DSN: ${{ secrets.UNIPILE_DSN }}
+          UNIPILE_WEBHOOK_SECRET: ${{ secrets.UNIPILE_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
           echo "Secrets GitHub fournis : AUTH_GOOGLE_ID=$([ -n "$AUTH_GOOGLE_ID" ] && echo oui || echo non) AUTH_GOOGLE_SECRET=$([ -n "$AUTH_GOOGLE_SECRET" ] && echo oui || echo non) NOTION_TOKEN=$([ -n "$NOTION_TOKEN" ] && echo oui || echo non) FULLENRICH_API_KEY=$([ -n "$FULLENRICH_API_KEY" ] && echo oui || echo non) GRANOLA_WEBHOOK_SECRET=$([ -n "$GRANOLA_WEBHOOK_SECRET" ] && echo oui || echo non)"
@@ -105,6 +108,9 @@ jobs:
           S[notionToken]=$(pick notion-token "$NOTION_TOKEN" none)
           S[fullenrichApiKey]=$(pick fullenrich-api-key "$FULLENRICH_API_KEY" none)
           S[granolaWebhookSecret]=$(pick granola-webhook-secret "$GRANOLA_WEBHOOK_SECRET" none)
+          S[unipileApiKey]=$(pick unipile-api-key "$UNIPILE_API_KEY" none)
+          S[unipileDsn]=$(pick unipile-dsn "$UNIPILE_DSN" none)
+          S[unipileWebhookSecret]=$(pick unipile-webhook-secret "$UNIPILE_WEBHOOK_SECRET" none)
           for k in "${!S[@]}"; do [ -n "${S[$k]}" ] && echo "::add-mask::${S[$k]}"; echo "$k=${S[$k]}" >> "$GITHUB_OUTPUT"; done
       - name: Fournisseurs de ressources (enregistrement si nécessaire, puis attente)
         run: |
@@ -141,6 +147,7 @@ jobs:
                tokenEncryptionKey='${{ steps.secrets.outputs.tokenEncryptionKey }}' authGoogleId='${{ steps.secrets.outputs.authGoogleId }}' \
                authGoogleSecret='${{ steps.secrets.outputs.authGoogleSecret }}' notionToken='${{ steps.secrets.outputs.notionToken }}' \
                fullenrichApiKey='${{ steps.secrets.outputs.fullenrichApiKey }}' granolaWebhookSecret='${{ steps.secrets.outputs.granolaWebhookSecret }}' \
+               unipileApiKey='${{ steps.secrets.outputs.unipileApiKey }}' unipileDsn='${{ steps.secrets.outputs.unipileDsn }}' unipileWebhookSecret='${{ steps.secrets.outputs.unipileWebhookSecret }}' \
             --query properties.outputs -o json)
           echo "postgresServer=$(echo "$OUT" | jq -r .postgresServer.value)" >> "$GITHUB_OUTPUT"
           echo "postgresHost=$(echo "$OUT" | jq -r .postgresHost.value)" >> "$GITHUB_OUTPUT"

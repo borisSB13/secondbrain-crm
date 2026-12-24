@@ -1,0 +1,537 @@
+[
+ {
+  "key": "s1",
+  "name": "Standard Commercial Assistant",
+  "purpose": "Introduce SecondBrain to a new Commercial Excellence, SFE, CRM, Customer Engagement or BU prospect who has just been added to the CRM.",
+  "targets": "VP Sales, Commercial Director, BU Head, Commercial / Sales Excellence, SFE, Sales Ops, CRM, Commercial IT, Omnichannel, Customer Engagement, NBA / AI",
+  "note": "",
+  "anchor": null,
+  "rules": {
+   "reply": {
+    "task": "voice"
+   },
+   "meeting": "stop",
+   "optout": "stop",
+   "ooo": {
+    "on": true,
+    "days": 7
+   },
+   "bounce": "linkedin",
+   "accept": false
+  },
+  "steps": [
+   {
+    "type": "invite",
+    "day": 0,
+    "when": "always",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nI'm the founder of SecondBrain, a fast-growing software company helping pharma field teams improve the customer experience with AI. I'd be glad to connect."
+     }
+    ]
+   },
+   {
+    "type": "branch",
+    "day": 2,
+    "dayTo": 5,
+    "when": "always",
+    "yes": {
+     "kind": "voice",
+     "versions": [
+      {
+       "name": "",
+       "subject": "",
+       "body": "Hi {{FirstName}}, thanks for accepting my invite!\n\nI'm sending a quick audio because it's easier than a long message.\n\nI'm {{Sender}}, founder of SecondBrain. Together with my three co-founders, with whom I previously built and sold a software company, we've created an AI platform for pharma commercial teams. We're already working with Ipsen, Sanofi, Viatris and Recordati, and more.\n\nI'm contacting you because my team hasn't had the opportunity to connect with anyone at {{Company}} yet, so I thought I'd reach out to introduce myself and SecondBrain.\n\nIf you have 20 minutes in the coming weeks, that would be super nice of you. Thanks a lot, and have a great day!"
+      },
+      {
+       "name": "",
+       "subject": "",
+       "body": "Hi {{FirstName}}, thanks for accepting my invite!\n\nI'm reaching out to ask you for a small favor. Don't worry, I'm not here to sell you anything.\n\nFor context: I founded an AI software company focused on commercial teams in the pharma and medtech industries. I enjoy exchanging every week with {{Commercial / Tender / Pharma Leaders}} to better understand their challenges, get their perspective on market trends, and gather feedback on what we're building. And that's why I am contacting you...\n\nWould you be open to a quick 20-minute chat sometime in the coming weeks? I'd really appreciate it!\n\nThanks a lot, and have a great day!"
+      }
+     ]
+    },
+    "no": {
+     "after": 3,
+     "kind": "inmail",
+     "versions": [
+      {
+       "name": "",
+       "subject": "Founder of SecondBrain",
+       "body": "Hi {{FirstName}},\n\nApologies for reaching out directly. I'm the founder of SecondBrain, an AI platform for Commercial Excellence in Pharma. We co-built our solution initially with Ipsen and Sanofi. It's now live in 35+ markets. Every week, I like to discuss with Pharma Leaders to get their insights / perspective on what we are building. And sometimes even get advice to improve our solution.\n\nWould you be open to a brief chat? Nothing to sell, I'd simply value your feedback.\n\n{{Sender}}"
+      }
+     ]
+    }
+   },
+   {
+    "type": "email",
+    "day": 5,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Founder of SecondBrain / {{Company}}",
+      "body": "Hi {{FirstName}},\n\nI'm the founder of SecondBrain, an AI-powered software dedicated to the Life Science industry. I tried reaching you on LinkedIn since we've got a few mutual connections, but figured I'd try here too.\n\nI'd love to hear where you're at with AI for your field force, and show you what we're doing with our customers.\n\nQuick context:\n- Our AI agents are already live at Ipsen, Sanofi, Viatris, Recordati, Alexion and a few others, across 35+ markets.\n- Before this, my three co-founders and I built a software company and sold it to Bridgepoint for €650M.\n\nWould you be open to a brief introductory call?"
+     }
+    ]
+   },
+   {
+    "type": "task",
+    "task": "call",
+    "attempts": 3,
+    "day": 7,
+    "dayTo": 19,
+    "when": "always",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Goal: book a 20-minute intro call (not to pitch the whole product on the phone)."
+     }
+    ],
+    "note": "Up to 3 attempts, on different days and at different times."
+   },
+   {
+    "type": "email",
+    "day": 19,
+    "when": "nocall",
+    "reply": true,
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nI'm sure your 2027 roadmap is already pretty packed.\n\nStill, as one of the fastest-growing Veeva AI partners, I'd be keen to get on your radar for future opportunities.\n\nWould you have 15–20 minutes over the next couple of weeks?\n\n{{Sender}}"
+     }
+    ],
+    "note": "Sent automatically if no cold call connected within 2 weeks of Email 1."
+   },
+   {
+    "type": "email",
+    "day": 30,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "SecondBrain 5 AI Agents",
+      "body": "Hi {{FirstName}},\n\nJust to give you a bit more context about what we're building at [SecondBrain](https://usesecondbrain.io/).\n\n2026 has been a great year for us. We've helped pharma companies improve field execution by an average of 10%, with 76% of call reports now completed on the same day as the visit and 52% capturing valuable field insights to better understand customer needs and experiences.\n\nToday, we have 5 AI Agents deployed across 35+ markets, supporting commercial teams in their day-to-day activities.\n\nDoes this spark your curiosity?\n\n{{Sender}}"
+     }
+    ],
+    "note": "New angle: a concrete customer outcome rather than another \"checking in\". Swap the use case to match the persona (CRM / IT → Veeva integration; BU / Sales → coverage; Omnichannel → NBA across channels)."
+   },
+   {
+    "type": "limsg",
+    "day": 40,
+    "when": "always",
+    "versions": [
+     {
+      "name": "Breakup",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nLast message from me, I promise.\n\nIf AI for the field force becomes a topic at {{Company}} in 2027, I'd be happy to chat.\nAnd if someone else owns the topic, a name would help a lot. Thank you!\n\nHave a great day,\n\n{{Sender}}"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "s2",
+  "name": "Veeva Summit (November 2026 attendees)",
+  "purpose": "Re-engage the Veeva Summit attendees you didn't meet, building on what already works in your Gmail outreach. Uses the 21 January 2027 webinar as a natural second reason to reach out.",
+  "targets": "Veeva Summit attendees not met at the event",
+  "note": "For contacts not yet emailed, start Email 1 on Monday 5 January 2027 with \"at the Veeva Summit in November\". Contacts already in your December threads can go straight to Step 4.",
+  "anchor": null,
+  "rules": {
+   "reply": {
+    "task": "voice"
+   },
+   "meeting": "stop",
+   "optout": "stop",
+   "ooo": {
+    "on": true,
+    "days": 7
+   },
+   "bounce": "linkedin",
+   "accept": false
+  },
+  "steps": [
+   {
+    "type": "invite",
+    "day": 0,
+    "when": "notconnected",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hello {{FirstName}},\n\nWe didn't get the chance to meet at the Veeva Summit in November. I'm one of the co-founders of SecondBrain, a Veeva AI Partner built on top of Vault to boost field force productivity. I'd love to join your network."
+     }
+    ]
+   },
+   {
+    "type": "email",
+    "day": 2,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Veeva Summit - Founder of SecondBrain",
+      "body": "Hi {{FirstName}},\n\nI attended the Veeva Summit in November and was hoping to connect with you.\n\nFor context: I'm the founder of [SecondBrain](https://usesecondbrain.io/veeva-ai-partner/), an AI platform for commercial excellence teams in Pharma.\n- We work with Ipsen, Sanofi, Viatris, Recordati, Alexion and more. Live today across 35+ markets.\n- My three co-founders and I previously built and sold another software company to Bridgepoint for 650M€.\n\nI'd love to understand your current status on AI for the field force, how it fits with your Vault setup / roll-out, and explain what we do.\n\nWould you have some time in the coming weeks?"
+     }
+    ],
+    "note": "Personalisation line, pick one: mutual connections (\"including {{Name}} from {{Company}}\"); a named contact (\"I was in touch with {{Name}} during their time at {{OldCompany}}\"); a gap (\"we haven't had the opportunity to connect with anyone at {{Company}} yet\"); or context (\"I understood you oversee the Vault programme within {{Name}}'s team\")."
+   },
+   {
+    "type": "branch",
+    "day": 4,
+    "dayTo": 6,
+    "when": "always",
+    "yes": {
+     "kind": "voice",
+     "versions": [
+      {
+       "name": "",
+       "subject": "",
+       "body": "Hi {{FirstName}}, thanks for accepting my invite!\n\nWe didn't get the chance to meet at the Veeva Summit, so I wanted to put a voice to the email I sent you.\n\nI'm {{Sender}}, founder of SecondBrain. We're a Veeva AI Partner, live with Ipsen, Sanofi and Recordati, helping field force. I'd love to hear how you're thinking about AI for the field force after the Summit. If you have 20 minutes in the next couple of weeks, that would be great. Thanks, and have a good day!"
+      }
+     ]
+    },
+    "no": {
+     "after": 0,
+     "kind": "call",
+     "versions": [
+      {
+       "name": "",
+       "subject": "",
+       "body": "Goal: book a 20-minute intro call (not to pitch the whole product on the phone)."
+      }
+     ]
+    }
+   },
+   {
+    "type": "email",
+    "day": 9,
+    "when": "always",
+    "reply": true,
+    "versions": [
+     {
+      "name": "A · Vault migration underway",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nI know you're in the middle of your Vault migration, and I'm sure your 2027 roadmap is already pretty packed.\n\nThat said, I still think it would be worth introducing SecondBrain and getting on your radar for future discussions.\n\nWould you have 15–20 minutes in January or February?\n\n{{Sender}}"
+     },
+     {
+      "name": "B · No specific context",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nI'm reaching out again as we haven't had the opportunity to connect with anyone at {{Company}} yet, despite being one of the fastest-growing Veeva certified AI solutions.\n\nWould you have 15–20 minutes over the next couple of weeks for a brief introduction?\n\nThis is just an opportunity to get on your radar for future opportunities.\n\n{{Sender}}"
+     }
+    ],
+    "note": "Personalise with any fresh context: Vault migration status (heard from Veeva), a new role, a mention by Veeva / Viseven / another partner, or a sister affiliate already discussing with you."
+   },
+   {
+    "type": "email",
+    "day": 16,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": ""
+     }
+    ],
+    "note": "Webinar invitation (21 January 2027). No text in the source document yet."
+   },
+   {
+    "type": "limsg",
+    "day": 28,
+    "when": "always",
+    "versions": [
+     {
+      "name": "Breakup",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nLast message from me, I promise. If AI for the field force comes up at {{Company}} this year, I'd be happy to chat. And if someone else owns the topic, a name would help a lot.\n\nAll the best for 2027,\n\n{{Sender}}"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "s3",
+  "name": "Standard Tender",
+  "purpose": "Introduce SecondBrain Tender Agents to a new tender prospect added to the CRM. AI agents that answer tender book questions using past tenders, SharePoint and ERP data, match requirements to the product catalogue, and deliver the answer in the client's format. Co-designed with Sanofi.",
+  "targets": "Tender Manager, Head of Tenders, Tender Excellence / Operations, Key Account / Market Access with tender responsibility, Hospital Business Unit, Commercial Operations",
+  "note": "",
+  "anchor": null,
+  "rules": {
+   "reply": {
+    "task": "voice"
+   },
+   "meeting": "stop",
+   "optout": "stop",
+   "ooo": {
+    "on": true,
+    "days": 7
+   },
+   "bounce": "linkedin",
+   "accept": false
+  },
+  "steps": [
+   {
+    "type": "invite",
+    "day": 0,
+    "when": "always",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nI'm the founder of SecondBrain. We've built an AI Tender Assistant for pharma and medtech tender teams, initially developed for Sanofi to handle its 20,000 tenders worldwide. I'd be glad to connect!"
+     }
+    ]
+   },
+   {
+    "type": "branch",
+    "day": 2,
+    "dayTo": 5,
+    "when": "always",
+    "yes": {
+     "kind": "voice",
+     "versions": [
+      {
+       "name": "",
+       "subject": "",
+       "body": "Hi {{FirstName}}, thanks for accepting my invitation!\n\nI'm sending a quick audio as it's easier to explain why I reached out. And no worries, I'm not trying to sell you anything.\n\nI'm {{Sender}}, co-founder of SecondBrain. We built an AI Tender Assistant for pharma and medtech, initially with Sanofi. It reads the tender book, matches each requirement to your product catalogue, and drafts the answers in your format, using your past tenders and internal data.\n\nI'd love your perspective as a tender expert: where you lose the most time today, and whether this could help.\n\nIf you have 20 minutes in the coming weeks, that would be really helpful. Thanks a lot!"
+      }
+     ]
+    },
+    "no": {
+     "after": 3,
+     "kind": "inmail",
+     "versions": [
+      {
+       "name": "",
+       "subject": "AI Tender Assistant",
+       "body": "Hi {{FirstName}},\n\nApologies for reaching out directly. With my co-founders, I've built an AI Tender Assistant for pharma / medtech, co-designed initially with Sanofi.\n\nIt helps Tender Managers complete complex tender books faster and more accurately.\n\nWould you be open to a brief chat? Nothing to sell, I'd simply value your feedback.\n\n{{Sender}}"
+      }
+     ]
+    }
+   },
+   {
+    "type": "email",
+    "day": 5,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Founder of SecondBrain / AI Tender Assistant",
+      "body": "Hi {{FirstName}},\n\nFor context: I'm the founder of SecondBrain. We built an AI Tender Assistant for pharma / medtech, co-designed with Sanofi.\n- It analyses the tender book and matches each requirement to your product catalogue.\n- It drafts the answers from your past tenders, SharePoint and ERP data. In whatever format required.\n\nI'd love to understand how your team handles tenders today, and get your feedback on our technology. Even more if you're using alternative solution.\n\nWould you be open to a brief introductory call?"
+     }
+    ]
+   },
+   {
+    "type": "task",
+    "task": "call",
+    "attempts": 3,
+    "day": 7,
+    "dayTo": 19,
+    "when": "always",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Goal: book a 20-minute intro call (not to pitch the whole product on the phone)."
+     }
+    ],
+    "note": "Up to 3 attempts."
+   },
+   {
+    "type": "email",
+    "day": 19,
+    "when": "nocall",
+    "reply": true,
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nJust following up with one quick question.\n\nI'm guessing you're already using Microsoft Copilot to help with your tender responses. But what if I told you we could multiply its impact by 5x?\n\nHappy to show you how we handle it in 15-20 minutes.\n\n{{Sender}}"
+     }
+    ],
+    "note": "Sent automatically if no cold call connected within 2 weeks of Email 1."
+   },
+   {
+    "type": "email",
+    "day": 30,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "A test on one of your past tenders?",
+      "body": "Hi {{FirstName}},\n\nA simple proposal.\n\nSend us one past tender book. We'll run it through SecondBrain and show you the result.\n\n30 minutes of your time. You'll know right away if it's worth going further.\n\nWhat do you think?\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "limsg",
+    "day": 40,
+    "when": "always",
+    "versions": [
+     {
+      "name": "Breakup",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nLast message from me, I promise. If tenders excellence becomes a priority at {{Company}} this year, I'd be happy to show you what we built with Sanofi.\n\nAnd if someone else owns the topic, a name would help a lot.\n\nHave a great day,\n\n{{Sender}}"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "s4",
+  "name": "Webinar — SecondBrain Agents for Veeva Vault",
+  "purpose": "Two goals: registrations before the event, then meetings after it (attendees and no-shows). \"Discover SecondBrain Agents for Veeva Vault\", Thursday 21 January 2027, 1:00 to 1:45 PM CET, Microsoft Teams, public registration.",
+  "targets": "All CRM contacts in the target profiles (Commercial Excellence, CRM, SFE, Omnichannel, BU, Tender), Veeva Summit attendees, and warm contacts who went cold",
+  "note": "Before launch, fill in: {{Registration link}}, {{Client name / speaker}}, {{Replay link}}, {{Booking link}}, {{Teams link}}. Avoid sending in the 22 Dec to 2 Jan window: open rates drop sharply.",
+  "anchor": {
+   "date": "2027-01-21",
+   "label": "Webinar"
+  },
+  "rules": {
+   "reply": {
+    "task": "reply"
+   },
+   "meeting": "stop",
+   "optout": "stop",
+   "ooo": {
+    "on": true,
+    "days": 7
+   },
+   "bounce": "linkedin",
+   "accept": false
+  },
+  "steps": [
+   {
+    "type": "email",
+    "day": -15,
+    "when": "always",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "You're invited: SecondBrain Agents for Veeva Vault (21 Jan)",
+      "body": "Hi {{FirstName}},\n\nI'm the founder of SecondBrain, an AI platform for Commercial Excellence in Life Sciences. I'm reaching out to a select group of industry leaders today.\n\nAs an official Veeva AI Partner (one of the very few European vendors in this category), we've built AI agents that work natively with Veeva Vault.\n\nI'm hosting a session on Thursday 21 January at 1 PM CET (45 min) to show them live.\n\nOne of our clients will also join to share how they use the SecondBrain.\n\nIf you'd like to join, you can register here: {{Registration link}}\n\nHope to see you there!"
+     }
+    ]
+   },
+   {
+    "type": "limsg",
+    "day": -13,
+    "when": "notregistered",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}}, Happy New Year! Quick one: on Thursday 21 Jan (1 PM CET, 45 min) I'm hosting a webinar on how AI will shift Pharma GTM Models, introducing SecondBrain AI agents for Veeva Vault customers.\nWould you like to join? Registration: {{Registration link}}\nAny person in your team who might be interested?"
+     }
+    ],
+    "note": "Connected contacts not yet registered. Can also be sent as a voice note."
+   },
+   {
+    "type": "email",
+    "day": -8,
+    "when": "notregistered",
+    "reply": true,
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Hi {{FirstName}},\n\nQuick follow-up. Here's the agenda for next Thursday (1 PM CET):\n- Live demo: field force AI agents in Vault\n- Client testimony\n- Open Q&A\n\nRegister here: {{Registration link}}.\nCan't make it? Register anyway, I'll send you the replay.\n\n{{Sender}}"
+     }
+    ],
+    "note": "Agenda + client speaker."
+   },
+   {
+    "type": "email",
+    "day": -2,
+    "when": "notregistered",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Thursday 1 PM: last seats",
+      "body": "Hi {{FirstName}},\n\nLast reminder: our webinar is this Thursday at 1 PM CET. 45 minutes.\n\nRegister here: {{Registration link}}\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "email",
+    "day": -1,
+    "when": "registered",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Tomorrow 1 PM CET: SecondBrain Agents for Veeva Vault",
+      "body": "Hi {{FirstName}},\n\nThanks for registering! See you tomorrow at 1 PM CET.\n\nJoin link: {{Teams link}}\n\nAny question you'd like us to cover? Just reply to this email.\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "email",
+    "day": 0,
+    "at": "12:00",
+    "when": "registered",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Starting in 1 hour",
+      "body": "Hi {{FirstName}}, we're live in one hour (1:00 PM CET). Join here: {{Teams link}}. See you shortly!\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "email",
+    "day": 1,
+    "when": "attended",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Thanks for joining + replay",
+      "body": "Hi {{FirstName}},\n\nThanks a lot for joining yesterday! Here is the replay: {{Replay link}}\n\nWould you like to see how this could apply to {{Company}}? Happy to set up a 30-minute call.\n\nPick a slot here: {{Booking link}}, or just reply with a time that works.\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "email",
+    "day": 1,
+    "when": "noshow",
+    "reply": false,
+    "versions": [
+     {
+      "name": "",
+      "subject": "Sorry we missed you: here's the replay",
+      "body": "Hi {{FirstName}},\n\nSorry we missed you yesterday. Here is the replay: {{Replay link}}\n\nPrefer a short 1:1 version? Happy to do a 20-minute walkthrough. Just reply with a time that works.\n\n{{Sender}}"
+     }
+    ]
+   },
+   {
+    "type": "task",
+    "task": "call",
+    "attempts": 1,
+    "day": 5,
+    "dayTo": 10,
+    "when": "nomeeting",
+    "versions": [
+     {
+      "name": "",
+      "subject": "",
+      "body": "Call opener:\nHi {{FirstName}}, {{Sender}} from SecondBrain. You registered for our webinar on AI agents for Veeva Vault last week, thanks again. I'm calling to see what you thought, and whether one of the use cases is relevant for {{Company}}. Do you have two minutes?\n\nThen continue with the discovery questions and close from the Sequence 1 (or Sequence 3 for tender profiles) cold call script."
+     }
+    ],
+    "note": "Attendees and no-shows who haven't booked a meeting. Cold call or LinkedIn follow-up."
+   }
+  ]
+ }
+]

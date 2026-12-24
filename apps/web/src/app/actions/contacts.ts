@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { touchIndex } from "@/lib/indexCache";
+import { stopCampaignsForContact } from "@/lib/outreach/engine";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -113,6 +114,7 @@ export async function flagBad(id: string, kind: "phone" | "email", value: string
 export async function deleteContact(id: string): Promise<ActionResult> {
   const me = await getMe(); touchIndex();
   const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
+  await stopCampaignsForContact(id, "contact supprimé").catch(() => {});
   await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
   revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`);
   redirect(`/comptes/${c.accountId}`);
@@ -142,6 +144,7 @@ export async function setContactField(id: string, field: SheetField, value: stri
       await audit(tx, { userCode: me, entity: "contact", entityId: id, action: "update", before: { [field]: before[field] }, after: { [field]: v } });
     });
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Erreur" }; }
+  if (field === "status" && ["RDV confirmé", "Ok pour RDV"].includes(v)) await stopCampaignsForContact(id, "RDV pris").catch(() => {}); // Outreach
   revalidatePath("/contacts"); revalidatePath(`/contacts/${id}`); if (accountId) revalidatePath(`/comptes/${accountId}`);
   return { ok: true, id };
 }
@@ -157,6 +160,7 @@ export async function setStatusMany(contactIds: string[], status: string): Promi
     for (const c of rows) {
       await tx.contact.update({ where: { id: c.id }, data: { status: st, version: { increment: 1 } } });
       await audit(tx, { userCode: me, entity: "contact", entityId: c.id, action: "update", before: { status: c.status }, after: { status: st } });
+      if (["RDV confirmé", "Ok pour RDV"].includes(st)) await stopCampaignsForContact(c.id, "RDV pris").catch(() => {});
       n++;
     }
   });
@@ -186,6 +190,7 @@ export async function toggleContactEvent(id: string, eventId: string, on: boolea
 export async function deleteContactInline(id: string): Promise<ActionResult> {
   const me = await getMe(); touchIndex();
   const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
+  await stopCampaignsForContact(id, "contact supprimé").catch(() => {});
   await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
   revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`); revalidatePath("/");
   return { ok: true, id: c.accountId };

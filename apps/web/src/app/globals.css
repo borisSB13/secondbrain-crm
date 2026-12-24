@@ -78,8 +78,8 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   .pill-red { @apply bg-[var(--red-soft)] text-[var(--red)]; }
   /* Sélecteur segmenté (Tous / Boris / Paul). */
   .seg { @apply inline-flex gap-0.5 rounded-[9px] border border-[var(--line)] bg-white p-0.5; }
-  .seg button { @apply rounded-[7px] px-4 py-2 text-[14.5px] font-semibold text-[var(--muted)]; }
-  .seg button.on { @apply bg-[var(--navy)] text-white; }
+  .seg button, .seg a { @apply inline-flex items-center rounded-[7px] px-4 py-2 text-[14.5px] font-semibold text-[var(--muted)]; }
+  .seg button.on, .seg a.on { @apply bg-[var(--navy)] text-white; }
   /* Cartes KPI. */
   .kpis { @apply mb-4 grid gap-3.5; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .kpi { @apply rounded-[var(--radius)] bg-white px-[18px] py-[15px] shadow-[var(--shadow)]; }
@@ -658,3 +658,20 @@ button.caret:hover { background: #f4f6f9; color: var(--navy); }
   .kcol { scroll-snap-align: start; }
   .qband { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- Outreach (campaigns) ---------- */
+.otabs { @apply mb-4 flex flex-wrap items-center gap-3; }
+.ostep { @apply mt-2.5 rounded-xl border border-[var(--line)] border-l-4 bg-white px-4 py-3.5; border-left-color: var(--navy); }
+.ostep.bl { border-left-color: #3b7dd8; } .ostep.gr { border-left-color: var(--green); } .ostep.vi { border-left-color: var(--purple); } .ostep.am { border-left-color: var(--amber); }
+.ostep.locked { @apply bg-[#f8fafc] py-2.5; }
+.owait { @apply ml-4 mt-2.5 flex items-center gap-2 border-l-2 border-dashed border-[var(--line)] pl-5 text-[13px] text-[var(--muted)]; }
+.obox { @apply rounded-[10px] border border-[var(--line)] bg-[#f8fafc] p-3; }
+.omsg { @apply text-[13px] leading-relaxed; }
+.ovar { @apply rounded bg-[#fff3d6] px-1 font-semibold text-[#7d5410]; }
+.oprog { @apply h-2 overflow-hidden rounded-full bg-[#eef1f5]; } .oprog i { @apply block h-full bg-[#3b7dd8]; } .oprog i.q { background: var(--amber); }
+.ostepcard { @apply rounded-[10px] border border-[var(--line)] bg-white px-3 py-2.5; } .ostepcard .n { @apply text-[22px] font-bold text-[var(--navy)]; } .ostepcard .bar { @apply mt-2 h-1.5 rounded; }
+.odots i { @apply mr-[3px] inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-[#c9d2de]; } .odots i.d { @apply border-[#3b7dd8] bg-[#3b7dd8]; } .odots i.c { @apply border-[3px] border-[#3b7dd8]; }
+.ocrit { @apply inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-[13px]; } .ocrit.on { @apply border-[var(--navy)] bg-[var(--blue-soft)]; }
+.obadge { @apply inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold; }
+.oblock { @apply rounded-xl border border-[var(--green)] bg-[#f6fcf9] p-3; }
+.cccard.vn { @apply border border-dashed border-[var(--green)]; } .cccard.vn.on { @apply border-solid; }

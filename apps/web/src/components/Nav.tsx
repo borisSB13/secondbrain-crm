@@ -8,7 +8,7 @@ import { NavIcons } from "./NavIcons";
 // [route, libellé, icône, bureau seulement] — Pipeline et Admin sont masqués sur mobile
 const TABS = [
   ["/comptes", "Comptes", "acc", false], ["/contacts", "Contacts", "ct", false], ["/cold-call", "Chasse", "phone", false],
-  ["/events", "Events", "cal", false], ["/pipeline", "Pipeline", "pipe", true], ["/admin", "Admin", "gear", true],
+  ["/events", "Events", "cal", false], ["/pipeline", "Pipeline", "pipe", true], ["/outreach", "Outreach", "rocket", true], ["/admin", "Admin", "gear", true],
 ] as const;
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */

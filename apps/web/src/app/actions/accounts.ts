@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { audit, ConflictError } from "@/lib/audit";
+import { stopCampaignsForAccount } from "@/lib/outreach/engine";
 import { getMe } from "@/lib/me";
 import { norm, regionOf } from "@sbcrm/core";
 import type { ActionResult } from "./contacts";
@@ -95,6 +96,7 @@ export async function setAccountField(id: string, field: InlineField, value: str
     await tx.account.update({ where: { id }, data: { [field]: v, version: { increment: 1 } } });
     await audit(tx, { userCode: me, entity: "account", entityId: id, action: "update", before, after: { [field]: v } });
   });
+  if (field === "status" && typeof v === "string" && /^(3\. Pipe|[45]\. Customer)$/.test(v)) await stopCampaignsForAccount(id, `compte en ${v}`).catch(() => {}); // Outreach
   revalidatePath("/comptes"); revalidatePath(`/comptes/${id}`);
   return { ok: true, id };
 }
