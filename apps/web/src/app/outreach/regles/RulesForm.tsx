@@ -42,7 +42,7 @@ export default function RulesForm({ settings, accounts, unipile, webhookSecret }
             </div>
           )}
           <div className="mt-3 flex gap-2"><button type="button" className="btn-sm" disabled={pending || !unipile} onClick={() => start(async () => { const r = await refreshOutreachAccounts(); flash(r.ok ? `État relu (${r.n} compte${(r.n ?? 0) > 1 ? "s" : ""})` : r.error); router.refresh(); })}>Relire l&apos;état chez Unipile</button></div>
-          <p className="muted mt-2 text-xs">Webhooks Unipile : {webhookSecret ? "secret configuré" : "UNIPILE_WEBHOOK_SECRET absent, les réponses ne remontent pas automatiquement"}. Adresse : /api/webhooks/unipile.</p>
+          <p className="muted mt-2 text-xs">Webhooks Unipile : {webhookSecret ? "secret configuré" : "UNIPILE_WEBHOOK_SECRET absent, les réponses ne remontent pas automatiquement"}. Adresse à déclarer chez Unipile : <code>https://&lt;votre-app&gt;/api/webhooks/unipile?token=&lt;UNIPILE_WEBHOOK_SECRET&gt;</code> (le tableau de bord Unipile ne propose pas d&apos;en-tête personnalisé, le secret passe dans l&apos;adresse).</p>
         </div>
         <div className="obox bg-white">
           <h3 className="text-[15px] font-semibold text-[var(--navy)]">Fenêtre d&apos;envoi</h3>
