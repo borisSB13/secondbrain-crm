@@ -175,7 +175,7 @@ function StatusSelect({ value, list, onChange }: { value: string; list: ValueIte
   const cls = it?.color ?? "s-grey";
   const opts = it ? list : [{ value, label: value, color: "s-grey", isSystem: false }, ...list];
   return (
-    <select className={`ps ${cls}`} value={value} aria-label="Statut" onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(e.target.value)}>
+    <select className={`ps ${cls}`} style={{ width: "auto", minWidth: 112, maxWidth: 160 }} value={value} aria-label="Statut" onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(e.target.value)}>
       {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   );

@@ -6,11 +6,12 @@ import { isKeyPeopleCategory, metInfo, defaultEventId, notionPageKey, type Met, 
 import { todayISO } from "../format";
 
 export type EvPerson = {
-  id: string; fn: string; ln: string; ti: string; jc: string; jcl: string; kp: boolean; co: string; st: string; li: boolean;
-  /** inscrit à l'évènement (ligne contact_events) */ reg: boolean;
-  met: Met | null; fu: Followup | null;
-  /** « déjà rencontré en RDV » */ rdv: { why: string[]; who: string[]; rdvDate: string } | null;
-  /** dans ma liste de cold call */ cl: boolean;
+  // Les drapeaux faux et les valeurs nulles sont omis : la page embarque des milliers de personnes.
+  id: string; fn: string; ln: string; ti: string; jcl: string; kp?: boolean; co: string;
+  /** inscrit à l'évènement (ligne contact_events) */ reg?: boolean;
+  met?: Met | null; fu?: Followup | null;
+  /** « déjà rencontré en RDV » */ rdv?: { why: string[]; who: string[]; rdvDate: string } | null;
+  /** dans ma liste de cold call */ cl?: boolean;
 };
 export type EvOther = { p: EvPerson; a: { id: string; n: string } };
 /** Un RDV loggé avec le compte (pop-up « RDV » de l'écran Events). */
@@ -45,16 +46,17 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
   const accIds = new Set<string>([...ces.map((c) => c.contact.accountId), ...tracking.filter((t) => t.addedManually || (t.data as { add?: boolean } | null)?.add).map((t) => t.accountId)]);
   const [accounts, contacts] = await Promise.all([
     db.account.findMany({ where: { id: { in: [...accIds] }, deletedAt: null }, select: { id: true, name: true, ownerCode: true } }),
-    db.contact.findMany({ where: { accountId: { in: [...accIds] }, deletedAt: null }, select: { id: true, firstName: true, lastName: true, title: true, jobCategory: true, isKeyPeople: true, country: true, status: true, linkedinUrl: true, accountId: true } }),
+    db.contact.findMany({ where: { accountId: { in: [...accIds] }, deletedAt: null }, select: { id: true, firstName: true, lastName: true, title: true, jobCategory: true, country: true, status: true, accountId: true } }),
   ]);
-  const briefs = new Set((await db.aiSummary.findMany({ where: { entity: "account", kind: "event_brief", entityId: { in: [...accIds] } }, select: { entityId: true } })).map((b) => b.entityId));
   const cids = contacts.map((c) => c.id);
   // « déjà rencontré en RDV » : RDV loggués + notes Notion (interactions avec URL Notion et liens de notes)
-  const [ixs, links, rdvRows] = await Promise.all([
+  const [briefRows, ixs, links, rdvRows] = await Promise.all([
+    db.aiSummary.findMany({ where: { entity: "account", kind: "event_brief", entityId: { in: [...accIds] } }, select: { entityId: true } }),
     db.interactionParticipant.findMany({ where: { contactId: { in: cids }, interaction: { deletedAt: null, OR: [{ type: "RDV" }, { notionUrl: { not: "" } }] } }, select: { contactId: true, interaction: { select: { id: true, accountId: true, type: true, date: true, authorCode: true, notionUrl: true } } } }),
     db.notionNoteLink.findMany({ where: { accountId: { in: [...accIds] } }, select: { pageKey: true, contactIds: true } }),
     db.interaction.findMany({ where: { accountId: { in: [...accIds] }, deletedAt: null, type: "RDV" }, orderBy: { date: "desc" }, select: { id: true, accountId: true, date: true, title: true, text: true, authorCode: true, participants: { orderBy: { isPrimary: "desc" }, select: { contact: { select: { id: true, firstName: true, lastName: true, deletedAt: true } } } } } }),
   ]);
+  const briefs = new Set(briefRows.map((b) => b.entityId));
   // Liste des RDV par compte (pop-up « RDV » : date, titre, auteur, participants)
   const rdvsOf = new Map<string, EvRdv[]>();
   for (const r of rdvRows) (rdvsOf.get(r.accountId) ?? rdvsOf.set(r.accountId, []).get(r.accountId)!).push({ id: r.id, date: r.date.toISOString().slice(0, 10), title: (r.title || r.text).trim().slice(0, 120), by: r.authorCode, who: r.participants.filter((p) => !p.contact.deletedAt).map((p) => ({ id: p.contact.id, name: `${p.contact.firstName} ${p.contact.lastName}`.trim() })) });
@@ -72,18 +74,19 @@ export async function eventData(eventId: string, me: string): Promise<EventData 
   const jcLabel = (jc: string) => labelOf(cfg.jc, jc);
   const person = (c: (typeof contacts)[number]): EvPerson => {
     const ce = ceBy.get(c.id); const acc = accById.get(c.accountId);
-    return {
-      id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, jc: c.jobCategory, jcl: jcLabel(c.jobCategory), kp: isKeyPeopleCategory(c.jobCategory, jcLabel), co: c.country, st: c.status, li: /linkedin\.com\/in\//i.test(c.linkedinUrl),
-      reg: !!ce, met: (ce?.met as Met | null) ?? null, fu: (ce?.followup as Followup | null) ?? null,
-      rdv: metInfo({ rdvDates: rdvBy.get(c.id) ?? [], notionNotes: notesBy.get(c.id)?.size ?? 0, status: c.status, accountOwner: acc?.ownerCode ?? "" }), cl: cl.has(c.id),
-    };
+    const p: EvPerson = { id: c.id, fn: c.firstName, ln: c.lastName, ti: c.title, jcl: jcLabel(c.jobCategory), co: c.country };
+    if (isKeyPeopleCategory(c.jobCategory, jcLabel)) p.kp = true;
+    if (ce) { p.reg = true; if (ce.met) p.met = ce.met as Met; if (ce.followup) p.fu = ce.followup as Followup; }
+    const rdv = metInfo({ rdvDates: rdvBy.get(c.id) ?? [], notionNotes: notesBy.get(c.id)?.size ?? 0, status: c.status, accountOwner: acc?.ownerCode ?? "" }); if (rdv) p.rdv = rdv;
+    if (cl.has(c.id)) p.cl = true;
+    return p;
   };
   const byAcc = new Map<string, EvPerson[]>();
   for (const c of contacts) (byAcc.get(c.accountId) ?? byAcc.set(c.accountId, []).get(c.accountId)!).push(person(c));
   const trackBy = new Map(tracking.map((t) => [t.accountId, t]));
   const full = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
   const out: EvAccount[] = accounts.map((a) => {
-    const all = (byAcc.get(a.id) ?? []).sort((x, y) => Number(y.reg) - Number(x.reg) || Number(!!y.met) - Number(!!x.met) || Number(!!y.rdv) - Number(!!x.rdv) || full(`${x.fn} ${x.ln}`, `${y.fn} ${y.ln}`));
+    const all = (byAcc.get(a.id) ?? []).sort((x, y) => Number(!!y.reg) - Number(!!x.reg) || Number(!!y.met) - Number(!!x.met) || Number(!!y.rdv) - Number(!!x.rdv) || full(`${x.fn} ${x.ln}`, `${y.fn} ${y.ln}`));
     const t = trackBy.get(a.id);
     // `others` : seulement les non-inscrits déjà rencontrés ou en RDV (la recherche des autres passe par `searchEventOthers`,
     // sinon la page embarque des milliers de contacts et pèse plusieurs Mo sur mobile)

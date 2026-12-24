@@ -1,7 +1,6 @@
 "use client";
 import CalendarIcon from "@/components/CalendarIcon";
 import { useActionState, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { EventData } from "@/lib/queries/events";
 import type { EventItem } from "@/lib/config";
@@ -10,12 +9,14 @@ import type { ActionResult } from "@/app/actions/contacts";
 import { fmtDate, colorOf } from "@/lib/format";
 import Modal from "@/components/Modal";
 
-const MODES = [["live", "Live"], ["sum", "Résumé"], ["duel", "⚔ Duel"]] as const;
+export type Mode = "live" | "sum" | "duel";
+const MODES: [Mode, string][] = [["live", "Live"], ["sum", "Résumé"], ["duel", "⚔ Duel"]];
 const short = (iso: string) => fmtDate(iso).replace(/\/(\d{2})(\d{2})$/, "/$2");
 
 /** Sélecteur d'évènement (puce), date, modes Live / Résumé / Duel, création d'évènement. */
-export default function EventHeader({ data, events, mode, registrations }: { data: EventData | null; events: EventItem[]; mode: string; registrations: Record<string, number> }) {
+export default function EventHeader({ data, events, mode, onMode, registrations }: { data: EventData | null; events: EventItem[]; mode: Mode; onMode?: (m: Mode) => void; registrations: Record<string, number> }) {
   const router = useRouter(); const [, start] = useTransition();
+  const [switching, startSwitch] = useTransition();
   const [creating, setCreating] = useState(false);
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(async (p, fd) => { const r = await createEvent(p, fd); if (r.ok) { setCreating(false); router.push(`/events?ev=${encodeURIComponent(r.id ?? "")}`); } return r; }, null);
   const ev = data?.event;
@@ -24,7 +25,7 @@ export default function EventHeader({ data, events, mode, registrations }: { dat
     <div className="flex flex-wrap items-center gap-2.5">
       <label className="evpick" title="Changer d'évènement">
         <i style={{ background: colorOf(ev?.color) }} />
-        <select value={ev?.id ?? ""} onChange={(e) => router.push(`/events?ev=${encodeURIComponent(e.target.value)}&mode=${mode}`)} aria-label="Évènement">
+        <select value={ev?.id ?? ""} disabled={switching} aria-busy={switching} onChange={(e) => startSwitch(() => router.push(`/events?ev=${encodeURIComponent(e.target.value)}&mode=${mode}`))} aria-label="Évènement">
           {!ev && <option value="">—</option>}
           {sorted.map((e) => <option key={e.id} value={e.id}>{e.label}{registrations[e.id] ? ` · ${registrations[e.id]} inscrits` : ""}</option>)}
         </select>
@@ -37,7 +38,7 @@ export default function EventHeader({ data, events, mode, registrations }: { dat
         </span>
       )}
       <span className="evmode" role="group" aria-label="Mode">
-        {MODES.map(([v, l]) => <Link key={v} href={`/events?ev=${encodeURIComponent(ev?.id ?? "")}&mode=${v}`} className={mode === v ? "on" : ""} aria-current={mode === v ? "page" : undefined}>{l}</Link>)}
+        {MODES.map(([v, l]) => <button key={v} type="button" className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => onMode?.(v)}>{l}</button>)}
       </span>
       <span className="flex-1" />
       <button type="button" className="btn-sm" onClick={() => setCreating(true)}>+ Évènement</button>
