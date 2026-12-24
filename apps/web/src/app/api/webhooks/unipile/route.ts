@@ -33,8 +33,11 @@ async function handle(kind: string, b: Record<string, unknown>) {
   const db = getDb(); const k = kind.toLowerCase();
   const accountId = str(b.account_id);
   if (k.startsWith("account")) {
+    // account.status.running / account.unlocked → connecté ; account.status.disconnected, errored, degraded, partial, account.locked → déconnecté
     const status = str(b.status ?? (b as { account?: { status?: string } }).account?.status).toUpperCase();
-    if (accountId) await db.outreachAccount.updateMany({ where: { providerAccountId: accountId }, data: { status: /OK|CONNECTED|CREATION_SUCCESS/.test(status) ? "connected" : "disconnected", lastError: /OK|CONNECTED/.test(status) ? "" : `état Unipile : ${status || kind}` } });
+    const up = /\.(running|unlocked|reconnect)$/.test(k) || (!/\.(disconnected|errored|degraded|partial|locked|remove)$/.test(k) && /OK|CONNECTED|CREATION_SUCCESS/.test(status));
+    const id = accountId || str((b as { account?: { id?: string } }).account?.id);
+    if (id) await db.outreachAccount.updateMany({ where: { providerAccountId: id }, data: { status: up ? "connected" : "disconnected", lastError: up ? "" : `état Unipile : ${kind}${status ? " · " + status : ""}` } });
     return;
   }
   if (k.includes("relation") || k === "new_relation") {
