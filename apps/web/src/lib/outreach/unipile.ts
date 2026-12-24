@@ -68,10 +68,16 @@ export async function sendLinkedinMessage(p: { accountId: string; providerId: st
   return { id: r.message_id ?? "", chatId: r.chat_id };
 }
 
-/** Vérification d'une livraison de webhook (signature HMAC-SHA256 du corps brut, en-tête `x-unipile-signature`). */
-export function verifyWebhook(rawBody: string, signature: string | null, secret: string): boolean {
-  if (!secret || !signature) return false;
-  const mac = createHmac("sha256", secret).update(rawBody).digest("hex");
-  const a = Buffer.from(mac), b = Buffer.from(signature.replace(/^sha256=/, "").trim());
-  return a.length === b.length && timingSafeEqual(a, b);
+/**
+ * Vérification d'une livraison de webhook : soit l'en-tête personnalisé `X-Webhook-Secret` configuré chez Unipile
+ * (valeur égale au secret), soit une signature HMAC-SHA256 du corps brut (`x-unipile-signature`), en hex ou base64.
+ */
+export function verifyWebhook(rawBody: string, signature: string | null, secret: string, sharedHeader: string | null = null): boolean {
+  if (!secret) return false;
+  const same = (x: string, y: string) => { const a = Buffer.from(x), b = Buffer.from(y); return a.length === b.length && timingSafeEqual(a, b); };
+  if (sharedHeader && same(sharedHeader.trim(), secret)) return true;
+  if (!signature) return false;
+  const sig = signature.replace(/^sha256=/i, "").trim();
+  const hex = createHmac("sha256", secret).update(rawBody).digest("hex"), b64 = createHmac("sha256", secret).update(rawBody).digest("base64");
+  return same(sig, hex) || same(sig, b64);
 }

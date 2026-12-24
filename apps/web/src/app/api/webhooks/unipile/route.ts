@@ -16,7 +16,8 @@ export async function POST(req: Request) {
   const len = Number(req.headers.get("content-length") ?? 0); if (len > MAX) return new Response("trop gros", { status: 413 });
   const raw = await req.text(); if (raw.length > MAX) return new Response("trop gros", { status: 413 });
   const sig = req.headers.get("x-unipile-signature") ?? req.headers.get("x-signature") ?? req.headers.get("x-webhook-signature");
-  if (!verifyWebhook(raw, sig, secret)) return new Response("signature invalide", { status: 401 });
+  const shared = req.headers.get("x-webhook-secret") ?? req.headers.get("x-secret") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
+  if (!verifyWebhook(raw, sig, secret, shared)) return new Response("signature invalide", { status: 401 });
   let body: Record<string, unknown>; try { body = JSON.parse(raw); } catch { return new Response("JSON invalide", { status: 400 }); }
   const kind = String(body.event ?? body.type ?? body.object ?? "");
   const id = String(body.event_id ?? body.id ?? body.message_id ?? body.tracking_id ?? "") || `${kind}-${Date.now()}`;
