@@ -97,8 +97,9 @@ export async function runImport(file: string, opts: { connectionString?: string;
       accounts: await count(client, "accounts", `deleted_at IS NULL AND ${inIds(importedAccountIds)}`),
       contacts: await count(client, "contacts", `deleted_at IS NULL AND ${inIds(importedContactIds)}`),
       interactions: await count(client, "interactions", `deleted_at IS NULL AND ${inIds(importedInteractionIds)}`),
-      notionLinks: await count(client, "notion_note_links"),
-      granolaMeetings: await count(client, "granola_meetings"),
+      // Liens Notion et réunions Granola : seules les lignes de l'export comptent (l'app en crée elle-même, via Granola)
+      notionLinks: await count(client, "notion_note_links", `${inIds(P.notionNoteLinks.map((r) => r.page_key as string)).replace("id = ANY", "page_key = ANY")} AND ${inIds(importedAccountIds).replace("id = ANY", "account_id = ANY")}`),
+      granolaMeetings: await count(client, "granola_meetings", inIds(P.granolaMeetings.map((r) => r.id as string))),
       // un doc « job » de l'export = une répartition par évènement (N lignes, une par utilisateur)
       eventDocs: (await count(client, "event_photos")) + ((await client.query(`SELECT count(DISTINCT event_id)::int AS n FROM event_assignments`)).rows[0].n as number),
       events: await count(client, "events"),
