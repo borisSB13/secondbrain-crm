@@ -14,12 +14,13 @@ export default function RulesForm({ settings, accounts, unipile, webhookSecret }
   const router = useRouter(); const [pending, start] = useTransition();
   const [s, setS] = useState(settings); const [dirty, setDirty] = useState(false); const [msg, setMsg] = useState("");
   const [edit, setEdit] = useState<{ owner: string; channel: string; providerAccountId: string; label: string } | null>(null);
+  const [link, setLink] = useState<{ label: string; url: string } | null>(null);
   const set = (patch: Partial<OutreachSettings>) => { setS((x) => ({ ...x, ...patch })); setDirty(true); };
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
   const save = () => start(async () => { const r = await saveOutreachSettings(s); flash(r.ok ? "Règles enregistrées" : r.error); if (r.ok) setDirty(false); router.refresh(); });
-  const connect = () => { if (!edit) return; start(async () => { const r = await saveOutreachAccount(edit); if (!r.ok) { flash(r.error); return; } setEdit(null); if (r.link) window.open(r.link, "_blank", "noopener"); flash(r.link ? "Termine la connexion dans l'onglet Unipile, puis « Relire l'état »" : "Compte enregistré"); router.refresh(); }); };
+  const connect = () => { if (!edit) return; const label = `${ownerName(edit.owner)} · ${edit.channel === "linkedin" ? "LinkedIn" : "Email"}`; start(async () => { const r = await saveOutreachAccount(edit); if (!r.ok) { flash(r.error); return; } setEdit(null); if (r.link) { setLink({ label, url: r.link }); const w = window.open(r.link, "_blank", "noopener"); if (!w) flash("Clique sur « Ouvrir Unipile » ci-dessous (fenêtre bloquée par le navigateur)"); } else flash("Compte enregistré"); router.refresh(); }); };
   const num = (k: keyof OutreachSettings, v: string) => set({ [k]: Number(v) || 0 } as Partial<OutreachSettings>);
-  const st = (a?: AccountRowUI) => (!a ? ["Non connecté", "bg-[#eef1f5] text-[var(--muted)]"] : a.status === "connected" ? ["Connecté", "pill-ok"] : a.status === "pending" ? ["En attente", "pill-warn"] : ["Déconnecté", "pill-red"]);
+  const st = (a?: AccountRowUI) => (!a ? ["Non connecté", "bg-[#eef1f5] text-[var(--muted)]"] : a.status === "connected" ? ["Connecté", "pill-ok"] : a.status === "pending" ? ["En attente · termine chez Unipile puis « Relire l'état »", "pill-warn"] : ["Déconnecté", "pill-red"]);
   return (
     <section className="card">
       <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold text-[var(--navy)]">Règles</h2><span className="muted text-sm">Valables pour toutes les campaigns.</span><span className="flex-1" />{msg && <span className="text-sm text-[var(--green-dark)]">{msg}</span>}<button type="button" className="btn-primary" disabled={pending || !dirty} onClick={save}>Enregistrer</button></div>
@@ -41,6 +42,7 @@ export default function RulesForm({ settings, accounts, unipile, webhookSecret }
               <div className="mt-2 flex gap-2"><button type="button" className="btn-primary" disabled={pending} onClick={connect}>{edit.providerAccountId ? "Enregistrer" : "Ouvrir le lien de connexion"}</button><button type="button" className="btn" onClick={() => setEdit(null)}>Annuler</button></div>
             </div>
           )}
+          {link && <div className="mt-3 rounded-lg border border-[var(--green)] bg-[#f6fcf9] p-3 text-sm"><b>{link.label}</b> : termine la connexion chez Unipile, puis reviens ici et clique « Relire l&apos;état chez Unipile ».<div className="mt-2 flex gap-2"><a className="btn-primary" href={link.url} target="_blank" rel="noopener noreferrer">Ouvrir Unipile</a><button type="button" className="btn" onClick={() => setLink(null)}>Fermer</button></div></div>}
           <div className="mt-3 flex gap-2"><button type="button" className="btn-sm" disabled={pending || !unipile} onClick={() => start(async () => { const r = await refreshOutreachAccounts(); flash(r.ok ? `État relu (${r.n} compte${(r.n ?? 0) > 1 ? "s" : ""})` : r.error); router.refresh(); })}>Relire l&apos;état chez Unipile</button></div>
           <p className="muted mt-2 text-xs">Webhooks Unipile : {webhookSecret ? "secret configuré" : "UNIPILE_WEBHOOK_SECRET absent, les réponses ne remontent pas automatiquement"}. Adresse à déclarer chez Unipile : <code>https://&lt;votre-app&gt;/api/webhooks/unipile?token=&lt;UNIPILE_WEBHOOK_SECRET&gt;</code> (le tableau de bord Unipile ne propose pas d&apos;en-tête personnalisé, le secret passe dans l&apos;adresse).</p>
         </div>

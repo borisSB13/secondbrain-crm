@@ -34,6 +34,13 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 async function handle(kind: string, b: Record<string, unknown>) {
   const db = getDb(); const k = kind.toLowerCase();
   const accountId = str(b.account_id);
+  // notification du lien de connexion hébergé : { status: "CREATION_SUCCESS", account_id, name: "CODE:canal" }
+  const hostedName = str(b.name); const hostedId = str(b.account_id ?? (b as { account?: { id?: string } }).account?.id);
+  if (/^(BL|PM|LO):(linkedin|email)$/.test(hostedName) && hostedId) {
+    const [ownerCode, channel] = hostedName.split(":"); const ok = /CREATION_SUCCESS|RECONNECTED|OK/i.test(str(b.status)) || k === "account.add" || k === "account.reconnect" || !str(b.status);
+    await db.outreachAccount.upsert({ where: { ownerCode_channel: { ownerCode, channel } }, create: { ownerCode, channel, providerAccountId: hostedId, status: ok ? "connected" : "disconnected", connectedAt: ok ? new Date() : null, rampStart: new Date() }, update: { providerAccountId: hostedId, status: ok ? "connected" : "disconnected", connectedAt: ok ? new Date() : undefined, lastError: ok ? "" : `connexion : ${str(b.status) || kind}` } });
+    return;
+  }
   if (k.startsWith("account")) {
     // account.status.running / account.unlocked → connecté ; account.status.disconnected, errored, degraded, partial, account.locked → déconnecté
     const status = str(b.status ?? (b as { account?: { status?: string } }).account?.status).toUpperCase();

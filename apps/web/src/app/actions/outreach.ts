@@ -242,7 +242,8 @@ export async function saveOutreachAccount(input: unknown): Promise<ActionResult 
   let link: string | undefined;
   if (!p.data.providerAccountId && unipile.unipileConfigured()) {
     const origin = process.env.AUTH_URL?.replace(/\/$/, "") || process.env.NEXTAUTH_URL?.replace(/\/$/, "") || "";
-    try { link = await unipile.hostedAuthLink({ providers: p.data.channel === "linkedin" ? ["LINKEDIN"] : ["GOOGLE", "MICROSOFT", "MAIL"], name: `${p.data.owner}:${p.data.channel}`, successUrl: `${origin}/outreach/regles?connecte=1`, failureUrl: `${origin}/outreach/regles?connecte=0`, notifyUrl: origin ? `${origin}/api/webhooks/unipile` : undefined }); } catch (e) { bump(); return { ok: false, error: `Lien de connexion Unipile impossible : ${(e as Error).message}` }; }
+    const tok = process.env.UNIPILE_WEBHOOK_SECRET && process.env.UNIPILE_WEBHOOK_SECRET !== "-" ? `?token=${encodeURIComponent(process.env.UNIPILE_WEBHOOK_SECRET)}` : "";
+    try { link = await unipile.hostedAuthLink({ providers: p.data.channel === "linkedin" ? ["LINKEDIN"] : ["GOOGLE", "MICROSOFT", "MAIL"], name: `${p.data.owner}:${p.data.channel}`, successUrl: `${origin}/outreach/regles?connecte=1`, failureUrl: `${origin}/outreach/regles?connecte=0`, notifyUrl: origin && tok ? `${origin}/api/webhooks/unipile${tok}` : undefined }); } catch (e) { bump(); return { ok: false, error: `Lien de connexion Unipile impossible : ${(e as Error).message}` }; }
   }
   bump(); return { ok: true, link };
 }
@@ -258,7 +259,8 @@ export async function refreshOutreachAccounts(): Promise<ActionResult & { n?: nu
   try {
     const list = await unipile.listAccounts(); const db = getDb(); let n = 0;
     for (const a of await db.outreachAccount.findMany()) {
-      if (!a.providerAccountId) continue;
+      // compte connecté par le lien hébergé : Unipile le nomme « CODE:canal », on récupère son identifiant
+      if (!a.providerAccountId) { const byName = list.find((x) => x.name === `${a.ownerCode}:${a.channel}`); if (!byName) continue; await db.outreachAccount.update({ where: { id: a.id }, data: { providerAccountId: byName.id } }); a.providerAccountId = byName.id; }
       const u = list.find((x) => x.id === a.providerAccountId);
       const ok = !!u && (u.sources ?? []).every((s) => !s.status || s.status === "OK");
       await db.outreachAccount.update({ where: { id: a.id }, data: { status: u ? (ok ? "connected" : "disconnected") : "disconnected", lastError: u ? (ok ? "" : "source en erreur chez Unipile") : "compte absent chez Unipile", label: a.label || u?.name || "" } }); n++;
