@@ -1,8 +1,10 @@
 import "server-only";
 import { getDb } from "@/lib/db";
-import { normalizeOutreachSettings, type OutreachSettings } from "@sbcrm/core";
+import { normalizeOutreachSettings, localParts, type OutreachSettings } from "@sbcrm/core";
 
 export const OUTREACH_SETTINGS_KEY = "outreach";
+/** Date du jour (AAAA-MM-JJ) à l'heure de Paris : les jours des campaigns se comptent sur cette base, pas en UTC. */
+export const todayParis = (now = new Date()): string => localParts(now, "Europe/Paris").ymd;
 
 /** Règles (fenêtre, rythme, plafonds, garde-fous, mode essai), partagées par toutes les campaigns. */
 export async function outreachSettings(): Promise<OutreachSettings> {

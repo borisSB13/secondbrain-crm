@@ -19,10 +19,10 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Nouvelle campaign : template, expéditeur, nom, démarrage ; prospects du CRM par critères (ET) avec aperçu
  * recalculé à chaque changement (nombre, liste, exclus d'office), décochage un par un et ajout à la main.
  */
-export default function NewCampaign({ templates, templateId, events, facets, lists }: { templates: TemplateRow[]; templateId: string; events: EventItem[]; facets: Facets; lists: Lists }) {
+export default function NewCampaign({ templates, templateId, events, facets, lists, today: serverToday }: { templates: TemplateRow[]; templateId: string; events: EventItem[]; facets: Facets; lists: Lists; today: string }) {
   const router = useRouter(); const [pending, start] = useTransition();
   const [tpl, setTpl] = useState(templateId || templates[0]?.id || "");
-  const [sender, setSender] = useState<OutreachSender>("owner"); const [name, setName] = useState(""); const [startDate, setStartDate] = useState(today());
+  const [sender, setSender] = useState<OutreachSender>("owner"); const [name, setName] = useState(""); const [startDate, setStartDate] = useState(serverToday || today());
   const [c, setC] = useState<OutreachCriteria>({ lastContact: "any", months: 6, participation: "all", keyPeople: false });
   const [sel, setSel] = useState<Selection | null>(null); const [loading, setLoading] = useState(true); const [err, setErr] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -53,7 +53,7 @@ export default function NewCampaign({ templates, templateId, events, facets, lis
         <div><label className="label">1. Template de départ</label><select className="input" value={tpl} onChange={(e) => setTpl(e.target.value)} aria-label="Template de départ">{templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>{t?.anchor && <div className="muted mt-1 text-xs">Calé sur {t.anchor.label || "l'évènement"} du {fmtDate(t.anchor.date)} : les jours sont comptés depuis cette date.</div>}</div>
         <div><label className="label">Envoyé depuis</label><select className="input" value={sender} onChange={(e) => setSender(e.target.value as OutreachSender)} aria-label="Envoyé depuis">{(Object.keys(SENDER_LABELS) as OutreachSender[]).map((k) => <option key={k} value={k}>{SENDER_LABELS[k]}</option>)}</select>{sender === "LO" && <div className="muted mt-1 text-xs">Lola n&apos;a pas de LinkedIn : ses étapes LinkedIn partent du compte du propriétaire du contact.</div>}</div>
         <div><label className="label">Nom (facultatif)</label><input className="input" aria-label="Nom (facultatif)" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sinon : template + critères" /></div>
-        <div><label className="label">Démarrage</label><input type="date" className="input" aria-label="Démarrage" value={startDate} min={today()} onChange={(e) => setStartDate(e.target.value)} />{t?.anchor && <div className="muted mt-1 text-xs">Les étapes avant l&apos;évènement déjà passées sont sautées.</div>}</div>
+        <div><label className="label">Démarrage</label><input type="date" className="input" aria-label="Démarrage" value={startDate} min={serverToday || today()} onChange={(e) => setStartDate(e.target.value)} />{t?.anchor && <div className="muted mt-1 text-xs">Les étapes avant l&apos;évènement déjà passées sont sautées.</div>}</div>
       </div>
 
       <div className="mt-4 rounded-xl border border-[var(--green)] p-4">

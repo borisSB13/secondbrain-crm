@@ -13,9 +13,9 @@ test("outreach : template, campaign par ajout manuel en mode essai, envoi simul�
   const rows = await contactsIndex(request);
   // un contact avec email et LinkedIn, hors de toute campaign, dont le compte appartient à Boris
   const pool = rows.filter((r) => r.em && r.li && r.te && r.ao === "BL" && !r.cl.includes("BL") && r.ln.length > 2);
-  const c: IndexContact = pool[Math.floor(Date.now() / 60000) % Math.max(1, pool.length)]!;
-  expect(c).toBeTruthy();
-  const name = `${c.fn} ${c.ln}`; const stamp = Date.now().toString(36);
+  const start = Math.floor(Date.now() / 60000) % Math.max(1, pool.length);
+  let c: IndexContact = pool[start]!; expect(c).toBeTruthy();
+  let name = `${c.fn} ${c.ln}`; const stamp = Date.now().toString(36);
   page.on("dialog", (d) => d.accept());
   await page.goto("/outreach");
   await page.getByLabel("moi =").selectOption("BL");
@@ -49,7 +49,7 @@ test("outreach : template, campaign par ajout manuel en mode essai, envoi simul�
   await step1.getByRole("textbox").last().fill("Hi {{FirstName}},\n\nQuick note from {{Sender}}.");
   await page.getByRole("button", { name: "+ Ajouter une étape" }).click();
   const step2 = page.locator(".ostep").nth(1);
-  await step2.getByLabel("Type d'étape").selectOption("task"); await step2.getByLabel("Tâche").selectOption("call");
+  await step2.getByLabel("Type d'étape").selectOption("call");
   await step2.getByLabel("Jour", { exact: true }).fill("0"); await step2.getByLabel("Jour de fin").fill("5");
   await step2.getByRole("textbox").last().fill("Goal: book a 20-minute intro call with {{FirstName}}.");
   await page.getByRole("button", { name: "+ Ajouter une étape" }).click();
@@ -65,8 +65,13 @@ test("outreach : template, campaign par ajout manuel en mode essai, envoi simul�
   await page.goto("/outreach/campaigns/new");
   await page.getByLabel("Template de départ").selectOption({ label: `E2E outreach ${stamp}` });
   await page.getByLabel("Nom (facultatif)").fill(`Campaign E2E ${stamp}`);
-  await page.getByLabel("Ajouter un contact à la main").fill(c.ln);
-  await page.getByRole("option", { name: new RegExp(c.ln) }).first().click();
+  // un contact peut être exclu d'office (déjà en campaign, contacté récemment…) : on en essaie plusieurs
+  for (let k = 0; k < 6; k++) {
+    c = pool[(start + k) % pool.length]; name = `${c.fn} ${c.ln}`;
+    await page.getByLabel("Ajouter un contact à la main").fill(c.ln);
+    await page.getByRole("option", { name: new RegExp(c.ln) }).first().click();
+    const ok = await expect(page.getByText("1 retenu")).toBeVisible({ timeout: 6000 }).then(() => true, () => false); if (ok) break;
+  }
   await expect(page.getByText("1 retenu")).toBeVisible();
   await expect(page.getByText("ajouté à la main")).toBeVisible();
   await page.getByRole("button", { name: /Créer la campaign avec 1 prospect/ }).click();

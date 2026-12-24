@@ -8,7 +8,8 @@ import { getMe } from "@/lib/me";
 import { touchIndex } from "@/lib/indexCache";
 import { sanitizeSteps, sanitizeRules, criteriaLabel, normalizeOutreachSettings, stepLabel, type OutreachCriteria, type OutreachSettings, type OutreachAnchor, type OutreachStep } from "@sbcrm/core";
 import { selectProspects, type Selection } from "@/lib/outreach/select";
-import { outreachSettings, writeOutreachSettings } from "@/lib/outreach/settings";
+import { outreachSettings, writeOutreachSettings, todayParis } from "@/lib/outreach/settings";
+import { after } from "next/server";
 import { outreachTick, stopProspect, stopCampaignsForContact, onReply, type TickResult } from "@/lib/outreach/engine";
 import * as unipile from "@/lib/outreach/unipile";
 import type { ActionResult } from "./contacts";
@@ -116,15 +117,19 @@ export async function saveCampaign(input: unknown): Promise<ActionResult> {
   bump(c.id); return { ok: true, id: c.id };
 }
 /** Lance une campaign (programmée si la date est à venir, sinon en cours tout de suite). */
-export async function launchCampaign(id: string): Promise<ActionResult> {
-  const me = await getMe(); const db = getDb(); const c = await db.outreachCampaign.findUnique({ where: { id }, include: { _count: { select: { prospects: true } } } }); if (!c) return { ok: false, error: "Campaign introuvable" };
-  if (c.status !== "draft") return { ok: false, error: "Déjà lancée" }; if (!c._count.prospects) return { ok: false, error: "Aucun prospect" };
-  const today = new Date().toISOString().slice(0, 10); const start = c.startDate ? c.startDate.toISOString().slice(0, 10) : today;
-  const status = start > today ? "scheduled" : "running";
-  await db.outreachCampaign.update({ where: { id }, data: { status, launchedAt: status === "running" ? new Date() : null, changeLog: [...((c.changeLog as Log[]) ?? []), logEntry(me, status === "running" ? `Lancée${c.dryRun ? " en mode essai" : ""}` : `Programmée pour le ${start.split("-").reverse().join("/")}${c.dryRun ? " (mode essai)" : ""}`)] as object[] } });
-  await db.auditLog.create({ data: { userCode: me, entity: "outreach_campaign", entityId: id, action: "update", after: { status } } });
-  if (status === "running") await outreachTick().catch(() => {});
-  bump(id); return { ok: true };
+export async function launchCampaign(id: string): Promise<ActionResult & { status?: string }> {
+  try {
+    const me = await getMe(); const db = getDb(); const c = await db.outreachCampaign.findUnique({ where: { id }, include: { _count: { select: { prospects: true } } } }); if (!c) return { ok: false, error: "Campaign introuvable" };
+    if (c.status !== "draft") return { ok: false, error: `Campaign déjà lancée (${c.status})` }; if (!c._count.prospects) return { ok: false, error: "Aucun prospect dans la campaign" };
+    if (!sanitizeSteps(c.steps).length) return { ok: false, error: "La campaign n'a aucune étape" };
+    const today = todayParis(); const start = c.startDate ? c.startDate.toISOString().slice(0, 10) : today;
+    const status = start > today ? "scheduled" : "running";
+    await db.outreachCampaign.update({ where: { id }, data: { status, launchedAt: status === "running" ? new Date() : null, changeLog: [...((c.changeLog as Log[]) ?? []), logEntry(me, status === "running" ? `Lancée${c.dryRun ? " en mode essai" : ""}` : `Programmée pour le ${start.split("-").reverse().join("/")}${c.dryRun ? " (mode essai)" : ""}`)] as object[] } });
+    await db.auditLog.create({ data: { userCode: me, entity: "outreach_campaign", entityId: id, action: "update", after: { status } } });
+    // premier passage du moteur après la réponse (ne bloque pas le clic)
+    if (status === "running") after(() => outreachTick().catch((e) => console.error("[outreach] passage après lancement :", (e as Error).message)));
+    bump(id); return { ok: true, status };
+  } catch (e) { console.error("[outreach] lancement :", e); return { ok: false, error: `Lancement impossible : ${(e as Error).message.slice(0, 200)}` }; }
 }
 export async function setCampaignStatus(id: string, status: "paused" | "running" | "done"): Promise<ActionResult> {
   const me = await getMe(); const db = getDb(); const c = await db.outreachCampaign.findUnique({ where: { id } }); if (!c) return { ok: false, error: "Campaign introuvable" };
@@ -148,7 +153,7 @@ export async function addProspects(campaignId: string, contactIds: string[]): Pr
   if (["done"].includes(c.status)) return { ok: false, error: "Campaign terminée" };
   const sel = await selectProspects({ manualIds: contactIds.slice(0, 500) }, { campaignId });
   const existing = new Set((await db.outreachProspect.findMany({ where: { campaignId }, select: { contactId: true } })).map((p) => p.contactId));
-  const anchor = c.anchor as OutreachAnchor | null; const today = new Date().toISOString().slice(0, 10);
+  const anchor = c.anchor as OutreachAnchor | null; const today = todayParis();
   const base = anchor?.date ?? (c.status === "draft" || c.status === "scheduled" ? (c.startDate ? c.startDate.toISOString().slice(0, 10) : today) : today);
   const rows = sel.rows.filter((r) => !existing.has(r.id));
   if (rows.length) await db.outreachProspect.createMany({ data: rows.map((r) => ({ campaignId, contactId: r.id, ownerCode: r.ao || "BL", senderCode: c.sender === "owner" ? r.ao || "BL" : c.sender, baseDate: new Date(base), addedManually: true })) });

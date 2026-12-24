@@ -2,7 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import type { Prisma } from "@sbcrm/db";
 import { addDays, evalWhen, nextSendSlot, stepDueDate, stepWindowEnd, renderVars, linksToHtml, linksToPlain, stripLinks, dailyCap, tzForCountry, localParts, zonedTime, type OutreachStep, type OutreachRules, type OutreachSettings, type OutreachChannel, type OutreachCriteria } from "@sbcrm/core";
-import { outreachSettings } from "./settings";
+import { outreachSettings, todayParis } from "./settings";
 import * as unipile from "./unipile";
 import { touchIndex } from "@/lib/indexCache";
 
@@ -32,7 +32,7 @@ export async function outreachTick(now = new Date()): Promise<TickResult> {
   const res: TickResult = { started: 0, advanced: 0, scheduled: 0, sent: 0, failed: 0, errors: [] };
   if (running) return res; running = true;
   try {
-    const settings = await outreachSettings(); const today = now.toISOString().slice(0, 10);
+    const settings = await outreachSettings(); const today = todayParis(now);
     // 1. campaigns programmées
     const starting = await db().outreachCampaign.updateMany({ where: { status: "scheduled", startDate: { lte: new Date(today) } }, data: { status: "running", launchedAt: now } });
     res.started = starting.count;
@@ -64,7 +64,7 @@ const baseISO = (p: ProspectRow) => p.baseDate.toISOString().slice(0, 10);
 
 /** Fait avancer un prospect autant que possible ; renvoie vrai s'il a changé d'étape ou d'état. */
 async function advanceProspect(p: ProspectRow, settings: OutreachSettings, now: Date): Promise<boolean> {
-  const steps = asSteps(p.campaign.steps); const today = now.toISOString().slice(0, 10);
+  const steps = asSteps(p.campaign.steps); const today = todayParis(now);
   let changed = false; let step = p.step; let guard = 0; let waitingTask = false;
   // garde-fous relus à chaque passage
   const stop = stopReasonFor(p.contact);
@@ -87,7 +87,7 @@ async function advanceProspect(p: ProspectRow, settings: OutreachSettings, now: 
 
 /** Exécute (ou prépare) une étape ; "next" si elle est terminée, "wait" si un envoi est en file, "task" si une tâche manuelle est en cours. */
 async function runStep(p: ProspectRow, s: OutreachStep, idx: number, settings: OutreachSettings, now: Date): Promise<"next" | "wait" | "task"> {
-  const today = now.toISOString().slice(0, 10);
+  const today = todayParis(now);
   if (s.type === "email" || s.type === "invite" || s.type === "limsg" || s.type === "inmail") {
     if (s.type === "email" && (p.emailBounced || !p.contact.email)) return "next";
     if (s.type === "invite" && (p.connectedAt || !p.contact.linkedinUrl)) return "next";
@@ -153,7 +153,7 @@ async function ensureTask(p: ProspectRow, idx: number, kind: string, text: strin
 }
 /** Étape cold call : ligne dans la liste Chasse du propriétaire, avec origine, script, fenêtre et essais. */
 async function ensureCallEntry(p: ProspectRow, s: OutreachStep, idx: number, now: Date, script?: string): Promise<"next" | "task"> {
-  const today = now.toISOString().slice(0, 10); const owner = p.ownerCode || p.contact.account.ownerCode || "BL";
+  const today = todayParis(now); const owner = p.ownerCode || p.contact.account.ownerCode || "BL";
   const windowEnd = stepWindowEnd(baseISO(p), s, p.shiftDays);
   const ex = await db().callListEntry.findUnique({ where: { contactId_ownerCode: { contactId: p.contactId, ownerCode: owner } } });
   const task = p.tasks.find((x) => x.step === idx);

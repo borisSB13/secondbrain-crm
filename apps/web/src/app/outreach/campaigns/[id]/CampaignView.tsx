@@ -18,14 +18,22 @@ const STEP_COLORS = ["#3b7dd8", "var(--purple)", "var(--green)", "var(--amber)"]
 /** Suivi d'une campaign : avancement par étape, répartition des prospects, liste des prospects, étapes (ajustement / étapes à venir), historique. */
 export default function CampaignView({ campaign: c, me, initialTab, justCreated }: { campaign: CampaignDetail; me: string; initialTab: Tab; justCreated: boolean }) {
   const router = useRouter(); const [pending, start] = useTransition();
-  const [tab, setTab] = useState<Tab>(initialTab); const [msg, setMsg] = useState(justCreated ? `${c.counts.n} prospects du CRM. Ajuste les étapes puis lance la campaign.` : "");
+  const [tab, setTab] = useState<Tab>(initialTab); const [msg, setMsg] = useState(justCreated ? `${c.counts.n} prospects du CRM. Ajuste les étapes puis lance la campaign.` : ""); const [isErr, setIsErr] = useState(false);
   const [steps, setSteps] = useState<OutreachStep[]>(c.steps); const [dirty, setDirty] = useState(false); const [also, setAlso] = useState(false);
   const [filter, setFilter] = useState<"all" | "today" | "replied" | "perso">("all"); const [q, setQ] = useState("");
   const [l, cls] = STATUS_LABEL[c.status] ?? [c.status, ""];
-  const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
-  const act = (fn: () => Promise<{ ok: boolean; error?: string }>, ok?: string) => start(async () => { const r = await fn(); if (!r.ok) { flash(r.error ?? "Erreur"); return; } if (ok) flash(ok); router.refresh(); });
+  const flash = (t: string, err = false) => { setMsg(t); setIsErr(err); setTimeout(() => { setMsg(""); setIsErr(false); }, err ? 8000 : 3000); };
+  const act = (fn: () => Promise<{ ok: boolean; error?: string }>, ok?: string) => start(async () => { const r = await fn(); if (!r.ok) { flash(r.error ?? "Erreur", true); return; } if (ok) flash(ok); router.refresh(); });
   const saveSteps = () => act(() => saveCampaign({ id: c.id, steps, alsoTemplate: also }).then((r) => { if (r.ok) setDirty(false); return r; }), "Étapes enregistrées");
-  const launch = () => { if (dirty) { flash("Enregistre d'abord les étapes"); return; } if (!confirm(`Lancer la campaign « ${c.name} » pour ${c.counts.n} prospects${c.dryRun ? " en mode essai (aucun envoi réel)" : " : les envois partiront réellement"} ?`)) return; act(() => launchCampaign(c.id), "Campaign lancée"); };
+  const launch = () => {
+    if (!confirm(`Lancer la campaign « ${c.name} » pour ${c.counts.n} prospect${c.counts.n > 1 ? "s" : ""}${c.dryRun ? " en mode essai (aucun envoi réel)" : " : les envois partiront réellement"} ?`)) return;
+    act(async () => {
+      if (dirty) { const s = await saveCampaign({ id: c.id, steps, alsoTemplate: also }); if (!s.ok) return s; setDirty(false); } // les étapes modifiées sont enregistrées avec le lancement
+      const r = await launchCampaign(c.id);
+      if (r.ok && r.status === "scheduled") flash(`Campaign programmée pour le ${fmtDate(c.startDate)} : elle démarre ce jour-là (« Lancer maintenant » pour ne pas attendre)`);
+      return r;
+    }, "Campaign lancée");
+  };
   const today = new Date().toISOString().slice(0, 10);
   const prospects = c.prospects.filter((p) => (filter === "all" || (filter === "today" ? p.nextAt.slice(0, 10) <= today && ["active", "task"].includes(p.state) : filter === "replied" ? p.state === "replied" : p.personalized)) && (!q || `${p.fn} ${p.ln} ${p.an}`.toLowerCase().includes(q.toLowerCase())));
   const dist = [...c.stats.map((s) => ({ label: s.label, n: c.prospects.filter((p) => p.step === s.idx && ["active", "task", "paused"].includes(p.state)).length, color: STEP_COLORS[s.idx % STEP_COLORS.length] })), { label: "Ont répondu", n: c.counts.replied, color: "var(--green)" }, { label: "Terminés", n: c.counts.done + c.counts.stopped, color: "#9aa6b8" }];
@@ -44,7 +52,7 @@ export default function CampaignView({ campaign: c, me, initialTab, justCreated 
         <span className="flex-1" />
         <span className="seg">{([["suivi", "Suivi"], ["prospects", `Prospects (${c.counts.n})`], ["etapes", c.status === "draft" ? "Ajuster les étapes" : "Étapes"], ["historique", `Historique (${c.changeLog.length})`]] as [Tab, string][]).map(([v, t]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{t}</button>)}</span>
       </div>
-      {msg && <p className="mt-2 text-sm text-[var(--green-dark)]">{msg}</p>}
+      {msg && <p className={`mt-2 text-sm ${isErr ? "text-[var(--red)]" : "text-[var(--green-dark)]"}`}>{msg}</p>}
 
       {tab === "suivi" && (
         <>

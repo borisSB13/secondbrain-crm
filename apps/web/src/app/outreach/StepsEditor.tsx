@@ -7,7 +7,10 @@ import { STEP_LABELS, WHEN_LABELS, TASK_LABELS, BRANCH_YES_LABELS, BRANCH_NO_LAB
  * « selon la connexion LinkedIn », tâches, consigne interne. « Attendre N jours » entre deux étapes décale toutes
  * les suivantes. Les `locked` premières étapes (déjà enclenchées) sont résumées et verrouillées.
  */
-const TYPES = Object.keys(STEP_LABELS) as OutreachStepType[];
+/** Types proposés dans la liste : la note vocale et le cold call sont des tâches, affichées comme des types à part entière. */
+type UiType = OutreachStepType | "voice" | "call";
+const UI_TYPES: [UiType, string][] = [["invite", STEP_LABELS.invite], ["email", STEP_LABELS.email], ["limsg", STEP_LABELS.limsg], ["inmail", STEP_LABELS.inmail], ["voice", "Note vocale LinkedIn (Chasse › Voice note)"], ["call", "Cold call (liste Chasse)"], ["branch", STEP_LABELS.branch], ["task", "Autre tâche manuelle"]];
+const uiTypeOf = (s: OutreachStep): UiType => (s.type === "task" ? (s.task === "voice" ? "voice" : s.task === "call" ? "call" : "task") : s.type);
 const WHENS = Object.keys(WHEN_LABELS) as OutreachWhen[];
 const emptyV = (): OutreachVersion => ({ name: "", subject: "", body: "" });
 const CLS: Record<OutreachStepType, string> = { invite: "bl", branch: "vi", email: "gr", limsg: "bl", inmail: "bl", task: "am" };
@@ -55,10 +58,12 @@ function Versions({ versions, onChange, subject, max, label }: { versions: Outre
 export default function StepsEditor({ steps, onChange, locked = 0, anchored = false }: { steps: OutreachStep[]; onChange: (s: OutreachStep[]) => void; locked?: number; anchored?: boolean }) {
   const upd = (i: number, patch: Partial<OutreachStep>) => onChange(steps.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const setWait = (i: number, n: number) => { const prevDay = steps[i - 1]?.day ?? 0; const delta = prevDay + n - steps[i].day; onChange(steps.map((s, k) => (k >= i ? { ...s, day: s.day + delta, dayTo: s.dayTo != null ? s.dayTo + delta : s.dayTo } : s))); };
-  const setType = (i: number, type: OutreachStepType) => {
-    const s = steps[i]; const n: OutreachStep = { type, day: s.day, dayTo: type === "task" || type === "branch" ? s.dayTo ?? s.day + 3 : null, when: s.when, note: s.note };
+  const setType = (i: number, ui: UiType) => {
+    const s = steps[i]; const type: OutreachStepType = ui === "voice" || ui === "call" ? "task" : ui;
+    const n: OutreachStep = { type, day: s.day, dayTo: ui === "call" || type === "branch" ? s.dayTo ?? s.day + 3 : null, when: s.when, note: s.note };
     if (type === "branch") { n.yes = { kind: "voice", versions: [emptyV()] }; n.no = { after: 3, kind: "inmail", versions: [emptyV()] }; } else n.versions = s.versions?.length ? s.versions : [emptyV()];
-    if (type === "email") n.reply = false; if (type === "task") { n.task = "voice"; }
+    if (type === "email") n.reply = false;
+    if (type === "task") { n.task = ui === "voice" ? "voice" : ui === "call" ? "call" : "reply"; if (ui === "call") n.attempts = s.attempts ?? 3; }
     onChange(steps.map((x, k) => (k === i ? n : x)));
   };
   const remove = (i: number) => onChange(steps.filter((_, k) => k !== i));
@@ -76,8 +81,9 @@ export default function StepsEditor({ steps, onChange, locked = 0, anchored = fa
               <div className={`ostep ${CLS[s.type]}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <b>Étape {i + 1}</b>
-                  <select className="input w-auto" value={s.type} onChange={(e) => setType(i, e.target.value as OutreachStepType)} aria-label="Type d'étape">{TYPES.map((t) => <option key={t} value={t}>{STEP_LABELS[t]}</option>)}</select>
-                  {s.type === "task" && <select className="input w-auto" value={s.task ?? "voice"} onChange={(e) => upd(i, { task: e.target.value as OutreachTaskKind, attempts: e.target.value === "call" ? s.attempts ?? 3 : undefined })} aria-label="Tâche">{(Object.keys(TASK_LABELS) as OutreachTaskKind[]).map((k) => <option key={k} value={k}>{TASK_LABELS[k]}</option>)}</select>}
+                  <select className="input w-auto" value={uiTypeOf(s)} onChange={(e) => setType(i, e.target.value as UiType)} aria-label="Type d'étape">{UI_TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select>
+                  {s.type === "task" && uiTypeOf(s) === "task" && <select className="input w-auto" value={s.task ?? "reply"} onChange={(e) => upd(i, { task: e.target.value as OutreachTaskKind })} aria-label="Tâche">{(["reply", "custom"] as OutreachTaskKind[]).map((k) => <option key={k} value={k}>{TASK_LABELS[k]}</option>)}</select>}
+                  {uiTypeOf(s) === "voice" && <span className="muted text-xs">le contact arrive dans Chasse › Voice note (après acceptation de l&apos;invitation si une étape Invitation précède)</span>}
                   {s.type === "email" && <label className="toggle"><input type="checkbox" className="accent-[var(--green)]" checked={!!s.reply} onChange={(e) => upd(i, { reply: e.target.checked })} /> réponse dans le fil (sans objet)</label>}
                   <span className="flex-1" />
                   <button type="button" className="btn-sm" onClick={() => remove(i)}>Retirer</button>
