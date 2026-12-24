@@ -52,8 +52,18 @@ async function handle(kind: string, b: Record<string, unknown>) {
   if (k.includes("relation") || k === "new_relation") {
     const providerId = str(b.user_provider_id ?? b.provider_id ?? (b as { user?: { provider_id?: string } }).user?.provider_id); const url = str(b.user_public_identifier ?? b.public_identifier ?? (b as { user?: { public_identifier?: string } }).user?.public_identifier);
     if (!providerId && !url) return;
-    const ps = await db.outreachProspect.findMany({ where: { state: { in: ["active", "task", "paused"] }, inviteSentAt: { not: null }, contact: url ? { linkedinUrl: { contains: url, mode: "insensitive" } } : undefined }, select: { id: true } });
+    const slug = url.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//i, "").replace(/[/?#].*$/, "").trim();
+    const ps = slug ? await db.outreachProspect.findMany({ where: { state: { in: ["active", "task", "paused"] }, inviteSentAt: { not: null }, contact: { linkedinUrl: { contains: slug, mode: "insensitive" } } }, select: { id: true, contactId: true } }) : [];
     for (const p of ps) await onConnected(p.id);
+    // hors campaign : rappel de note vocale dans Chasse › Voice note, pour le propriétaire du compte LinkedIn qui a reçu l'acceptation
+    const acc = accountId ? await db.outreachAccount.findFirst({ where: { providerAccountId: accountId, channel: "linkedin" } }) : null;
+    if (acc && !ps.length) {
+      const name = str(b.user_full_name ?? b.full_name ?? b.name ?? (b as { user?: { name?: string } }).user?.name) || [str(b.user_first_name ?? b.first_name), str(b.user_last_name ?? b.last_name)].filter(Boolean).join(" ");
+      const headline = str(b.user_headline ?? b.headline ?? (b as { user?: { headline?: string } }).user?.headline).slice(0, 200);
+      const linkedinUrl = slug ? `https://www.linkedin.com/in/${slug}` : "";
+      const contact = slug ? await db.contact.findFirst({ where: { linkedinUrl: { contains: slug, mode: "insensitive" }, deletedAt: null }, select: { id: true } }) : null;
+      await db.outreachConnection.upsert({ where: { ownerCode_linkedinUrl: { ownerCode: acc.ownerCode, linkedinUrl: linkedinUrl || `id:${providerId}` } }, create: { ownerCode: acc.ownerCode, providerId, name, headline, linkedinUrl: linkedinUrl || `id:${providerId}`, contactId: contact?.id ?? null }, update: { name: name || undefined, headline: headline || undefined, contactId: contact?.id ?? undefined } });
+    }
     return;
   }
   if (k.includes("message") || k === "message_received") {

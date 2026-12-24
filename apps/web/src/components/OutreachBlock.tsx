@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { ProspectMessages } from "@/lib/outreach/queries";
+import { addProspects, listOpenCampaigns } from "@/app/actions/outreach";
 import { setOverride, resetOverride, shiftProspect, removeProspect, setDoNotContact, markReplied } from "@/app/actions/outreach";
 import { MessageBox } from "@/app/outreach/StepsEditor";
 import { fmtDate, ownerName } from "@/lib/format";
@@ -12,15 +13,29 @@ const STATE: Record<string, [string, string]> = { active: ["En cours", "pill-nav
  * Bloc Outreach du panneau contact : campaign en cours (état, prochaine étape, décalage, retrait, ne plus contacter)
  * et messages de ce prospect : étapes passées figées, étapes à venir modifiables pour lui seul.
  */
+const STATUS_LABEL: Record<string, string> = { draft: "brouillon", scheduled: "programmée", running: "en cours", paused: "en pause" };
+
 export default function OutreachBlock({ contactId, items, doNotContact, me, onChange, flash }: { contactId: string; items: ProspectMessages[]; doNotContact: boolean; me: string; onChange: () => void; flash: (t: string) => void }) {
   const [pending, start] = useTransition(); const [open, setOpen] = useState<string | null>(null); const [shift, setShift] = useState(0);
   const [edit, setEdit] = useState<{ pid: string; idx: number; subject: string; body: string } | null>(null);
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, ok?: string) => start(async () => { const r = await fn(); if (!r.ok) { flash(r.error ?? "Erreur"); return; } if (ok) flash(ok); onChange(); });
   const active = items.filter((p) => ["active", "task", "paused"].includes(p.state)); const past = items.filter((p) => !["active", "task", "paused"].includes(p.state));
+  const [camps, setCamps] = useState<{ id: string; name: string; status: string; n: number }[] | null>(null); const [pick, setPick] = useState("");
+  const openPicker = () => start(async () => { const l = await listOpenCampaigns(); setCamps(l.filter((c) => !active.some((a) => a.campaignId === c.id))); setPick(""); });
+  const addTo = () => { if (!pick) return; act(async () => { const r = await addProspects(pick, [contactId]); if (r.ok && !r.n) return { ok: false, error: r.skipped?.[0] ? `Non ajouté : ${r.skipped[0]}` : "Non ajouté (déjà dans la campaign ou exclu par ses règles)" }; return r; }, "Ajouté à la campaign"); setCamps(null); };
+  const picker = !doNotContact && (camps ? (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <select className="input w-auto" aria-label="Campaign" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choisir une campaign…</option>{camps.map((c) => <option key={c.id} value={c.id}>{c.name} · {STATUS_LABEL[c.status] ?? c.status} · {c.n}</option>)}</select>
+      <button type="button" className="btn-sm border-[var(--green)] bg-[var(--green)] text-white" disabled={pending || !pick} onClick={addTo}>Ajouter</button>
+      <button type="button" className="btn-sm" onClick={() => setCamps(null)}>Annuler</button>
+      {!camps.length && <span className="muted text-xs">Aucune campaign ouverte · <Link className="underline" href="/outreach/campaigns/new">en créer une</Link></span>}
+    </span>
+  ) : <button type="button" className="btn-sm" disabled={pending} onClick={openPicker}>Ajouter à une campaign</button>);
   if (!items.length && !doNotContact) return (
-    <div className="mt-2 flex items-center gap-2 text-xs">
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      {picker}
       <button type="button" className="btn-sm" disabled={pending} onClick={() => { if (confirm("Marquer ce contact « ne plus contacter » ? Il sortira de toute campaign Outreach.")) act(() => setDoNotContact(contactId, true), "Ne plus contacter"); }}>Ne plus contacter</button>
-      <span className="muted">Pas dans une campaign Outreach · ajout depuis une campaign (bouton « Ajouter un contact »)</span>
+      <span className="muted">Pas dans une campaign Outreach</span>
     </div>
   );
   return (
@@ -63,6 +78,7 @@ export default function OutreachBlock({ contactId, items, doNotContact, me, onCh
         </div>
       ); })}
       {past.length > 0 && <details className="text-xs"><summary className="muted cursor-pointer">{past.length} campaign{past.length > 1 ? "s" : ""} passée{past.length > 1 ? "s" : ""}</summary><ul className="mt-1 flex flex-col gap-0.5">{past.map((p) => { const [sl] = STATE[p.state] ?? [p.state]; return <li key={p.prospectId}><Link className="text-[var(--navy)] hover:underline" href={`/outreach/campaigns/${p.campaignId}`}>{p.campaignName}</Link> · {sl}{p.stopReason ? ` · ${p.stopReason}` : ""}</li>; })}</ul></details>}
+      <div className="flex flex-wrap items-center gap-2 text-xs">{picker}</div>
       <span className="hidden">{me}</span>
     </div>
   );

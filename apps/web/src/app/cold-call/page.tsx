@@ -8,7 +8,7 @@ import CallList from "./CallList";
 import CallSession from "./CallSession";
 import HuntList from "./HuntList";
 import VoiceList from "./VoiceList";
-import { manualTasks } from "@/lib/outreach/queries";
+import { manualTasks, connections } from "@/lib/outreach/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function ColdCallPage({ searchParams }: { searchParams: Pro
   const who = sp.liste === "PM" || sp.liste === "BL" ? sp.liste : me;
   const other = who === "BL" ? "PM" : "BL";
   const hunt = sp.vue === "chasse"; const voice = sp.vue === "voice";
-  const [rows, ws, otherCount, h, cfg, vtasks, vdone, vother] = await Promise.all([callList(who), weekStats(who), callList(other).then((l) => l.length), huntList(who), getConfig(), manualTasks(who), manualTasks(who, { done: true, days: 7 }), manualTasks(other).then((l) => l.length)]);
+  const [rows, ws, otherCount, h, cfg, vtasks, vdone, vother, vconn, vconnDone] = await Promise.all([callList(who), weekStats(who), callList(other).then((l) => l.length), huntList(who), getConfig(), manualTasks(who), manualTasks(who, { done: true, days: 7 }), manualTasks(other).then((l) => l.length), connections(who), connections(who, { done: true, days: 7 })]);
   const vlate = vtasks.filter((t) => t.late).length; const fromCamp = rows.filter((r) => r.origin).length;
   const late = rows.filter((r) => r.due === "late" || r.due === "today"), later = rows.filter((r) => r.due === "later"), nodate = rows.filter((r) => r.due === "none");
   const startable = [...late, ...nodate];
@@ -38,8 +38,8 @@ export default async function ColdCallPage({ searchParams }: { searchParams: Pro
         </Link>
         <Link href={q(who, "voice")} className={`cccard vn ${voice ? "on" : ""}`} aria-current={voice}>
           <span className="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></svg></span>
-          <span><h2>Voice note</h2><span className="d">Notes vocales LinkedIn à envoyer (campaigns)</span></span>
-          <span className="n"><b>{vtasks.length}</b><span>{vlate ? `${vlate} en retard` : "à faire"}</span></span>
+          <span><h2>Voice note</h2><span className="d">Notes vocales LinkedIn à envoyer (campaigns et nouvelles connexions)</span></span>
+          <span className="n"><b>{vtasks.length + vconn.length}</b><span>{vlate ? `${vlate} en retard` : vconn.length ? `${vconn.length} hors campaign` : "à faire"}</span></span>
         </Link>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4 sm:gap-3">
@@ -50,7 +50,7 @@ export default async function ColdCallPage({ searchParams }: { searchParams: Pro
         {!voice && <span className="w-full sm:ml-auto sm:w-auto"><CallSession items={startable} enabled={who === me && startable.length > 0} aiOn={aiEnabled()} /></span>}
       </div>
       {voice ? (
-        <VoiceList owner={who} me={me} tasks={vtasks} done={vdone} />
+        <VoiceList owner={who} me={me} tasks={vtasks} done={vdone} conns={vconn} connsDone={vconnDone} />
       ) : hunt ? (
         <section className="card p-0"><HuntList owner={who} accounts={h.accounts} ct={cfg.ct} acc={cfg.acc} /></section>
       ) : (

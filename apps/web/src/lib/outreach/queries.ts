@@ -152,6 +152,25 @@ export async function outreachAccounts(): Promise<AccountRowUI[]> {
   const rows = await getDb().outreachAccount.findMany({ orderBy: [{ ownerCode: "asc" }, { channel: "asc" }] });
   return rows.map((a) => ({ id: a.id, owner: a.ownerCode, channel: a.channel, label: a.label, status: a.status, providerAccountId: a.providerAccountId, rampStart: d(a.rampStart), lastError: a.lastError, connectedAt: dt(a.connectedAt) }));
 }
-/** Compte « tâches manuelles en attente » pour les badges (Chasse › Voice note). */
-export async function voiceNoteCount(owner: string): Promise<number> { return getDb().outreachTask.count({ where: { ownerCode: owner, kind: { in: ["voice", "reply", "custom"] }, doneAt: null, skippedAt: null } }); }
+/** Compte « tâches manuelles en attente » + acceptations hors campaign pour les badges (Chasse › Voice note). */
+export async function voiceNoteCount(owner: string): Promise<number> {
+  const db = getDb();
+  const [a, b] = await Promise.all([db.outreachTask.count({ where: { ownerCode: owner, kind: { in: ["voice", "reply", "custom"] }, doneAt: null, skippedAt: null } }), db.outreachConnection.count({ where: { ownerCode: owner, doneAt: null, dismissedAt: null } })]);
+  return a + b;
+}
+export type ConnectionRowUI = { id: string; owner: string; name: string; headline: string; linkedinUrl: string; contactId: string; fn: string; ln: string; an: string; acceptedAt: string; doneAt: string; late: boolean };
+/** Acceptations d'invitation LinkedIn hors campaign (captées par Unipile) : à faire, ou faites sur `days` jours. */
+export async function connections(owner: string, opts: { done?: boolean; days?: number } = {}): Promise<ConnectionRowUI[]> {
+  const db = getDb(); const since = new Date(Date.now() - (opts.days ?? 7) * 86400000);
+  const rows = await db.outreachConnection.findMany({ where: { ownerCode: owner, dismissedAt: null, ...(opts.done ? { doneAt: { gte: since } } : { doneAt: null }) }, orderBy: { acceptedAt: "desc" } });
+  const ids = rows.map((r) => r.contactId).filter((x): x is string => !!x);
+  const contacts = ids.length ? await db.contact.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, account: { select: { name: true } } } }) : [];
+  const byId = new Map(contacts.map((c) => [c.id, c]));
+  return rows.map((r) => { const c = r.contactId ? byId.get(r.contactId) : undefined; return { id: r.id, owner: r.ownerCode, name: r.name, headline: r.headline, linkedinUrl: r.linkedinUrl.startsWith("http") ? r.linkedinUrl : "", contactId: c?.id ?? "", fn: c?.firstName ?? "", ln: c?.lastName ?? "", an: c?.account.name ?? "", acceptedAt: dt(r.acceptedAt), doneAt: dt(r.doneAt), late: !r.doneAt && Date.now() - r.acceptedAt.getTime() > 3 * 86400000 }; });
+}
+/** Campaigns ouvertes (brouillon, programmée, en cours, en pause) pour « Ajouter à une campaign » depuis une fiche. */
+export async function openCampaigns(): Promise<{ id: string; name: string; status: string; n: number }[]> {
+  const rows = await getDb().outreachCampaign.findMany({ where: { status: { in: ["draft", "scheduled", "running", "paused"] } }, select: { id: true, name: true, status: true, _count: { select: { prospects: true } } }, orderBy: { updatedAt: "desc" } });
+  return rows.map((c) => ({ id: c.id, name: c.name, status: c.status, n: c._count.prospects }));
+}
 export async function activeCampaignCount(): Promise<number> { return getDb().outreachCampaign.count({ where: { status: { in: ["running", "scheduled", "paused"] } } }); }

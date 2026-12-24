@@ -6,6 +6,7 @@ import { Prisma } from "@sbcrm/db";
 import { audit } from "@/lib/audit";
 import { getMe } from "@/lib/me";
 import { touchIndex } from "@/lib/indexCache";
+import { openCampaigns } from "@/lib/outreach/queries";
 import { sanitizeSteps, sanitizeRules, criteriaLabel, normalizeOutreachSettings, stepLabel, type OutreachCriteria, type OutreachSettings, type OutreachAnchor, type OutreachStep } from "@sbcrm/core";
 import { selectProspects, type Selection } from "@/lib/outreach/select";
 import { outreachSettings, writeOutreachSettings, todayParis } from "@/lib/outreach/settings";
@@ -206,6 +207,21 @@ export async function setDoNotContact(contactId: string, on: boolean): Promise<A
   bump(); revalidatePath(`/contacts/${contactId}`); return { ok: true };
 }
 /** Tâche manuelle (note vocale, répondre) faite ou passée : historique sur la fiche, la campaign avance. */
+/** Acceptation LinkedIn hors campaign : « Fait » (note vocale envoyée, historique sur la fiche si le contact est connu) ou « Retirer » (pas un prospect). */
+export async function completeConnection(id: string, result: "done" | "dismiss"): Promise<ActionResult> {
+  const me = await getMe(); const db = getDb(); const r = await db.outreachConnection.findUnique({ where: { id } }); if (!r) return { ok: false, error: "Introuvable" };
+  if (r.doneAt || r.dismissedAt) return { ok: true };
+  const now = new Date();
+  await db.outreachConnection.update({ where: { id }, data: result === "done" ? { doneAt: now } : { dismissedAt: now } });
+  if (result === "done" && r.contactId) {
+    const c = await db.contact.findUnique({ where: { id: r.contactId }, select: { accountId: true } });
+    if (c) { await db.interaction.create({ data: { id: ixId(), accountId: c.accountId, date: new Date(now.toISOString().slice(0, 10)), type: "Voice note", text: "Note vocale LinkedIn envoyée après acceptation de l'invitation", authorCode: me, source: "outreach", participants: { create: [{ contactId: r.contactId, isPrimary: true }] } } }); touchIndex(); }
+  }
+  return { ok: true };
+}
+/** Campaigns ouvertes pour le bouton « Ajouter à une campaign » du panneau contact. */
+export async function listOpenCampaigns(): Promise<{ id: string; name: string; status: string; n: number }[]> { await getMe(); return openCampaigns(); }
+
 export async function completeTask(taskId: string, result: "done" | "skip"): Promise<ActionResult> {
   const me = await getMe(); const db = getDb(); const t = await db.outreachTask.findUnique({ where: { id: taskId }, include: { prospect: { include: { campaign: true, contact: true } } } }); if (!t) return { ok: false, error: "Tâche introuvable" };
   if (t.doneAt || t.skippedAt) return { ok: true };

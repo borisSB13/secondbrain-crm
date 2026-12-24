@@ -727,6 +727,24 @@ model OutreachTask {
   @@map("outreach_tasks")
 }
 
+/// Acceptation d'invitation LinkedIn hors campaign (captée par Unipile) : rappel de note vocale dans Chasse › Voice note.
+model OutreachConnection {
+  id           String    @id @default(cuid())
+  ownerCode    String    @map("owner_code")
+  providerId   String    @default("") @map("provider_id")
+  name         String    @default("")
+  headline     String    @default("")
+  linkedinUrl  String    @default("") @map("linkedin_url")
+  contactId    String?   @map("contact_id")
+  acceptedAt   DateTime  @default(now()) @map("accepted_at")
+  doneAt       DateTime? @map("done_at")
+  dismissedAt  DateTime? @map("dismissed_at")
+
+  @@unique([ownerCode, linkedinUrl])
+  @@index([ownerCode, doneAt, dismissedAt])
+  @@map("outreach_connections")
+}
+
 model OutreachAccount {
   id                String    @id @default(cuid())
   ownerCode         String    @map("owner_code")
