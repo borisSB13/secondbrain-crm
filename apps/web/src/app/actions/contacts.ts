@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { touchIndex } from "@/lib/indexCache";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -46,7 +47,7 @@ async function searchTextFor(c: { firstName: string; lastName: string; email: st
 }
 
 export async function createContact(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const parsed = ContactInput.safeParse(fromForm(fd));
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
   const { events, managerId, ...data } = parsed.data;
@@ -61,7 +62,7 @@ export async function createContact(_prev: ActionResult | null, fd: FormData): P
 }
 
 export async function updateContact(id: string, version: number, _prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const parsed = ContactInput.safeParse(fromForm(fd));
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join(", ") };
   const { events, managerId, ...data } = parsed.data;
@@ -83,7 +84,7 @@ export async function updateContact(id: string, version: number, _prev: ActionRe
 }
 
 export async function toggleKeyPeople(id: string): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   await getDb().$transaction(async (tx) => {
     const c = await tx.contact.findUnique({ where: { id }, select: { isKeyPeople: true, accountId: true } });
     if (!c) throw new Error("Contact introuvable");
@@ -96,7 +97,7 @@ export async function toggleKeyPeople(id: string): Promise<ActionResult> {
 
 /** Signale un numéro ou un email comme faux (ou annule le signalement). */
 export async function flagBad(id: string, kind: "phone" | "email", value: string, flagged: boolean): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   await getDb().$transaction(async (tx) => {
     const c = await tx.contact.findUnique({ where: { id }, select: { badPhones: true, badEmails: true } });
     if (!c) throw new Error("Contact introuvable");
@@ -110,7 +111,7 @@ export async function flagBad(id: string, kind: "phone" | "email", value: string
 }
 
 export async function deleteContact(id: string): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
   await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
   revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`);
@@ -125,7 +126,7 @@ const MAXLEN: Partial<Record<SheetField, number>> = { firstName: 120, lastName: 
 /** Modification d'un champ depuis la liste ou le bandeau contact (recalcule le texte de recherche si besoin). */
 export async function setContactField(id: string, field: SheetField, value: string): Promise<ActionResult> {
   if (!SHEET_FIELDS.includes(field)) return { ok: false, error: "Champ inconnu" };
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const v = field === "notes" ? value.slice(0, 20000) : value.trim().slice(0, MAXLEN[field] ?? 60);
   if (field === "linkedinUrl" && v && !/^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\//i.test(v)) return { ok: false, error: "Lien LinkedIn attendu (linkedin.com/in/…)" };
   if (field === "email" && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { ok: false, error: "Email invalide" };
@@ -147,7 +148,7 @@ export async function setContactField(id: string, field: SheetField, value: stri
 
 /** Changement de statut groupé depuis la liste des contacts. */
 export async function setStatusMany(contactIds: string[], status: string): Promise<ActionResult & { n?: number }> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const ids = [...new Set(contactIds)].slice(0, 500); const st = status.trim().slice(0, 60);
   if (!ids.length || !st) return { ok: false, error: "Sélection ou statut vide" };
   let n = 0;
@@ -165,7 +166,7 @@ export async function setStatusMany(contactIds: string[], status: string): Promi
 
 /** Coche / décoche un événement (salon) pour un contact. */
 export async function toggleContactEvent(id: string, eventId: string, on: boolean): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   try {
     await getDb().$transaction(async (tx) => {
       const c = await tx.contact.findFirst({ where: { id, deletedAt: null }, select: { accountId: true } });
@@ -183,7 +184,7 @@ export async function toggleContactEvent(id: string, eventId: string, on: boolea
 
 /** Suppression logique depuis le bandeau (sans redirection). */
 export async function deleteContactInline(id: string): Promise<ActionResult> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const c = await getDb().contact.update({ where: { id }, data: { deletedAt: new Date() } });
   await getDb().auditLog.create({ data: { userCode: me, entity: "contact", entityId: id, action: "delete", before: { deletedAt: null }, after: { deletedAt: c.deletedAt } } });
   revalidatePath("/contacts"); revalidatePath(`/comptes/${c.accountId}`); revalidatePath("/");
@@ -192,7 +193,7 @@ export async function deleteContactInline(id: string): Promise<ActionResult> {
 
 /** Organigramme : « rapporte à » (manager du même compte, sans cycle) ; null = détacher. */
 export async function setManager(id: string, managerId: string | null): Promise<ActionResult> {
-  const me = await getMe(); const db = getDb();
+  const me = await getMe(); touchIndex(); const db = getDb();
   const c = await db.contact.findFirst({ where: { id, deletedAt: null }, select: { accountId: true, managerId: true, firstName: true, lastName: true } });
   if (!c) return { ok: false, error: "Contact introuvable" };
   if (managerId) {

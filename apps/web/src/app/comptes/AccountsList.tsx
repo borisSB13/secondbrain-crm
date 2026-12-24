@@ -101,7 +101,7 @@ export default function AccountsList({ cfg, nouveau, me = "" }: { cfg: { acc: Va
     { key: "cnt", header: th("cnt", "Contacts"), width: "100px", className: "text-right", cell: (r) => <span className="whitespace-nowrap">{r.nc}{r.rdv ? <span className="pill pill-ok ml-1.5">{r.rdv} RDV</span> : null}</span> },
     { key: "last", header: th("last", "Dernière interaction"), width: "130px", cell: (r) => r.last ? <span className="muted whitespace-nowrap" title={`${fmtDate(r.last)} · ${r.lastSrc}`}>{relDate(r.last)}</span> : null },
     { key: "co", header: th("co", "Région"), width: "minmax(100px,.9fr)", cell: (r) => <span className="whitespace-nowrap">{r.r}{r.co && r.co !== r.r && <span className="muted"> · {r.co}</span>}</span> },
-    { key: "o", header: th("o", "Owner"), width: "110px", cell: (r) => <select className={`os ${r.o ? "" : "none"}`} value={r.o} aria-label="Owner" onClick={stop} onChange={(e) => edit(r, "ownerCode", e.target.value, { o: e.target.value })}>{cfg.users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}<option value="">Non attribué</option></select> },
+    { key: "o", header: th("o", "Owner"), width: "110px", cell: (r) => <select className={`os ${r.o ? "" : "none"}`} style={{ width: "auto", minWidth: 96 }} value={r.o} aria-label="Owner" onClick={stop} onChange={(e) => edit(r, "ownerCode", e.target.value, { o: e.target.value })}>{cfg.users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}<option value="">Non attribué</option></select> },
   ];
 
   return (

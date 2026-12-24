@@ -481,7 +481,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .pill-purple { background: #efe9fb; color: #5b3fb0; }
 
 /* ---------- Finitions globales : transitions douces, focus visible ---------- */
-.btn, .btn-primary, .btn-sm, .btn-danger, .chip, .seg button, .evmode a, .evseg button, .telbtn, .aibtn, .evcheck, .xclose, .oc, .star, .ownbtn, .msbtn, .fpkbtn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease; }
+.btn, .btn-primary, .btn-sm, .btn-danger, .chip, .seg button, .evmode a, .evmode button, .evseg button, .telbtn, .aibtn, .evcheck, .xclose, .oc, .star, .ownbtn, .msbtn, .fpkbtn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease; }
 .btn:active, .btn-primary:active, .btn-sm:active, .chip:active, .aibtn:active, .evcheck:active { transform: translateY(1px); }
 .card { transition: box-shadow .2s ease; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 6px; }
@@ -510,9 +510,9 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .evdate.none { background: #f1f4f8; color: var(--muted); font-weight: 400; }
 .evdate input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .evmode { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 2px; }
-.evmode a { border-radius: 8px; padding: 6px 16px; font-size: 14px; font-weight: 600; color: var(--muted); }
-.evmode a:hover { color: var(--navy); background: #f4f6f9; }
-.evmode a.on { background: var(--navy); color: #fff; }
+.evmode a, .evmode button { border-radius: 8px; background: transparent; border: 0; cursor: pointer; font: inherit; padding: 6px 16px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.evmode a:hover, .evmode button:hover { color: var(--navy); background: #f4f6f9; }
+.evmode a.on, .evmode button.on { background: var(--navy); color: #fff; }
 .evprog { display: grid; gap: 4px; padding-top: 2px; }
 .evprog > div:not(.bar) { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink); }
 .evprog > div:not(.bar) + .bar { margin-bottom: 6px; }

@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { touchIndex } from "@/lib/indexCache";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -15,7 +16,7 @@ function revalidateCall(contactId: string, accountId?: string) {
 
 /** Ajoute / retire un contact de la liste de cold call (la mienne par défaut). */
 export async function toggleCallList(contactId: string, ownerCode?: string): Promise<ActionResult & { on?: boolean }> {
-  const me = await getMe(); const owner = ownerCode === "PM" || ownerCode === "BL" ? ownerCode : me;
+  const me = await getMe(); touchIndex(); const owner = ownerCode === "PM" || ownerCode === "BL" ? ownerCode : me;
   const db = getDb();
   const c = await db.contact.findFirst({ where: { id: contactId, deletedAt: null }, select: { accountId: true } });
   if (!c) return { ok: false, error: "Contact introuvable" };
@@ -30,7 +31,7 @@ export async function toggleCallList(contactId: string, ownerCode?: string): Pro
 
 /** Ajoute (on) ou retire (off) plusieurs contacts de ma liste d'appels (actions groupées de la liste des contacts). */
 export async function setCallListMany(contactIds: string[], on: boolean): Promise<ActionResult & { n?: number }> {
-  const me = await getMe();
+  const me = await getMe(); touchIndex();
   const ids = [...new Set(contactIds)].slice(0, 500);
   if (!ids.length) return { ok: true, n: 0 };
   const db = getDb();
@@ -51,7 +52,7 @@ export async function setCallListMany(contactIds: string[], on: boolean): Promis
 
 /** Date de rappel ("" = retirer la date). */
 export async function setCallback(contactId: string, ownerCode: string, date: string): Promise<ActionResult> {
-  const me = await getMe(); const owner = ownerCode === "PM" ? "PM" : "BL";
+  const me = await getMe(); touchIndex(); const owner = ownerCode === "PM" ? "PM" : "BL";
   if (date && !isoDateOrNull(date)) return { ok: false, error: "Date invalide" };
   const db = getDb();
   const cur = await db.callListEntry.findUnique({ where: { contactId_ownerCode: { contactId, ownerCode: owner } } });
@@ -64,7 +65,7 @@ export async function setCallback(contactId: string, ownerCode: string, date: st
 }
 
 export async function removeFromCallList(contactId: string, ownerCode?: string): Promise<ActionResult> {
-  const me = await getMe(); const owner = ownerCode === "PM" || ownerCode === "BL" ? ownerCode : me;
+  const me = await getMe(); touchIndex(); const owner = ownerCode === "PM" || ownerCode === "BL" ? ownerCode : me;
   const db = getDb();
   const cur = await db.callListEntry.findUnique({ where: { contactId_ownerCode: { contactId, ownerCode: owner } } });
   if (cur) await db.$transaction(async (tx) => { await tx.callListEntry.delete({ where: { id: cur.id } }); await audit(tx, { userCode: me, entity: "call_list", entityId: `${contactId}|${owner}`, action: "delete", before: cur }); });
@@ -78,7 +79,7 @@ const Outcome = z.object({ contactId: z.string().min(1), outcome: z.enum(Object.
 export async function logCallOutcome(input: { contactId: string; outcome: string; note?: string; callbackDate?: string }): Promise<ActionResult & { message?: string }> {
   const p = Outcome.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues.map((i) => i.message).join(", ") };
-  const me = await getMe(); const db = getDb(); const today = todayISO();
+  const me = await getMe(); touchIndex(); const db = getDb(); const today = todayISO();
   const c = await db.contact.findFirst({ where: { id: p.data.contactId, deletedAt: null } });
   if (!c) return { ok: false, error: "Contact introuvable" };
   const cur = await db.callListEntry.findUnique({ where: { contactId_ownerCode: { contactId: c.id, ownerCode: me } } });
@@ -105,7 +106,7 @@ export async function logCallOutcome(input: { contactId: string; outcome: string
 
 /** Ordre manuel (glisser-déposer) du groupe « à appeler » : ids dans l'ordre voulu. */
 export async function reorderCallList(ownerCode: string, ids: string[]): Promise<ActionResult> {
-  const me = await getMe(); const owner = ownerCode === "PM" ? "PM" : "BL";
+  const me = await getMe(); touchIndex(); const owner = ownerCode === "PM" ? "PM" : "BL";
   if (!Array.isArray(ids) || ids.length > 2000 || ids.some((x) => typeof x !== "string")) return { ok: false, error: "Liste invalide" };
   const db = getDb();
   await db.$transaction(async (tx) => {
