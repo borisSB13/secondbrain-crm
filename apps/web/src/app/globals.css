@@ -675,3 +675,12 @@ button.caret:hover { background: #f4f6f9; color: var(--navy); }
 .obadge { @apply inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold; }
 .oblock { @apply rounded-xl border border-[var(--green)] bg-[#f6fcf9] p-3; }
 .cccard.vn { @apply border border-dashed border-[var(--green)]; } .cccard.vn.on { @apply border-solid; }
+
+/* ---------- Menu du profil (bouton rond en haut à droite) ---------- */
+.usrbtn { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/40 bg-[var(--green)] text-[12px] font-bold text-[var(--navy)] hover:border-white; }
+.usrbtn img { @apply h-full w-full object-cover; }
+.usrmenu { @apply absolute right-0 top-11 z-40 min-w-[220px] rounded-xl border border-[var(--line)] bg-white p-1.5 text-[var(--ink)] shadow-[0_12px_32px_rgba(24,52,85,0.22)]; }
+.usrmenu .who { @apply mb-1 flex flex-col border-b border-[var(--line)] px-2.5 pb-2 pt-1 text-[13px]; } .usrmenu .who span { @apply text-[11.5px] text-[var(--muted)]; }
+.usrmenu a, .usrmenu button { @apply flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium text-[var(--ink)] hover:bg-[var(--bg)]; }
+.usrmenu a.on { @apply bg-[var(--blue-soft)] text-[var(--navy)]; }
+.usrmenu button:disabled { @apply opacity-50; }

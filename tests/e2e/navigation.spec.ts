@@ -6,15 +6,23 @@ test("la racine renvoie vers les comptes et la navigation s'affiche", async ({ p
   await expect(page).toHaveURL(/\/comptes$/);
   await expect(page.getByRole("link", { name: "Contacts" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Comptes" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Pipeline" })).toBeVisible();
+  // Pipeline et Admin sont dans le menu du profil (bouton rond en haut à droite)
+  await expect(page.getByRole("link", { name: "Pipeline" })).toBeHidden();
+  await page.getByRole("button", { name: /^Menu de / }).click();
+  await expect(page.getByRole("menuitem", { name: "Pipeline" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Admin" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Pipeline" }).click();
+  await expect(page).toHaveURL(/\/pipeline$/);
 });
 
-test("mobile : Pipeline et Admin sont masqués dans la navigation", async ({ page }) => {
+test("mobile : Pipeline et Admin ne sont pas dans la barre, seulement dans le menu du profil", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/comptes");
   await expect(page.getByRole("link", { name: "Chasse" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pipeline" })).toBeHidden();
   await expect(page.getByRole("link", { name: "Admin" })).toBeHidden();
+  await page.getByRole("button", { name: /^Menu de / }).click();
+  await expect(page.getByRole("menuitem", { name: "Admin" })).toBeVisible();
 });
 
 test("sélecteur « moi = » : le choix est conservé", async ({ page }) => {

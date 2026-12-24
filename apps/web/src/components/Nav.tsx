@@ -2,14 +2,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setMe, logout } from "@/app/actions/me";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { NavIcons } from "./NavIcons";
 
-// [route, libellé, icône, bureau seulement] — Pipeline et Admin sont masqués sur mobile
+// [route, libellé, icône, bureau seulement] — Pipeline et Admin sont dans le menu du profil (bouton rond à droite)
 const TABS = [
   ["/comptes", "Comptes", "acc", false], ["/contacts", "Contacts", "ct", false], ["/cold-call", "Chasse", "phone", false],
-  ["/events", "Events", "cal", false], ["/pipeline", "Pipeline", "pipe", true], ["/outreach", "Outreach", "rocket", true], ["/admin", "Admin", "gear", true],
+  ["/events", "Events", "cal", false], ["/outreach", "Outreach", "rocket", true],
 ] as const;
+const MENU = [["/pipeline", "Pipeline", "pipe"], ["/admin", "Admin", "gear"], ["/profil", "Mon profil", "user"]] as const;
+
+/** Bouton rond (photo du compte Google connecté, sinon initiales) : Pipeline, Admin, profil, déconnexion. */
+function UserMenu({ me, path }: { me: { code: string; name: string; email?: string; image?: string; bypass: boolean }; path: string }) {
+  const [open, setOpen] = useState(false); const [pending, start] = useTransition(); const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [open]);
+  useEffect(() => { setOpen(false); }, [path]); // eslint-disable-line react-hooks/set-state-in-effect -- fermeture à la navigation
+  const initials = (me.name || me.code).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" className="usrbtn" aria-haspopup="menu" aria-expanded={open} aria-label={`Menu de ${me.name || me.code}`} title={me.email || me.name} onClick={() => setOpen(!open)}>
+        {me.image ? <img src={me.image} alt="" referrerPolicy="no-referrer" /> : <span>{initials}</span>}
+      </button>
+      {open && (
+        <div className="usrmenu" role="menu">
+          <div className="who"><b>{me.name || me.code}</b>{me.email && <span>{me.email}</span>}</div>
+          {MENU.map(([href, label, icon]) => { const Icon = NavIcons[icon]; const on = path.startsWith(href); return <Link key={href} href={href} role="menuitem" className={on ? "on" : ""} aria-current={on ? "page" : undefined}><Icon />{label}</Link>; })}
+          {!me.bypass && <button type="button" role="menuitem" disabled={pending} onClick={() => start(() => logout())}><span className="inline-flex w-4 justify-center">⏻</span>Déconnexion</button>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Barre de navigation bleu marine de l'artifact d'origine : logo, onglets (actif = vert), utilisateur. */
 /** Coque « version light » (app mobile Android / iOS) : logo + utilisateur en haut, onglets Chasse · Events en bas. */
@@ -39,7 +68,7 @@ function LightShell({ me, calls, path }: { me: { code: string; name: string }; c
   );
 }
 
-export default function Nav({ me, users, calls, light }: { me: { code: string; name: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number; light?: boolean }) {
+export default function Nav({ me, users, calls, light }: { me: { code: string; name: string; email?: string; image?: string; bypass: boolean; open?: boolean }; users: { code: string; name: string }[]; calls?: number; light?: boolean }) {
   const path = usePathname();
   const [pending, start] = useTransition();
   const navRef = useRef<HTMLElement>(null);
@@ -65,19 +94,15 @@ export default function Nav({ me, users, calls, light }: { me: { code: string; n
             );
           })}
         </nav>
-        {me.bypass ? (
+        {me.bypass && (
           <label className="flex items-center gap-2 text-sm text-[#c6d3e4]">
             moi =
-            <select className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-sm text-white outline-none focus:border-[var(--green)] [&>option]:text-[var(--ink)]" value={me.code} disabled={pending} onChange={(e) => start(() => setMe(e.target.value))}>
+            <select className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-sm text-white outline-none focus:border-[var(--green)] [&>option]:text-[var(--ink)]" value={me.code} disabled={pending} onChange={(e) => start(() => setMe(e.target.value))} aria-label="moi =">
               {users.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}
             </select>
           </label>
-        ) : (
-          <div className="flex items-center gap-2 text-sm">
-            <Link href="/profil" className="text-[#c6d3e4] hover:text-white" title="Mon profil">{me.name || me.code}</Link>
-            <button type="button" className="rounded-lg border border-white/20 px-2 py-1 text-xs text-[#c6d3e4] hover:bg-white/10 hover:text-white disabled:opacity-50" disabled={pending} onClick={() => start(() => logout())}>Déconnexion</button>
-          </div>
         )}
+        <UserMenu me={me} path={path} />
       </div>
     </header>
   );

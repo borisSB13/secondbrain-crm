@@ -35,6 +35,7 @@ export const authConfig: NextAuthConfig = {
     authorized: ({ auth }) => Boolean(auth?.user),
     session: ({ session, token }) => {
       session.user.code = (token.code as string) ?? "";
+      if (typeof token.picture === "string") session.user.image = token.picture;
       return session;
     },
   },

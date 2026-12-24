@@ -45,6 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const u = email ? await getDb().user.findFirst({ where: { email }, select: { code: true } }) : null;
         if (!u) return null; // session invalidée
         token.code = u.code; token.chk = Date.now();
+        if (typeof (profile as { picture?: string } | undefined)?.picture === "string") token.picture = (profile as { picture?: string }).picture;
       }
       return token;
     },

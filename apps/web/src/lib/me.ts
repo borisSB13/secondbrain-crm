@@ -33,12 +33,12 @@ export async function apiUser(): Promise<UserCode | null> {
 }
 export const unauthorized = () => Response.json({ error: "non connecté" }, { status: 401, headers: { "Cache-Control": "no-store" } });
 
-export async function currentUser(): Promise<{ code: string; name: string; email: string; bypass: boolean }> {
+export async function currentUser(): Promise<{ code: string; name: string; email: string; image: string; bypass: boolean }> {
   if (await isBypass()) {
     const code = await getMe();
     const u = await getDb().user.findUnique({ where: { code }, select: { name: true, email: true } });
-    return { code, name: u?.name ?? (code === "PM" ? "Paul" : "Boris"), email: u?.email ?? "", bypass: true };
+    return { code, name: u?.name ?? (code === "PM" ? "Paul" : "Boris"), email: u?.email ?? "", image: "", bypass: true };
   }
   const s = await auth();
-  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", bypass: false };
+  return { code: s?.user?.code ?? "", name: s?.user?.name ?? "", email: s?.user?.email ?? "", image: s?.user?.image ?? "", bypass: false };
 }
